@@ -91,7 +91,7 @@ internal class LocalWebConsoleServer(
             val bound = runCatching {
                 ServerSocket().apply {
                     reuseAddress = true
-                    bind(java.net.InetSocketAddress(port), 24)
+                    bind(java.net.InetSocketAddress(port), 64)
                 }
             }.getOrNull()
             if (bound != null) return bound
@@ -102,6 +102,7 @@ internal class LocalWebConsoleServer(
 
     private suspend fun handleClient(client: Socket) {
         try {
+            client.tcpNoDelay = true
             client.soTimeout = CLIENT_TIMEOUT_MS
             val input = BufferedInputStream(client.getInputStream())
             val req = HttpRequestBodyReader.parseRequest(input, client.getOutputStream()) ?: return
@@ -129,9 +130,12 @@ internal class LocalWebConsoleServer(
         val bodyBytes = res.binaryBody ?: res.body.toByteArray(Charsets.UTF_8)
         val statusText = when (res.statusCode) {
             200 -> "OK"
+            204 -> "No Content"
+            304 -> "Not Modified"
             400 -> "Bad Request"
             401 -> "Unauthorized"
             404 -> "Not Found"
+            503 -> "Service Unavailable"
             else -> "Error"
         }
         val header = buildString {
@@ -154,18 +158,56 @@ internal class LocalWebConsoleServer(
         private const val HTML_TYPE = "text/html; charset=utf-8"
         private val CANDIDATE_PORTS = listOf(8080, 8081, 8082, 8088)
 
-        fun detectLanIpv4(): String = runCatching {
+        internal data class LanEndpoint(
+            val iface: NetworkInterface,
+            val address: Inet4Address,
+            val prefixLength: Int,
+        )
+
+        fun listLanEndpoints(): List<LanEndpoint> = runCatching {
             NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-                .asSequence()
                 .filter { it.isUp && !it.isLoopback && !it.isVirtual }
                 .filterNot { n ->
                     val name = n.name.lowercase()
-                    name.startsWith("tun") || name.startsWith("wg") || name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("p2p")
+                    name.startsWith("tun") || name.startsWith("wg") || name.startsWith("tailscale") ||
+                        name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("p2p") ||
+                        name.startsWith("clat") || name.startsWith("v4-") || name.startsWith("dummy")
                 }
-                .flatMap { it.interfaceAddresses.asSequence() }
-                .mapNotNull { it.address as? Inet4Address }
-                .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-                ?.hostAddress.orEmpty()
-        }.getOrDefault("")
+                .sortedBy { n ->
+                    val name = n.name.lowercase()
+                    when {
+                        name.startsWith("wlan") || name.startsWith("eth") || name.startsWith("en") -> 0
+                        name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("rndis") -> 2
+                        else -> 1
+                    }
+                }
+                .flatMap { iface ->
+                    iface.interfaceAddresses.mapNotNull { ia ->
+                        val v4 = ia.address as? Inet4Address ?: return@mapNotNull null
+                        if (v4.isLoopbackAddress || v4.isLinkLocalAddress) null
+                        else LanEndpoint(iface, v4, ia.networkPrefixLength.toInt().coerceIn(1, 32))
+                    }
+                }
+        }.getOrDefault(emptyList())
+
+        fun detectLanIpv4(): String = listLanEndpoints().firstOrNull()?.address?.hostAddress.orEmpty()
+
+        internal fun isSameIpv4Subnet(ipA: ByteArray, ipB: ByteArray, prefixLength: Int): Boolean {
+            if (ipA.size != 4 || ipB.size != 4) return false
+            val bits = prefixLength.coerceIn(1, 32)
+            val mask = if (bits == 32) -1 else (-1 shl (32 - bits))
+            return (ipv4ToInt(ipA) and mask) == (ipv4ToInt(ipB) and mask)
+        }
+
+        internal fun selectIpv4ForPeer(candidates: List<Pair<ByteArray, Int>>, peerIpv4: ByteArray?): ByteArray? {
+            if (candidates.isEmpty()) return null
+            if (peerIpv4 != null && peerIpv4.size == 4) {
+                candidates.firstOrNull { (ip, prefix) -> isSameIpv4Subnet(ip, peerIpv4, prefix) }?.let { return it.first }
+            }
+            return candidates.first().first
+        }
+
+        private fun ipv4ToInt(b: ByteArray): Int =
+            ((b[0].toInt() and 0xFF) shl 24) or ((b[1].toInt() and 0xFF) shl 16) or ((b[2].toInt() and 0xFF) shl 8) or (b[3].toInt() and 0xFF)
     }
 }

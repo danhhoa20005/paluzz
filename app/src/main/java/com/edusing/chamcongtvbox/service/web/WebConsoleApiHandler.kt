@@ -34,6 +34,8 @@ internal class WebConsoleApiHandler(
     private val hikHandler: WebConsoleHikvisionHandler? = null,
     private val backupAlertHelper: WebConsoleBackupAlertHelper? = null,
     private val startupMembersHelper: WebConsoleStartupAndMembersHelper? = null,
+    private val screenHandler: WebConsoleScreenHandler? = null,
+    private val fullFeatureHelper: WebConsoleFullFeatureHelper? = null,
     private val onLocalHostChanged: () -> Unit = {},
     private val auth: WebConsoleAuth = WebConsoleAuth(persistentSalt = WebConsoleAuth.loadOrCreateDeviceSalt(context)),
     private val startedAtMs: Long = System.currentTimeMillis(),
@@ -44,13 +46,14 @@ internal class WebConsoleApiHandler(
         val authCfg = configRepository.getConfig()
         val isAuthed = auth.isTokenValid(effectiveToken, authCfg.password, authCfg.isLoggedIn)
         if (path == "/api/auth-check" && method == "GET") {
-            val body = JSONObject().put("authenticated", isAuthed)
-                .put("needsInitialSetup", !authCfg.isLoggedIn && authCfg.password.isBlank())
+            val body = JSONObject().put("authenticated", isAuthed).put("needsInitialSetup", !authCfg.isLoggedIn && authCfg.password.isBlank())
                 .put("orgName", authCfg.orgName.ifBlank { authCfg.username }).put("mode", authCfg.mode.shortLabel).toString()
             return jsonOk(body)
         }
         if (!isAuthed) return WebHttpResponse(401, JSON_TYPE, """{"ok":false,"error":"Chưa đăng nhập quản trị"}""")
         return try {
+            if (path.startsWith("/api/screen/") && screenHandler != null) return screenHandler.handle(method, path, query, rawBody)
+            fullFeatureHelper?.handle(method, path, query, rawBody)?.let { return it }
             startupMembersHelper?.handle(method, path, rawBody)?.let { return it }
             backupAlertHelper?.handle(method, path, query, rawBody)?.let { return it }
             if (path.startsWith("/api/hikvision/") && hikHandler != null) return hikHandler.handle(method, path, query, rawBody)

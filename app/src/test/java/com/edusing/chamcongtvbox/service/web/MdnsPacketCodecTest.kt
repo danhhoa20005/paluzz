@@ -90,4 +90,24 @@ class MdnsPacketCodecTest {
         assertEquals("chamcong2", AppConfig.sanitizeLocalHost("ChamCong2.local"))
         assertEquals("cong-chinh-1", AppConfig.sanitizeLocalHost("  Cong Chinh 1!! "))
     }
+
+    @Test
+    fun multiSubnetSelection_returnsExactSameSubnetIpForChamcongLocal() {
+        val lan3 = byteArrayOf(192.toByte(), 168.toByte(), 3, 55)
+        val wifi1 = byteArrayOf(192.toByte(), 168.toByte(), 1, 19)
+        val office10 = byteArrayOf(10, 0, 8, 42)
+        val candidates = listOf(lan3 to 24, wifi1 to 24, office10 to 16)
+
+        // Mac ở dải 192.168.1.28 hỏi chamcong.local -> phải trả đúng 192.168.1.19
+        val forMac1 = LocalWebConsoleServer.selectIpv4ForPeer(candidates, byteArrayOf(192.toByte(), 168.toByte(), 1, 28))
+        assertArrayEquals(wifi1, forMac1)
+
+        // PC ở dải 192.168.3.10 hỏi chamcong.local -> phải trả đúng 192.168.3.55
+        val forPc3 = LocalWebConsoleServer.selectIpv4ForPeer(candidates, byteArrayOf(192.toByte(), 168.toByte(), 3, 10))
+        assertArrayEquals(lan3, forPc3)
+
+        // Điện thoại ở dải 10.0.25.9 (/16) hỏi chamcong.local -> phải trả đúng 10.0.8.42
+        val forPhone10 = LocalWebConsoleServer.selectIpv4ForPeer(candidates, byteArrayOf(10, 0, 25, 9))
+        assertArrayEquals(office10, forPhone10)
+    }
 }

@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
-  "versionName": "2.11.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.11.0/ChamCong_DiemDanh_v2.11.0.apk",
-  "sha256": "1f093a2625def61444fcd7f4409869a63fc65c707ec9c77ad633413bc8686d9b",
-  "notes": "Hoàn thiện điều khiển 100% từ xa qua Web LAN ngay khi khởi động: tự bật Web LAN ngay khi TV Box có điện (kể cả trước khi đăng nhập), hiển thị địa chỉ Web LAN + mã 1234 ngay màn Cấp quyền & Đăng nhập; thêm bảng Khởi động 24/7 & Quyền hệ thống trên Web LAN (bật/tắt tự mở khi có điện, tự chạy chấm công, Màn hình chính TV, đưa app lên màn hình, mở trực tiếp từng trang cấp quyền trên TV); bổ sung đẩy nhân sự chọn lọc từ Web tổng, thông số kỹ thuật đầy đủ, lọc/xoá nhật ký và đăng xuất từ xa."
+  "versionCode": 28,
+  "versionName": "2.13.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.13.0/ChamCong_DiemDanh_v2.13.0.apk",
+  "sha256": "731b9de65171d7d57ae7dcc14c1b0b55eba3ed8cfe6fe8dca88b8b54d6fd6acc",
+  "notes": "Tinh gọn Web quản trị LAN giao diện Trắng - Xanh chia rõ 5 phân khu độc lập (Màn hình TV, Máy chấm công, Nhân sự, Nhật ký, Hệ thống & Tài khoản), lược bỏ mục Cảnh báo sự cố và Sao lưu không cần thiết; bổ sung xem trực tiếp và chạm chọn điều khiển toàn diện màn hình TV Box ngay trên Web; khắc phục triệt để phân giải chamcong.local đa dải mạng (SO_REUSEPORT + Cache-Flush)."
 }

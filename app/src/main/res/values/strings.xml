@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_remote_a11y_label">Điều khiển màn hình TV Box từ xa (LAN)</string>
+    <string name="tv_remote_a11y_description">Cho phép xem trực tiếp màn hình TV Box, chạm chọn phần tử trên màn hình, điều khiển phím D-Pad và nhập chữ từ xa qua trang quản trị nội bộ (LAN) 24/7.</string>
+</resources>

@@ -3,390 +3,760 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-<title>Quản trị TV Box — Chấm công & Điểm danh</title>
+<title>Quản trị TV Box — Chấm công &amp; Điểm danh</title>
 <style>
   :root{
     color-scheme:light;
-    --bg:#e7edf5;--a1:rgba(137,180,248,.22);--a2:rgba(158,197,248,.16);--a3:rgba(199,215,238,.14);
-    --card:linear-gradient(180deg,rgba(255,255,255,.97),rgba(248,250,253,.92));
-    --sub-card:#f3f6fb;--rim:rgba(255,255,255,.98);--line:rgba(184,198,218,.78);
-    --b:#b8c6da;--tx:#09111f;--sub:#27364b;--pri:#0a52bd;--pri-tx:#0846a3;--pri-bg:#e3eeff;
-    --ok:#05603a;--ok-bg:#dcfce7;--ok-tx:#044e2f;
-    --warn:#92400e;--warn-bg:#fef3c7;--warn-tx:#78350f;
-    --err:#a31624;--err-bg:#fee4e6;--err-tx:#8f111e;
-    --pill-bg:#dce5f1;--pill-tx:#27364b;--input-bg:#ffffff;
-    --ghost-bg:#ffffff;--shadow:0 10px 26px rgba(11,29,58,.08),inset 0 1.5px 0 #ffffff;
-    --r:22px
+    --bg:#f4f8ff;
+    --surface:#ffffff;
+    --surface-2:#f7faff;
+    --hover:#edf4ff;
+    --line:#dbe7f7;
+    --border:#c9dcf5;
+    --border-strong:#94bcf2;
+    --tx:#091e3a;
+    --sub:#2c4c75;
+    --muted:#496a92;
+    --pri:#0b5ed7;
+    --pri-dark:#0849ad;
+    --pri-tx:#084298;
+    --pri-bg:#e7f0ff;
+    --danger:#b91c1c;
+    --danger-bg:#fef2f2;
+    --danger-line:#f5c2c7;
+    --shadow:0 8px 24px rgba(0,0,0,.05);
+    --r:16px;
   }
-  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif}
-  body{margin:0;min-height:100vh;color:var(--tx);background:radial-gradient(circle at 86% 8%,var(--a1),transparent 48%),radial-gradient(circle at 14% 44%,var(--a2),transparent 46%),radial-gradient(circle at 80% 88%,var(--a3),transparent 44%),var(--bg);background-attachment:fixed;padding:16px}
-  .wrap{max-width:940px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-  .card{background:var(--card);-webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);border:1.25px solid var(--b);box-shadow:var(--shadow);border-radius:var(--r);padding:20px}
-  .hero{color:var(--tx);background:linear-gradient(180deg,#ffffff,rgba(246,249,253,.94));border:1.25px solid rgba(10,82,189,.34);border-top:4px solid var(--pri);box-shadow:0 12px 28px rgba(11,29,58,.10),inset 0 1px 0 #fff}
-  .hero.run{border-color:rgba(5,96,58,.36);border-top-color:#16a34a}
-  .hero.off{border-color:rgba(146,64,14,.38);border-top-color:#d97706}
-  h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;color:var(--tx)}
+  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  ::selection{background:rgba(11,94,215,.18);color:var(--tx)}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-track{background:#edf4ff;border-radius:8px}
+  ::-webkit-scrollbar-thumb{background:#b7d0f2;border-radius:8px}
+  ::-webkit-scrollbar-thumb:hover{background:#8fb5eb}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);caret-color:var(--pri);padding:16px;line-height:1.45}
+  .wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px}
+  h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.02em;color:var(--tx);text-wrap:balance}
+  h2{font-size:19px}
+  h3{font-size:16px}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .sp{justify-content:space-between}
-  .sub{font-size:13px;color:var(--sub);font-weight:500}
-  .hero .sub{color:var(--sub)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;margin-top:12px}
-  .stat{background:var(--sub-card);border:1px solid var(--b);border-radius:16px;padding:12px}
-  .stat b{font-size:19px;display:block;color:var(--tx);margin-top:2px}
-  .pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;background:var(--pri-bg);color:var(--pri-tx);border:1px solid rgba(10,82,189,.30)}
-  .pill.ok{background:var(--ok-bg);color:var(--ok-tx);border-color:rgba(5,96,58,.32)}.pill.err{background:var(--err-bg);color:var(--err-tx);border-color:rgba(180,27,42,.32)}.pill.warn{background:var(--warn-bg);color:var(--warn-tx);border-color:rgba(146,64,14,.32)}
-  button{border:1px solid rgba(9,17,31,.10);border-radius:14px;padding:10px 14px;min-height:40px;font-weight:800;font-size:13px;cursor:pointer;background:linear-gradient(180deg,#1262d6,var(--pri));color:#fff;box-shadow:0 4px 12px rgba(10,82,189,.20),inset 0 1px 0 rgba(255,255,255,.32);transition:transform .14s ease,opacity .14s ease}
-  button:active:not(:disabled){transform:scale(.97)}
-  button.ok{background:linear-gradient(180deg,#087648,var(--ok));box-shadow:0 4px 12px rgba(5,96,58,.20),inset 0 1px 0 rgba(255,255,255,.30)}
-  button.err{background:linear-gradient(180deg,#c82233,var(--err));box-shadow:0 4px 12px rgba(180,27,42,.20),inset 0 1px 0 rgba(255,255,255,.28)}
-  button.warn{background:linear-gradient(180deg,#ad4e11,var(--warn));box-shadow:0 4px 12px rgba(146,64,14,.20),inset 0 1px 0 rgba(255,255,255,.28)}
-  button.ghost{background:var(--ghost-bg);color:var(--pri-tx);border:1.25px solid var(--b);box-shadow:0 2px 6px rgba(11,29,58,.05),inset 0 1px 0 #fff}
-  .hero #btnStartStop{background:linear-gradient(180deg,#1262d6,var(--pri));color:#fff;border-color:var(--pri)}
-  .hero.run #btnStartStop{background:linear-gradient(180deg,#c82233,var(--err));color:#fff;border-color:var(--err)}
-  .hero.off #btnStartStop{background:linear-gradient(180deg,#ad4e11,var(--warn));color:#fff;border-color:var(--warn)}
-  button:disabled{opacity:.52;cursor:not-allowed}
-  input,select{padding:10px 12px;min-height:42px;border-radius:14px;border:1.5px solid var(--b);font-size:14px;background:var(--input-bg);color:var(--tx);width:100%}
-  input:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px rgba(10,82,189,.15)}
-  .dev{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
-  .dev:first-child{border-top:none}
-  .log{max-height:240px;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12px;display:flex;flex-direction:column;gap:6px}
-  .log-i{padding:8px 10px;border-radius:10px;background:var(--sub-card);color:var(--tx);border:1px solid var(--line)}.log-i.SUCCESS{background:var(--ok-bg);color:var(--ok-tx);border-color:rgba(5,96,58,.24)}.log-i.WARNING{background:var(--warn-bg);color:var(--warn-tx);border-color:rgba(146,64,14,.24)}.log-i.ERROR{background:var(--err-bg);color:var(--err-tx);border-color:rgba(180,27,42,.24)}
-  .cam{width:100%;max-height:320px;object-fit:contain;border-radius:16px;border:1.25px solid var(--b);background:#09111f;margin-top:8px}
-  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#09111f;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;display:none;z-index:99;max-width:92vw;text-align:center;box-shadow:0 12px 28px rgba(9,17,31,.28)}
+  .sub{font-size:13px;color:var(--sub)}
+  .num{font-variant-numeric:tabular-nums}
+  .divider{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+
+  /* Thanh đầu trang tối giản */
+  .topbar{display:flex;flex-direction:column;gap:12px;padding:16px 20px}
+  .metrics-strip{display:flex;flex-wrap:wrap;gap:18px;padding-top:12px;border-top:1px solid var(--line);align-items:center;justify-content:space-between}
+  .metric-group{display:flex;flex-wrap:wrap;gap:22px;align-items:center}
+  .metric-item{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--sub)}
+  .metric-item b{font-size:16px;color:var(--pri-tx);font-variant-numeric:tabular-nums}
+
+  /* Thanh chia khu chức năng rõ ràng */
+  .nav-tabs{position:sticky;top:10px;z-index:40;display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:14px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,0,0,.05)}
+  button.nav-tab{background:transparent;color:var(--sub);border:1px solid transparent;box-shadow:none;min-height:38px;padding:7px 15px;border-radius:10px;font-weight:600;font-size:13.5px;white-space:nowrap}
+  button.nav-tab:hover:not(:disabled){background:var(--surface-2);color:var(--pri-tx);border-color:transparent}
+  button.nav-tab.active,button.nav-tab.active:hover:not(:disabled){background:var(--pri);color:#ffffff;border-color:var(--pri)}
+
+  /* Thanh chuyển mục con (Sub-switch) */
+  .seg-bar{display:inline-flex;gap:4px;padding:4px;background:var(--surface-2);border-radius:11px}
+  button.seg-btn{background:transparent;color:var(--sub);border:none;box-shadow:none;min-height:34px;padding:5px 14px;border-radius:8px;font-weight:600;font-size:13px}
+  button.seg-btn:hover:not(:disabled){color:var(--pri-tx);background:var(--hover)}
+  button.seg-btn.active,button.seg-btn.active:hover:not(:disabled){background:var(--pri);color:#ffffff;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+
+  @keyframes paneIn{from{opacity:0;filter:blur(2px);transform:translateY(3px)}to{opacity:1;filter:blur(0);transform:translateY(0)}}
+  .tab-pane{animation:paneIn .18s cubic-bezier(.16,1,.3,1)}
+  @media(prefers-reduced-motion:reduce){.tab-pane{animation:none}}
+
+  /* Nhãn trạng thái */
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong);font-variant-numeric:tabular-nums}
+  .pill.solid{background:var(--pri);color:#ffffff;border-color:var(--pri)}
+  .pill.soft{background:var(--surface-2);color:var(--sub);border-color:var(--border)}
+  .pill.err{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
+
+  /* Nút bấm & Ô nhập */
+  button{border:1px solid var(--pri);border-radius:10px;padding:8px 14px;min-height:38px;font-weight:600;font-size:13px;cursor:pointer;background:var(--pri);color:#ffffff;transition:background .14s ease,border-color .14s ease,transform .1s ease}
+  button:hover:not(:disabled){background:var(--pri-dark);border-color:var(--pri-dark)}
+  button:active:not(:disabled){transform:scale(.98)}
+  button.soft{background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong)}
+  button.soft:hover:not(:disabled){background:#d9e8ff}
+  button.ghost{background:#ffffff;color:var(--sub);border:1px solid var(--border)}
+  button.ghost:hover:not(:disabled){background:var(--hover);color:var(--pri-tx);border-color:var(--border-strong)}
+  button.err{background:#ffffff;color:var(--danger);border:1px solid var(--danger-line)}
+  button.err:hover:not(:disabled){background:var(--danger-bg)}
+  button.active-toggle{background:var(--pri);color:#ffffff;border-color:var(--pri)}
+  button.active-toggle:hover:not(:disabled){background:var(--pri-dark);color:#ffffff;border-color:var(--pri-dark)}
+  button:disabled{opacity:.48;cursor:not-allowed}
+  button:focus-visible,input:focus-visible,select:focus-visible,.tv-stage:focus-visible,summary:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+
+  input,select{padding:8px 12px;min-height:38px;border-radius:10px;border:1px solid var(--border);font-size:13.5px;background:#ffffff;color:var(--tx);width:100%;accent-color:var(--pri)}
+  input::placeholder{color:var(--muted)}
+  input:focus,select:focus{border-color:var(--pri)}
+  input[type="checkbox"]{width:16px;height:16px;min-height:16px;padding:0;cursor:pointer}
+  label.field{display:flex;flex-direction:column;gap:4px}
+  label.field > span{font-size:12px;font-weight:600;color:var(--sub)}
+
+  /* Danh sách & Nhật ký (phẳng, phân tách bằng đường mảnh — không lồng thẻ) */
+  .list-box{border-top:1px solid var(--line);padding:2px 0}
+  .item-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .item-row:first-child{border-top:none}
+  .drawer{margin-top:12px;padding:14px 0 4px;border-top:1px solid var(--line)}
+  .log{max-height:56vh;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+  .log-i{padding:8px 12px;border-radius:8px;background:var(--surface-2);color:var(--tx)}
+  .log-i.SUCCESS{background:#ebf3ff;color:#084298}
+  .log-i.WARNING{background:#f2f7ff;color:#1e467a}
+  .log-i.ERROR{background:var(--danger-bg);color:var(--danger)}
+
+  /* Khu vực Màn hình TV Box & Điều khiển */
+  .tv-studio{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(256px,1fr);gap:20px;margin-top:14px;align-items:start}
+  @media(max-width:860px){.tv-studio{grid-template-columns:1fr}}
+  .tv-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:70vh;background:#091e3a;border-radius:14px;border:1.5px solid var(--border-strong);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+  .tv-img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  .tv-overlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+  .tv-node{position:absolute;border:1.5px solid rgba(56,189,248,.92);background:rgba(11,94,215,.12);border-radius:7px;pointer-events:auto;cursor:pointer;padding:0;min-height:0}
+  .tv-node:hover,.tv-node:focus-visible{background:rgba(11,94,215,.26);border-color:#ffffff;z-index:6}
+  .tv-node.focused{border:2px solid #38bdf8;background:rgba(56,189,248,.18);z-index:4}
+  .tv-node.switch-on{border-color:#0ea5e9;background:rgba(14,165,233,.16)}
+  .tv-node.input-el{border-color:#60a5fa;background:rgba(96,165,250,.16)}
+  .tv-node-tip{position:absolute;left:0;bottom:calc(100% + 4px);max-width:240px;padding:3px 8px;border-radius:6px;background:#091e3a;color:#ffffff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transition:opacity .12s ease;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+  .tv-node:hover .tv-node-tip,.tv-node:focus-visible .tv-node-tip{opacity:1}
+  .tv-ripple{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2px solid #38bdf8;background:rgba(56,189,248,.30);pointer-events:none;animation:tvRip .45s cubic-bezier(.16,1,.3,1) forwards}
+  .tv-ripple.hold{border-color:#ffffff;background:rgba(11,94,215,.40);width:40px;height:40px;margin:-20px 0 0 -20px}
+  @keyframes tvRip{0%{transform:scale(.35);opacity:1}100%{transform:scale(1.65);opacity:0}}
+  .tv-hud{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(9,30,58,.82);color:#f0f6ff;font-size:11.5px;font-weight:600;pointer-events:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tv-dock{border-left:1px solid var(--line);padding-left:18px;display:flex;flex-direction:column;gap:12px}
+  @media(max-width:860px){.tv-dock{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
+  .dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:220px;margin:0 auto;width:100%}
+  .dpad button{min-height:44px;border-radius:11px;font-size:13px;padding:0}
+  .dpad .dp-ok{background:var(--pri);color:#ffffff;font-weight:700}
+  .dpad-empty{visibility:hidden}
+  .tv-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .tv-keys button{min-height:35px;padding:5px 6px;font-size:12px;border-radius:9px}
+  .tv-chip-bar{display:flex;gap:6px;flex-wrap:wrap;max-height:124px;overflow:auto;padding:8px 0;border-top:1px solid var(--line);margin-top:8px}
+  .tv-chip{min-height:30px;padding:4px 10px;font-size:12px;border-radius:999px}
+  .tv-panel.theater{position:fixed;inset:0;z-index:90;border-radius:0;margin:0;padding:14px;overflow:auto;background:var(--bg)}
+  .tv-panel.theater .tv-stage{max-height:calc(100vh - 145px)}
+  .cam{width:100%;max-height:300px;object-fit:contain;border-radius:12px;border:1px solid var(--border-strong);background:#091e3a;margin-top:8px}
+
+  /* Thông số gọn trong thẻ Hikvision */
+  .kv-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:12px}
+  .kv-item span{display:block;font-size:12px;color:var(--sub)}
+  .kv-item b{font-size:13.5px;color:var(--tx);font-variant-numeric:tabular-nums}
+
+  /* Hộp thoại & Thông báo nổi */
+  .modal-bg{position:fixed;inset:0;z-index:95;background:rgba(9,30,58,.36);display:flex;align-items:center;justify-content:center;padding:16px}
+  .modal-box{background:#ffffff;border:1px solid var(--border-strong);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.18);padding:20px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:10px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#083b8a;border:1px solid #60a5fa;color:#ffffff;padding:9px 18px;border-radius:999px;font-size:13px;font-weight:600;display:none;z-index:110;max-width:92vw;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+  summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--pri-tx);user-select:none}
   .hide{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div id="loginBox" class="card">
-    <h2>Quản trị TV Box từ xa (LAN)</h2>
-    <p class="sub">Nhập mật khẩu tài khoản web tổng để điều khiển TV Box (mặc định <b>1234</b> nếu Box chưa đăng nhập).</p>
-    <div class="row" style="margin-top:10px">
-      <input id="pw" type="password" placeholder="Mật khẩu quản trị..." style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')doConsoleLogin()" />
-      <button onclick="doConsoleLogin()">Mở quản trị</button>
+
+  <!-- MÀN HÌNH ĐĂNG NHẬP QUẢN TRỊ LAN -->
+  <div id="loginBox" class="panel" style="max-width:460px;margin:48px auto;width:100%">
+    <div class="row sp">
+      <h2>Quản trị TV Box</h2>
+      <span class="pill">Mạng nội bộ</span>
     </div>
-    <p id="loginErr" class="sub" style="color:var(--err);margin-top:8px"></p>
+    <p class="sub" style="margin:8px 0 0">Nhập mật khẩu tài khoản Web tổng để điều khiển TV Box (mặc định <b>1234</b> khi chưa đăng nhập).</p>
+    <div class="row" style="margin-top:14px">
+      <input id="pw" type="password" placeholder="Mật khẩu quản trị..." style="flex:1;min-width:170px" onkeydown="if(event.key==='Enter')doConsoleLogin()" />
+      <button class="ghost" type="button" onclick="togglePwVis('pw',this)" style="width:64px">Hiện</button>
+      <button type="button" onclick="doConsoleLogin()">Đăng nhập</button>
+    </div>
+    <p id="loginErr" class="sub" style="color:var(--danger);margin:8px 0 0"></p>
   </div>
 
+  <!-- GIAO DIỆN CHÍNH TỐI GIẢN — CHIA 5 KHU RÕ RÀNG -->
   <div id="appBox" class="hide" style="display:flex;flex-direction:column;gap:12px">
-    <div id="hero" class="card hero">
+
+    <!-- Thanh trạng thái & thao tác nhanh gọn nhẹ -->
+    <header class="panel topbar">
       <div class="row sp">
         <div>
-          <h2 id="orgTitle">TV Box Chấm Công</h2>
-          <div class="sub" id="heroSub">Đang tải trạng thái...</div>
+          <div class="row">
+            <h2 id="orgTitle">TV Box Chấm Công</h2>
+            <span class="pill solid" id="runStatePill">Đang tải...</span>
+            <span class="pill soft" id="modePill">—</span>
+          </div>
+          <div class="sub" id="heroSub" style="margin-top:3px">Đang kết nối tới TV Box...</div>
         </div>
-        <span class="pill" id="modePill">—</span>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <button id="btnStartStop" class="ghost" onclick="toggleRun()">Bắt đầu</button>
-        <button class="ghost" onclick="postAction('/api/devices/discover')">Quét máy LAN</button>
-        <button class="ghost" onclick="postAction('/api/devices/connect-all')">Nối lại tất cả</button>
-        <button class="ghost" onclick="postAction('/api/autopush/run')">Đẩy nhân sự ngay</button>
-      </div>
-    </div>
-
-    <div id="updBanner" class="card hide" style="background:var(--ok-bg);border:1.5px solid var(--ok)">
-      <div class="row sp">
-        <div><b id="updBannerTitle" style="color:var(--ok-tx)">Có bản cập nhật mới</b><div class="sub" id="updBannerSub"></div></div>
-        <button class="ok" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row sp"><h3>Tổng quan 24/7</h3><span class="sub" id="metaLine"></span></div>
-      <div class="grid">
-        <div class="stat"><span class="sub">Lượt hôm nay</span><b id="sToday">0</b></div>
-        <div class="stat"><span class="sub">Máy Online</span><b id="sDev">0/0</b></div>
-        <div class="stat"><span class="sub">Chờ đẩy bù</span><b id="sPending">0</b></div>
-        <div class="stat"><span class="sub">Đẩy nhân sự kế tiếp</span><b id="sNextPush">—</b></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row sp">
-        <h3>Khởi động 24/7 &amp; Quyền hệ thống trên TV Box</h3>
-        <span class="pill" id="startupPill">Đang kiểm tra...</span>
-      </div>
-      <div class="sub" id="startupMetaLine" style="margin-top:4px">Kiểm tra quyền tự bật app khi có điện &amp; chạy nền 24/7</div>
-      <div class="row" style="margin-top:10px">
-        <label class="row"><input id="stBoot" type="checkbox" style="width:auto" /> Tự mở app khi có điện</label>
-        <label class="row"><input id="stAutoRun" type="checkbox" style="width:auto" /> Tự chạy chấm công khi mở</label>
-        <label class="row"><input id="stVoice" type="checkbox" style="width:auto" /> Đọc lời chào loa (TTS)</label>
-        <label class="row"><input id="stAutoUpd" type="checkbox" style="width:auto" /> Tự cập nhật OTA</label>
-        <button onclick="saveStartupCfg()">Lưu cài đặt khởi động</button>
-      </div>
-      <div id="startupPermList" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-        <button class="ok" id="btnTvHome" onclick="toggleTvHome()">Bật Màn hình chính TV Box</button>
-        <button class="ghost" onclick="postAction('/api/startup/bring-to-front')">Đưa app lên màn hình TV</button>
-        <button class="ghost" onclick="openPermOnTv('SYSTEM_SETTINGS')">Mở Cài đặt Android trên TV</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row sp">
-        <h3>Máy chấm công trong LAN (FK &amp; mọi dòng Hikvision)</h3>
         <div class="row">
-          <button class="ok" onclick="scanHikSadp()">Tìm &amp; Nhận Hikvision (SADP)</button>
-          <button class="ghost" onclick="toggleManualAdd()">Nhập IP thủ công</button>
+          <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu trực 24/7</button>
+          <button class="soft" type="button" onclick="postAction('/api/devices/discover')">Quét &amp; Nối LAN</button>
+          <button class="ghost" type="button" onclick="postAction('/api/autopush/run')">Đồng bộ ngay</button>
+          <button class="ghost" type="button" onclick="refresh()">Làm mới</button>
         </div>
       </div>
-      <div id="sadpBox" class="hide" style="margin-top:8px;padding:10px;border-radius:12px;background:var(--sub-card);border:1px solid var(--b)"></div>
-      <div id="devList" style="margin-top:8px"></div>
-      <div id="manualAddBox" class="hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+
+      <div class="metrics-strip">
+        <div class="metric-group">
+          <div class="metric-item"><span>Chấm hôm nay</span><b id="sToday">0</b></div>
+          <div class="metric-item"><span>Máy Online</span><b id="sDev">0/0</b></div>
+          <div class="metric-item"><span>Chờ đẩy bù</span><b id="sPending">0</b></div>
+          <div class="metric-item"><span>Lịch đồng bộ</span><b id="sNextPush">—</b></div>
+        </div>
+        <span class="sub num" id="metaLine"></span>
+      </div>
+
+      <div id="updBanner" class="row sp hide" style="padding-top:10px;border-top:1px solid var(--line)">
+        <div>
+          <b id="updBannerTitle" style="color:var(--pri-tx);font-size:13.5px">Có bản cập nhật OTA mới</b>
+          <div class="sub" id="updBannerSub"></div>
+        </div>
+        <button type="button" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
+      </div>
+    </header>
+
+    <!-- Thanh điều hướng 5 phân khu độc lập -->
+    <nav class="nav-tabs" role="tablist" aria-label="Phân khu quản trị TV Box">
+      <button type="button" role="tab" class="nav-tab active" data-sec="screen" onclick="setSectionTab('screen')">Màn hình TV</button>
+      <button type="button" role="tab" class="nav-tab" data-sec="devices" onclick="setSectionTab('devices')">Máy chấm công</button>
+      <button type="button" role="tab" class="nav-tab" data-sec="members" onclick="setSectionTab('members')">Nhân sự</button>
+      <button type="button" role="tab" class="nav-tab" data-sec="logs" onclick="setSectionTab('logs')">Nhật ký</button>
+      <button type="button" role="tab" class="nav-tab" data-sec="system" onclick="setSectionTab('system')">Hệ thống &amp; Tài khoản</button>
+    </nav>
+
+    <!-- KHU 1: MÀN HÌNH TV BOX & ĐIỀU KHIỂN TRỰC TIẾP -->
+    <section id="tvRemoteCard" class="panel tv-panel tab-pane" data-group="screen">
+      <div class="row sp">
+        <div>
+          <h3>Màn hình &amp; Điều khiển TV Box</h3>
+          <div class="sub">Chạm trực tiếp trên hình, kéo để vuốt/cuộn, dùng bàn phím máy tính hoặc bật Khung chọn</div>
+        </div>
         <div class="row">
-          <select id="addProto" onchange="onProtoChange()" style="width:190px">
-            <option value="HIKVISION">Hikvision ISAPI (Mọi dòng)</option>
-            <option value="FK">FK (Cổng 5005)</option>
+          <span class="pill" id="tvSourcePill">Đang kết nối...</span>
+          <select id="tvFpsSel" aria-label="Tốc độ khung hình" onchange="onTvFpsChange()" style="width:136px;min-height:34px;padding:4px 10px;font-size:12.5px">
+            <option value="180">Mượt (5 FPS)</option>
+            <option value="340" selected>Chuẩn (3 FPS)</option>
+            <option value="900">Tiết kiệm (1 FPS)</option>
+            <option value="0">Tạm dừng</option>
           </select>
-          <input id="addIp" placeholder="IP hoặc link web (vd 192.168.1.8)" style="flex:2;min-width:160px" />
-          <input id="addPort" type="number" value="80" style="width:82px" />
-          <input id="addName" placeholder="Tên máy (tuỳ chọn)" style="flex:1;min-width:120px" />
+          <button class="ghost" type="button" id="btnTvHd" onclick="toggleTvHd()" style="min-height:34px;padding:5px 10px">SD 960p</button>
+          <button class="soft" type="button" id="btnTvNodes" onclick="toggleTvNodes()" style="min-height:34px;padding:5px 10px">Khung chọn: Tắt</button>
+          <button class="ghost" type="button" id="btnTvTheater" onclick="toggleTvTheater()" style="min-height:34px;padding:5px 10px">Phóng to</button>
+        </div>
+      </div>
+
+      <div id="tvPermBanner" class="row sp hide" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <div class="sub" id="tvPermText" style="color:var(--pri-tx);flex:1;min-width:200px">
+          Đang điều khiển trong App. Bật <b>Trợ năng hệ thống</b> để xem và bấm chọn cả Cài đặt Android, Wi-Fi, Home TV.
+        </div>
+        <div class="row">
+          <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')" style="min-height:34px;padding:5px 12px">Bật Trợ năng</button>
+          <button class="ghost" type="button" id="btnToggleProj" onclick="toggleTvProjection()" style="min-height:34px;padding:5px 12px">Chiếu HD</button>
+        </div>
+      </div>
+
+      <div class="tv-studio">
+        <div>
+          <div id="tvStage" class="tv-stage" tabindex="0" aria-label="Màn hình trực tiếp Android TV Box">
+            <img id="tvScreenImg" class="tv-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'/%3E" alt="Màn hình trực tiếp TV Box" />
+            <div id="tvOverlay" class="tv-overlay">
+              <svg id="tvGestureSvg" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none"></svg>
+              <div id="tvNodeLayer" style="position:absolute;inset:0"></div>
+              <div id="tvRippleLayer" style="position:absolute;inset:0;pointer-events:none"></div>
+            </div>
+            <div id="tvHudLine" class="tv-hud num">Đang tải khung hình TV Box...</div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <input id="tvTextInput" placeholder="Nhập tiếng Việt, mật khẩu, IP cho ô đang chọn..." style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTvText(false,true);}" />
+            <button type="button" onclick="sendTvText(false,false)">Gửi chữ</button>
+            <button class="soft" type="button" onclick="sendTvText(false,true)">Gửi &amp; Enter</button>
+            <button class="ghost" type="button" onclick="sendTvText(true,false)" title="Thay toàn bộ nội dung ô đang chọn">Ghi đè</button>
+            <button class="ghost" type="button" onclick="sendTvKey('DEL')" title="Xoá lùi 1 ký tự">Xoá lùi</button>
+          </div>
+
+          <div id="tvQuickNodesWrap" class="hide">
+            <div class="row sp" style="margin-top:10px">
+              <span class="sub" id="tvNodesCountLine" style="font-weight:600;color:var(--pri-tx)">Các mục chọn trực tiếp trên màn hình:</span>
+              <div class="row">
+                <input id="tvNodeFilter" placeholder="Lọc nhanh tên nút..." oninput="renderTvNodes()" style="width:200px;min-height:32px;padding:4px 10px;font-size:12.5px" />
+                <button class="ghost" type="button" onclick="fetchTvNodes(true)" style="min-height:32px;padding:4px 10px;font-size:12px">Làm mới mục</button>
+              </div>
+            </div>
+            <div id="tvQuickNodeList" class="tv-chip-bar"></div>
+          </div>
+        </div>
+
+        <div class="tv-dock">
+          <div class="row sp">
+            <b style="font-size:13.5px;color:var(--pri-tx)">Điều khiển từ xa</b>
+            <select id="tvTapModeSel" aria-label="Chế độ chạm chuột" onchange="onTvTapModeChange()" style="width:132px;min-height:32px;padding:4px 8px;font-size:12px">
+              <option value="tap">Chạm: Chọn</option>
+              <option value="double_tap">Chạm: Nhấp đúp</option>
+              <option value="long_press">Chạm: Nhấn giữ</option>
+            </select>
+          </div>
+
+          <div class="dpad">
+            <span class="dpad-empty"></span>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_UP')">Lên</button>
+            <span class="dpad-empty"></span>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_LEFT')">Trái</button>
+            <button class="dp-ok" type="button" onclick="sendTvKey('DPAD_CENTER')">OK</button>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_RIGHT')">Phải</button>
+            <span class="dpad-empty"></span>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_DOWN')">Xuống</button>
+            <span class="dpad-empty"></span>
+          </div>
+
+          <div class="tv-keys">
+            <button class="ghost" type="button" onclick="sendTvKey('BACK')">Quay lại</button>
+            <button class="ghost" type="button" onclick="sendTvKey('HOME')">Trang chủ</button>
+            <button type="button" onclick="tvSysAction('open_app')">Về App</button>
+            <button class="soft" type="button" onclick="tvSysAction('open_wifi')">Wi-Fi TV</button>
+            <button class="soft" type="button" onclick="tvSysAction('open_network')">Mạng LAN</button>
+            <button class="ghost" type="button" onclick="tvSysAction('open_settings')">Cài đặt TV</button>
+          </div>
+
+          <details>
+            <summary>Phím mở rộng &amp; Âm lượng</summary>
+            <div class="tv-keys" style="margin-top:8px">
+              <button class="ghost" type="button" onclick="sendTvKey('RECENTS')">Đa nhiệm</button>
+              <button class="ghost" type="button" onclick="tvQuickSwipe(0.5,0.28,0.5,0.76)">Cuộn lên</button>
+              <button class="ghost" type="button" onclick="tvQuickSwipe(0.5,0.76,0.5,0.28)">Cuộn xuống</button>
+              <button class="ghost" type="button" onclick="tvSysAction('open_app_info')">TT Ứng dụng</button>
+              <button class="ghost" type="button" onclick="tvSysAction('open_date')">Ngày &amp; Giờ</button>
+              <button class="ghost" type="button" onclick="tvSysAction('wake_screen')">Bật sáng</button>
+              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_DOWN')">Âm -</button>
+              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_MUTE')">Tắt tiếng</button>
+              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_UP')">Âm +</button>
+              <button class="ghost" type="button" onclick="sendTvKey('TAB')">Chuyển ô</button>
+              <button class="ghost" type="button" onclick="sendTvKey('MENU')">Menu</button>
+              <button class="ghost" type="button" onclick="downloadTvScreenshot()">Lưu ảnh</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHU 2: MÁY CHẤM CÔNG TRONG MẠNG LAN -->
+    <section class="panel tab-pane hide" data-group="devices">
+      <div class="row sp">
+        <div>
+          <h3>Danh sách máy chấm công</h3>
+          <div class="sub">Dò tìm tự động hoặc thêm thủ công máy Hikvision &amp; máy FK trong mạng nội bộ</div>
+        </div>
+        <div class="row">
+          <button type="button" onclick="scanHikSadp()">Quét Hikvision</button>
+          <button class="soft" type="button" onclick="toggleFullLanBox()">Dò toàn mạng</button>
+          <button class="ghost" type="button" onclick="postAction('/api/devices/connect-all')">Nối lại tất cả</button>
+          <button class="ghost" type="button" onclick="toggleManualAdd()">Thêm thủ công</button>
+        </div>
+      </div>
+
+      <div id="sadpBox" class="drawer hide"></div>
+
+      <div id="fullLanBox" class="drawer hide">
+        <div class="row">
+          <span class="sub" style="font-weight:600">Dải IP cần dò (trống = tự nhận):</span>
+          <input id="lanScanPrefix" placeholder="VD: 192.168.1 hoặc 192.168.0" style="width:210px" />
+          <button type="button" onclick="runFullLanScan()">Bắt đầu dò</button>
+          <button class="ghost" type="button" onclick="document.getElementById('lanScanPrefix').value='192.168.1';runFullLanScan()">192.168.1.x</button>
+          <button class="ghost" type="button" onclick="document.getElementById('lanScanPrefix').value='192.168.0';runFullLanScan()">192.168.0.x</button>
+        </div>
+        <div id="fullLanResult" style="margin-top:8px"></div>
+      </div>
+
+      <div id="manualAddBox" class="drawer hide">
+        <div class="row sp" style="margin-bottom:10px">
+          <b style="color:var(--pri-tx);font-size:13.5px">Thêm máy chấm công thủ công</b>
+          <button class="ghost" type="button" onclick="suggestFreeStaticIp()" style="min-height:32px;padding:4px 10px;font-size:12px">Gợi ý IP tĩnh trống</button>
+        </div>
+        <div id="freeIpBanner" class="sub hide" style="margin-bottom:8px;color:var(--pri-tx)"></div>
+        <div class="row">
+          <select id="addProto" onchange="onProtoChange()" style="width:205px">
+            <option value="HIKVISION">Hikvision ISAPI (Mặt / Thẻ)</option>
+            <option value="FK">Máy FK (Cổng 5005)</option>
+          </select>
+          <input id="addIp" placeholder="Địa chỉ IP (VD: 192.168.1.8)" style="flex:2;min-width:165px" />
+          <input id="addPort" type="number" value="80" placeholder="Cổng" style="width:88px" />
+          <input id="addName" placeholder="Tên gọi (VD: Cổng chính)" style="flex:1;min-width:140px" />
         </div>
         <div id="hikCredRow" class="row" style="margin-top:8px">
-          <input id="addHikUser" value="admin" placeholder="Tài khoản (admin)" style="flex:1;min-width:120px" />
-          <input id="addHikPass" type="password" placeholder="Mật khẩu thiết bị Hikvision * (chỉ nhập 1 lần)" style="flex:2;min-width:170px" />
+          <input id="addHikUser" value="admin" placeholder="Tài khoản (admin)" style="width:145px" />
+          <input id="addHikPass" type="password" placeholder="Mật khẩu máy Hikvision (nhập 1 lần tự nhớ)" style="flex:1;min-width:180px" />
+          <button class="ghost" type="button" onclick="togglePwVis('addHikPass',this)" style="width:64px">Hiện</button>
+          <label class="row sub"><input id="addUseHttps" type="checkbox" onchange="if(this.checked)document.getElementById('addPort').value='443';else if(document.getElementById('addPort').value==='443')document.getElementById('addPort').value='80';" /> HTTPS (443)</label>
         </div>
-        <div class="row" style="margin-top:8px"><button class="ok" onclick="addDevice()">Kết nối &amp; Nhận máy</button></div>
+        <div id="fkCredRow" class="row hide" style="margin-top:8px">
+          <label class="field" style="width:110px"><span>Số máy (1)</span><input id="addFkMach" type="number" value="1" min="1" max="255" /></label>
+          <label class="field" style="width:120px"><span>Mật khẩu FK (0)</span><input id="addFkPass" type="number" value="0" min="0" /></label>
+          <label class="row sub" style="margin-top:18px"><input id="addFkUdp" type="checkbox" /> Chế độ UDP</label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" onclick="addDevice(true)">Kết nối &amp; Lưu</button>
+          <button class="ghost" type="button" onclick="addDevice(false)">Lưu trước (chờ online)</button>
+        </div>
       </div>
-    </div>
 
-    <div id="hikCard" class="card hide">
-      <div class="row sp">
-        <h3>Trung tâm điều khiển Hikvision ISAPI</h3>
-        <div class="row">
-          <select id="hikDevSel" style="width:200px" onchange="loadHikHealth()"></select>
-          <button class="ghost" onclick="loadHikHealth()">Đọc sức khoẻ</button>
-        </div>
-      </div>
-      <div id="hikHealthGrid" class="grid">
-        <div class="stat"><span class="sub">Thiết bị / Firmware</span><b id="hkModel">—</b></div>
-        <div class="stat"><span class="sub">Bộ nhớ (Người / Mặt / Thẻ)</span><b id="hkCap">—</b></div>
-        <div class="stat"><span class="sub">Mạng IP</span><b id="hkNet">—</b></div>
-        <div class="stat"><span class="sub">Cửa & Giờ máy</span><b id="hkDoor">—</b></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="ok" onclick="hikDoor('open')">Mở cửa</button>
-        <button class="ghost" onclick="hikPost('/api/hikvision/sync-time')">Đồng bộ giờ VN</button>
-        <button class="ghost" onclick="hikLockIp()">Khoá IP tĩnh</button>
-        <button onclick="hikPost('/api/hikvision/backfill',{hours:0})">Đồng bộ bù hôm nay</button>
-        <button class="ghost" onclick="hikPost('/api/hikvision/backfill',{hours:6})">Bù 6 giờ qua</button>
-        <button class="ok" onclick="hikSyncFaces()">Đồng bộ mặt sang máy khác</button>
-        <button class="ghost" onclick="toggleCamera()">Xem Camera</button>
-        <button class="ghost" onclick="exportHikCsv()">Tải Excel/CSV</button>
-        <button class="err" onclick="hikReboot()">Khởi động lại</button>
-      </div>
-      <div id="camBox" class="hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+      <div id="devList" class="list-box" style="margin-top:12px"></div>
+
+      <!-- Khối điều khiển chuyên sâu khi có máy Hikvision -->
+      <div id="hikCard" class="divider hide">
         <div class="row sp">
-          <span class="sub" id="camStatus">Camera trực tiếp DS-K1T320MX</span>
+          <div>
+            <h3>Điều khiển phần cứng Hikvision</h3>
+            <div class="sub">Khoá cửa từ xa, đồng bộ bù dữ liệu, Camera trực tiếp &amp; Webhook sự kiện tức thì</div>
+          </div>
           <div class="row">
-            <button class="ghost" onclick="refreshSnapshot()">Chụp mới</button>
-            <button class="ghost" id="btnCamAuto" onclick="toggleCamAuto()">Tự tải 3s: Tắt</button>
-            <button class="err" onclick="closeCamera()">Đóng</button>
+            <select id="hikDevSel" style="width:210px" onchange="loadHikHealth()"></select>
+            <button class="soft" type="button" onclick="loadHikHealth()">Đọc thông số</button>
+            <button class="ghost" type="button" onclick="toggleCamera()">Xem Camera</button>
           </div>
         </div>
-        <img id="camImg" class="cam" alt="Camera máy chấm công" />
-      </div>
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-        <div class="row sp">
-          <div class="sub" style="font-weight:700">Webhook đẩy sự kiện tức thì (&lt;0.5s • HTTP Listening)</div>
-          <span class="pill" id="whStatusPill">Đang kiểm tra...</span>
+
+        <div class="kv-row">
+          <div class="kv-item"><span>Thiết bị / Firmware</span><b id="hkModel">—</b></div>
+          <div class="kv-item"><span>Bộ nhớ đã lưu</span><b id="hkCap">—</b></div>
+          <div class="kv-item"><span>Địa chỉ mạng</span><b id="hkNet">—</b></div>
+          <div class="kv-item"><span>Cửa &amp; Giờ máy</span><b id="hkDoor">—</b></div>
         </div>
-        <div class="sub" id="whInfoLine" style="margin-top:4px">Đích hiện tại trên máy chấm công: —</div>
-        <div class="sub" id="whStatsLine" style="margin-top:2px">TV Box đã nhận: 0 lượt quét • 0 heartbeat</div>
+
+        <div id="camBox" class="drawer hide">
+          <div class="row sp">
+            <span class="sub" id="camStatus">Camera trực tiếp máy chấm công</span>
+            <div class="row">
+              <button class="ghost" type="button" onclick="refreshSnapshot()">Chụp mới</button>
+              <button class="soft" type="button" id="btnCamAuto" onclick="toggleCamAuto()">Tự tải 3s: Tắt</button>
+              <button class="ghost" type="button" onclick="closeCamera()">Đóng</button>
+            </div>
+          </div>
+          <img id="camImg" class="cam" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'/%3E" alt="Camera máy chấm công" />
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button type="button" onclick="hikDoor('open')">Mở cửa 1 lần</button>
+          <button class="soft" type="button" onclick="hikDoor('close')">Khoá cửa</button>
+          <button class="ghost" type="button" onclick="hikDoor('alwaysOpen')">Giữ luôn mở</button>
+          <button class="ghost" type="button" onclick="hikDoor('alwaysClose')">Khoá chặt</button>
+          <button class="ghost" type="button" onclick="hikPost('/api/hikvision/sync-time')">Đồng bộ giờ VN</button>
+          <button class="ghost" type="button" onclick="hikLockIp()">Khoá IP tĩnh</button>
+          <button class="err" type="button" onclick="hikReboot()">Khởi động lại</button>
+        </div>
+
         <div class="row" style="margin-top:8px">
-          <button class="ok" onclick="applyWebhookTvBox()">Gắn Webhook về TV Box này</button>
-          <button class="ghost" onclick="loadHikWebhook()">Đọc lại Webhook</button>
-          <button class="ghost" onclick="toggleCustomWebhook()">Tuỳ chỉnh máy chủ khác</button>
-          <button class="err" onclick="clearHikWebhook()">Tắt Webhook</button>
+          <button class="soft" type="button" onclick="hikPost('/api/hikvision/backfill',{hours:0})">Đồng bộ bù hôm nay</button>
+          <button class="ghost" type="button" onclick="hikPost('/api/hikvision/backfill',{hours:24})">Bù 24 giờ</button>
+          <button class="ghost" type="button" onclick="hikPost('/api/hikvision/backfill',{hours:72})">Bù 3 ngày</button>
+          <button class="ghost" type="button" onclick="hikSyncFaces()">Chép mặt sang máy khác</button>
+          <button class="ghost" type="button" onclick="exportHikCsv(24)">Tải CSV 24h</button>
+          <button class="ghost" type="button" onclick="exportHikCsv(168)">Tải CSV 7 ngày</button>
         </div>
-        <div id="whCustomBox" class="hide" style="margin-top:8px;padding:10px;border-radius:12px;background:var(--sub-card);border:1px solid var(--b)">
-          <div class="sub" style="margin-bottom:6px">Trỏ sự kiện quét trực tiếp từ máy chấm công sang máy chủ riêng (IP nội bộ HTTP hoặc tên miền HTTPS):</div>
-          <div class="row">
-            <select id="whProto" style="width:96px"><option value="HTTP">HTTP</option><option value="HTTPS">HTTPS</option></select>
-            <input id="whHost" placeholder="IP hoặc tên miền (vd 192.168.1.50 hoặc api.congty.vn)" style="flex:2;min-width:170px" />
-            <input id="whPort" type="number" value="8080" style="width:82px" />
-            <input id="whPath" value="/hikvision/event" placeholder="/hikvision/event" style="flex:1;min-width:130px" />
-            <button onclick="applyWebhookCustom()">Lưu Webhook</button>
+
+        <div class="drawer">
+          <div class="row sp">
+            <div>
+              <b style="font-size:13px;color:var(--pri-tx)">Webhook nhận quét mặt tức thì (&lt; 0.5s)</b>
+              <div class="sub num" id="whInfoLine" style="margin-top:2px">Đích hiện tại: —</div>
+              <div class="sub num" id="whStatsLine">Đã nhận: 0 lượt quét</div>
+            </div>
+            <div class="row">
+              <span class="pill" id="whStatusPill">Đang kiểm tra</span>
+              <button type="button" onclick="applyWebhookTvBox()">Trỏ về TV Box này</button>
+              <button class="ghost" type="button" onclick="toggleCustomWebhook()">Máy chủ riêng</button>
+              <button class="err" type="button" onclick="clearHikWebhook()">Tắt</button>
+            </div>
+          </div>
+          <div id="whCustomBox" class="row hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+            <select id="whProto" style="width:94px"><option value="HTTP">HTTP</option><option value="HTTPS">HTTPS</option></select>
+            <input id="whHost" placeholder="IP hoặc tên miền nhận" style="flex:2;min-width:160px" />
+            <input id="whPort" type="number" value="8080" style="width:86px" />
+            <input id="whPath" value="/hikvision/event" style="flex:1;min-width:130px" />
+            <button type="button" onclick="applyWebhookCustom()">Lưu đích</button>
           </div>
         </div>
       </div>
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-        <div class="sub" style="font-weight:700;margin-bottom:6px">Tạo nhanh nhân sự + nạp ảnh khuôn mặt AI (tự nén JPEG chuẩn Hikvision)</div>
-        <div class="row">
-          <input id="qeNo" placeholder="Mã nhân sự / thẻ *" style="width:140px" />
-          <input id="qeName" placeholder="Họ tên tiếng Việt có dấu *" style="flex:1;min-width:160px" />
-          <input id="qeCard" placeholder="Mã thẻ Mifare (tuỳ chọn)" style="width:155px" />
-          <input id="qeFile" type="file" accept="image/*" capture="user" style="width:210px" />
-          <button class="ok" onclick="quickEnrollHik()">Nạp ngay</button>
+    </section>
+
+    <!-- KHU 3: QUẢN LÝ NHÂN SỰ (CHIA 2 CHẾ ĐỘ RÕ RÀNG: ĐỒNG BỘ WEB TỔNG / NGƯỜI DÙNG TRÊN MÁY) -->
+    <section class="panel tab-pane hide" data-group="members">
+      <div class="row sp">
+        <div class="seg-bar" role="tablist" aria-label="Chế độ quản lý nhân sự">
+          <button type="button" id="segMemSync" class="seg-btn active" onclick="setPeoplePane('sync')">Đồng bộ từ Web tổng</button>
+          <button type="button" id="segMemDevice" class="seg-btn" onclick="setPeoplePane('device')">Người dùng lưu trên máy</button>
         </div>
+        <button class="soft" type="button" onclick="exportMembersWordDoc()">Xuất danh sách Word (.doc)</button>
       </div>
-    </div>
 
-    <div class="card">
-      <div class="row sp">
-        <h3>Lịch tự động đẩy nhân sự</h3>
-        <span class="pill ok" id="lastPushPill">06:00 • 12:00 • 20:00</span>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <label class="row"><input id="apOn" type="checkbox" style="width:auto" /> Bật lịch 06:00 • 12:00 • 20:00</label>
-        <label class="row"><input id="apCustomOn" type="checkbox" style="width:auto" /> Khung giờ thứ 4:</label>
-        <input id="apHour" type="number" min="0" max="23" style="width:74px" /> :
-        <input id="apMin" type="number" min="0" max="59" style="width:74px" />
-        <button onclick="saveSchedule()">Lưu lịch</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row sp">
-        <h3>Đẩy danh sách nhân sự từ Web tổng xuống máy</h3>
-        <span class="sub" id="memSummaryLine">Chọn máy rồi bấm Tải danh sách</span>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <select id="memDevSel" style="flex:1;min-width:170px"></select>
-        <button onclick="loadServerMembers()">Tải danh sách Web tổng</button>
-        <button class="ok" onclick="pushMembers(true)">Đẩy tất cả chưa có</button>
-        <button class="ghost" onclick="pushMembers(false)">Đẩy người đã chọn</button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="ghost" id="btnMemNotOn" onclick="setMemTab('not')">Chưa có trên máy (0)</button>
-        <button class="ghost" id="btnMemOn" onclick="setMemTab('on')">Đã có trên máy (0)</button>
-        <input id="memSearch" placeholder="Tìm tên, mã thẻ, lớp/phòng..." oninput="renderServerMembers()" style="flex:1;min-width:150px" />
-        <button class="ghost" onclick="toggleSelectAllVisibleMembers()">Chọn / Bỏ hết</button>
-      </div>
-      <div id="memList" class="log" style="margin-top:8px;max-height:260px"></div>
-    </div>
-
-    <div class="card">
-      <div class="row sp">
-        <h3>Người dùng trên máy chấm công</h3>
-        <span class="sub" id="userCountLine"></span>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <select id="userDevSel" style="flex:1;min-width:170px"></select>
-        <button onclick="loadDeviceUsers()">Đọc danh sách</button>
-        <input id="userSearch" placeholder="Tìm mã hoặc tên..." oninput="renderUsers()" style="flex:1;min-width:140px" />
-        <label class="row"><input id="onlyNoFace" type="checkbox" style="width:auto" onchange="renderUsers()" /> Chưa có mặt</label>
-      </div>
-      <input id="faceUploadInput" type="file" accept="image/*" capture="user" class="hide" onchange="onFaceFilePicked(event)" />
-      <div id="userList" class="log" style="margin-top:8px;max-height:260px"></div>
-    </div>
-
-    <div class="card">
-      <div class="row sp">
-        <h3>Chẩn đoán & Thông số Box (Đa TV Box `.local`)</h3>
-        <button class="ghost" onclick="testServer()">Kiểm tra máy chủ Web</button>
-      </div>
-      <div id="diagResult" class="sub" style="margin-top:6px"></div>
-      <div id="crashLine" class="sub" style="color:var(--warn);margin-top:4px"></div>
-      <div class="row" style="margin-top:10px">
-        <label style="flex:1;min-width:160px"><span class="sub">Tên miền LAN (.local)</span><input id="tHost" placeholder="chamcong" /></label>
-        <label style="flex:1;min-width:180px"><span class="sub">GitHub cập nhật (user/repo)</span><input id="tRepo" placeholder="danhhoa20005/paluzz" /></label>
-        <label style="width:105px"><span class="sub">Quét máy (s)</span><input id="tPoll" type="number" min="3" max="60" /></label>
-        <label style="width:115px"><span class="sub">Chống trùng (s)</span><input id="tDedup" type="number" min="0" max="3600" /></label>
-        <label style="width:95px"><span class="sub">Cổng FK</span><input id="tPort" type="number" min="1" max="65535" /></label>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <label class="row"><input id="tUdp" type="checkbox" style="width:auto" /> Dùng UDP</label>
-        <label class="row"><input id="tBoot" type="checkbox" style="width:auto" /> Tự mở khi có điện</label>
-        <label class="row"><input id="tVoice" type="checkbox" style="width:auto" /> Đọc lời chào loa (TTS)</label>
-        <label class="row"><input id="tAutoUpd" type="checkbox" style="width:auto" /> Tự cập nhật GitHub</label>
-        <button onclick="saveTech()">Lưu cấu hình Box</button>
-      </div>
-      <details style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-        <summary class="sub" style="cursor:pointer;font-weight:700">Thông số kỹ thuật nâng cao (FK &amp; API)</summary>
+      <!-- Nhánh 3A: Đồng bộ từ Web tổng + Lịch tự đẩy -->
+      <div id="peopleSyncPane" style="margin-top:14px">
+        <div class="sub" id="memSummaryLine">Chọn máy đích rồi bấm Tải danh sách Web tổng để đối chiếu</div>
+        <div class="row" style="margin-top:10px">
+          <select id="memDevSel" style="flex:1;min-width:190px"></select>
+          <button type="button" onclick="loadServerMembers()">Tải danh sách Web tổng</button>
+          <button class="soft" type="button" onclick="pushMembers(true)">Đẩy tất cả chưa có</button>
+          <button class="ghost" type="button" onclick="pushMembers(false)">Đẩy người đã chọn</button>
+        </div>
         <div class="row" style="margin-top:8px">
-          <label style="flex:2;min-width:200px"><span class="sub">Địa chỉ API máy chủ</span><input id="tApiDom" placeholder="https://paluzz.com" /></label>
-          <label style="width:92px"><span class="sub">Số máy</span><input id="tMachNo" type="number" min="1" max="255" /></label>
-          <label style="width:92px"><span class="sub">MK FK</span><input id="tFkPass" type="number" min="0" /></label>
-          <label style="width:98px"><span class="sub">License</span><input id="tLic" type="number" min="0" /></label>
-          <label style="width:105px"><span class="sub">Báo sống (s)</span><input id="tHb" type="number" min="10" max="600" /></label>
-          <label style="width:112px"><span class="sub">Timeout (ms)</span><input id="tTo" type="number" min="1500" max="30000" /></label>
-          <label style="width:110px"><span class="sub">Tên máy (byte)</span><input id="tNameB" type="number" min="8" max="32" /></label>
+          <button class="soft" type="button" id="btnMemNotOn" onclick="setMemTab('not')">Chưa có trên máy (0)</button>
+          <button class="ghost" type="button" id="btnMemOn" onclick="setMemTab('on')">Đã có trên máy (0)</button>
+          <select id="memClassSel" onchange="renderServerMembers()" style="width:185px"><option value="">Tất cả nhóm / lớp</option></select>
+          <input id="memSearch" placeholder="Tìm họ tên, mã thẻ, lớp..." oninput="renderServerMembers()" style="flex:1;min-width:160px" />
+          <button class="ghost" type="button" onclick="toggleSelectAllVisibleMembers()">Chọn tất cả</button>
         </div>
-      </details>
-      <div class="row sp" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-        <div class="sub" id="updStatusLine">Cập nhật OTA từ GitHub...</div>
-        <div class="row">
-          <button class="ghost" onclick="postAction('/api/update/check')">Kiểm tra bản mới</button>
-          <button class="ok" onclick="postAction('/api/update/install')">Tải & Cài bản mới</button>
-        </div>
-      </div>
-    </div>
+        <div id="memList" class="list-box" style="margin-top:10px;max-height:340px;overflow:auto"></div>
 
-    <div class="card">
-      <div class="row sp">
-        <h3>Cảnh báo sự cố (Telegram / Webhook) &amp; Sao lưu nhân bản TV Box</h3>
-        <button class="ghost" onclick="loadAlerts()">Tải cấu hình</button>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <label class="row"><input id="alOn" type="checkbox" style="width:auto" /> Bật cảnh báo tự động</label>
-        <label class="row"><span class="sub">Báo sau khi mất máy (phút):</span><input id="alMin" type="number" min="1" max="120" value="5" style="width:74px" /></label>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <input id="alTgTok" placeholder="Telegram Bot Token (tuỳ chọn)" style="flex:1;min-width:170px" />
-        <input id="alTgChat" placeholder="Telegram Chat ID" style="width:160px" />
-        <input id="alWhUrl" placeholder="Hoặc Webhook URL ngoài (https://...)" style="flex:1;min-width:170px" />
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button onclick="saveAlerts()">Lưu cảnh báo</button>
-        <button class="ghost" onclick="postAction('/api/alerts/test')">Gửi tin thử</button>
-      </div>
-      <div class="row sp" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-        <div class="sub">Sao lưu mã hoá AES-256 (toàn bộ tài khoản, danh sách máy, lịch đẩy) để nhân bản sang TV Box mới trong 5 giây:</div>
-        <div class="row">
-          <input id="bkPass" type="password" placeholder="Mật khẩu sao lưu (để trống = MK quản trị)" style="width:230px" />
-          <button class="ok" onclick="exportBackup()">Tải sao lưu (.json)</button>
-          <button class="ghost" onclick="document.getElementById('bkFile').click()">Khôi phục từ tệp</button>
-          <input id="bkFile" type="file" accept=".json,application/json" class="hide" onchange="importBackupFile(event)" />
+        <div class="divider">
+          <div class="row sp">
+            <div>
+              <b style="font-size:14px">Lịch tự động đồng bộ nhân sự hằng ngày</b>
+              <span class="pill soft" id="lastPushPill" style="margin-left:6px">06:00 • 12:00 • 20:00</span>
+            </div>
+            <div class="row">
+              <label class="row sub"><input id="apOn" type="checkbox" /> Khung chuẩn (06h, 12h, 20h)</label>
+              <label class="row sub"><input id="apCustomOn" type="checkbox" /> Giờ phụ:</label>
+              <input id="apHour" type="number" min="0" max="23" style="width:68px" aria-label="Giờ đồng bộ phụ" /> :
+              <input id="apMin" type="number" min="0" max="59" style="width:68px" aria-label="Phút đồng bộ phụ" />
+              <button class="soft" type="button" onclick="saveSchedule()">Lưu lịch</button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="card">
-      <div class="row sp">
-        <h3>Tài khoản &amp; Chế độ hoạt động</h3>
-        <button class="err" onclick="remoteLogout()">Đăng xuất / Đổi TK</button>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <select id="modeSel" style="flex:1;min-width:160px">
-          <option value="DIEMDANH">Điểm danh HS (diemdanhhs.com)</option>
-          <option value="PALUZZ">PALUZZ Cơ quan (paluzz.com)</option>
-          <option value="DONTRA">Đón trả HS (dontrahs.com)</option>
-        </select>
-        <button class="ghost" onclick="switchMode()">Đổi chế độ</button>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <input id="accUser" placeholder="Tên đăng nhập web tổng" style="flex:1;min-width:140px" />
-        <input id="accPass" type="password" placeholder="Mật khẩu mới" style="flex:1;min-width:140px" />
-        <input id="accDomain" placeholder="Địa chỉ API (để trống = mặc định)" style="flex:1;min-width:170px" />
-        <button class="ok" onclick="remoteLogin()">Đăng nhập &amp; Lưu</button>
-      </div>
-    </div>
+      <!-- Nhánh 3B: Người dùng thực tế trên máy chấm công & Nạp ảnh mặt -->
+      <div id="peopleDevicePane" class="hide" style="margin-top:14px">
+        <div class="row sp">
+          <div class="sub" id="userCountLine">Chọn máy online rồi bấm Đọc từ máy để kiểm tra, nạp ảnh mặt hoặc xoá</div>
+          <div class="row">
+            <button class="ghost" type="button" id="btnToggleQuickEnroll" onclick="document.getElementById('quickEnrollBox').classList.toggle('hide')">Tạo mới &amp; Nạp mặt</button>
+            <button class="err hide" type="button" id="btnBulkDelUsers" onclick="bulkDeleteSelectedUsers()">Xoá đã chọn (0)</button>
+          </div>
+        </div>
 
-    <div class="card">
+        <div id="quickEnrollBox" class="drawer hide">
+          <b style="font-size:13px;color:var(--pri-tx);display:block;margin-bottom:8px">Tạo nhanh người dùng + ảnh khuôn mặt trên máy Hikvision đang chọn</b>
+          <div class="row">
+            <input id="qeNo" placeholder="Mã nhân sự / thẻ *" style="width:145px" />
+            <input id="qeName" placeholder="Họ tên đầy đủ *" style="flex:1;min-width:165px" />
+            <input id="qeCard" placeholder="Mã thẻ từ (tuỳ chọn)" style="width:150px" />
+            <input id="qeFile" type="file" accept="image/*" capture="user" style="width:215px" />
+            <button type="button" onclick="quickEnrollHik()">Nạp lên máy</button>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <select id="userDevSel" style="flex:1;min-width:185px"></select>
+          <button type="button" onclick="loadDeviceUsers()">Đọc từ máy</button>
+          <input id="userSearch" placeholder="Tìm mã hoặc họ tên..." oninput="renderUsers()" style="flex:1;min-width:155px" />
+          <label class="row sub"><input id="onlyNoFace" type="checkbox" onchange="renderUsers()" /> Thiếu ảnh mặt</label>
+          <button class="ghost" type="button" onclick="toggleSelectAllVisibleUsers()">Chọn tất cả</button>
+        </div>
+        <input id="faceUploadInput" type="file" accept="image/*" capture="user" class="hide" onchange="onFaceFilePicked(event)" />
+        <div id="userList" class="list-box" style="margin-top:10px;max-height:380px;overflow:auto"></div>
+      </div>
+    </section>
+
+    <!-- KHU 4: NHẬT KÝ TRỰC TIẾP 24/7 -->
+    <section class="panel tab-pane hide" data-group="logs">
       <div class="row sp">
-        <h3>Nhật ký trực tiếp</h3>
+        <div>
+          <h3>Nhật ký hoạt động trực tiếp</h3>
+          <div class="sub num" id="lastPollLine">Theo dõi lượt quét mặt/thẻ và trạng thái đẩy dữ liệu theo thời gian thực</div>
+        </div>
         <div class="row">
-          <button class="ghost" id="btnLogFilter" onclick="toggleLogFilter()">Lọc: Chấm công</button>
-          <button class="ghost" onclick="postAction('/api/logs/clear')">Xoá nhật ký</button>
-          <span class="sub" id="lastPollLine"></span>
+          <button class="soft" type="button" id="btnLogFilter" onclick="toggleLogFilter()">Lọc: Chấm công &amp; Lỗi</button>
+          <button class="ghost" type="button" onclick="postAction('/api/logs/clear')">Xoá nhật ký</button>
         </div>
       </div>
-      <div id="logList" class="log" style="margin-top:8px"></div>
+      <div id="logList" class="log" style="margin-top:12px"></div>
+    </section>
+
+    <!-- KHU 5: HỆ THỐNG & TÀI KHOẢN (ĐÃ BỎ CẢNH BÁO SỰ CỐ & SAO LƯU Rườm Rà) -->
+    <section class="panel tab-pane hide" data-group="system">
+      <!-- Phần A: Tài khoản & Chế độ phần mềm -->
+      <div>
+        <div class="row sp">
+          <div>
+            <h3>Tài khoản Web tổng &amp; Chế độ hoạt động</h3>
+            <div class="sub">Đăng nhập tài khoản đơn vị hoặc chuyển chế độ phần mềm</div>
+          </div>
+          <button class="err" type="button" onclick="remoteLogout()">Đăng xuất</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <select id="modeSel" style="width:260px">
+            <option value="DIEMDANH">Điểm danh HS (diemdanhhs.com)</option>
+            <option value="PALUZZ">PALUZZ Cơ quan (paluzz.com)</option>
+            <option value="DONTRA">Đón trả HS (dontrahs.com)</option>
+          </select>
+          <button class="soft" type="button" onclick="switchMode()">Đổi chế độ</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <input id="accUser" placeholder="Tài khoản Web tổng" style="flex:1;min-width:145px" />
+          <input id="accPass" type="password" placeholder="Mật khẩu" style="flex:1;min-width:145px" />
+          <button class="ghost" type="button" onclick="togglePwVis('accPass',this)" style="width:64px">Hiện</button>
+          <input id="accDomain" placeholder="Địa chỉ API (trống = mặc định)" style="flex:1;min-width:165px" />
+          <button type="button" onclick="remoteLogin()">Đăng nhập &amp; Lưu</button>
+        </div>
+
+        <div id="savedAccWrap" class="drawer hide">
+          <b style="font-size:13px;color:var(--pri-tx);display:block;margin-bottom:6px">Tài khoản đã ghi nhớ trên TV Box:</b>
+          <div id="savedAccList"></div>
+        </div>
+      </div>
+
+      <!-- Phần B: Khởi động 24/7 & Quyền Android -->
+      <div class="divider">
+        <div class="row sp">
+          <div>
+            <h3>Khởi động tự động 24/7 &amp; Quyền TV Box</h3>
+            <div class="sub" id="startupMetaLine">Kiểm tra quyền tự mở ứng dụng sau mất điện và chạy nền liên tục</div>
+          </div>
+          <span class="pill" id="startupPill">Đang kiểm tra</span>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <label class="row sub"><input id="stBoot" type="checkbox" /> Tự mở khi có điện</label>
+          <label class="row sub"><input id="stAutoRun" type="checkbox" /> Tự chạy chấm công</label>
+          <label class="row sub"><input id="stVoice" type="checkbox" /> Đọc lời chào qua loa</label>
+          <label class="row sub"><input id="stAutoUpd" type="checkbox" /> Tự cập nhật OTA</label>
+          <button type="button" onclick="saveStartupCfg()">Lưu tuỳ chọn</button>
+        </div>
+
+        <div id="startupPermList" class="list-box" style="margin-top:10px"></div>
+
+        <div class="row" style="margin-top:10px">
+          <button id="btnTvHome" type="button" onclick="toggleTvHome()">Đặt làm Màn hình chính TV</button>
+          <button class="soft" type="button" onclick="postAction('/api/startup/bring-to-front');ensureTvViewerLive(true)">Đưa App lên màn hình TV</button>
+          <button class="ghost" type="button" onclick="openPermOnTv('SYSTEM_SETTINGS')">Mở Cài đặt Android</button>
+        </div>
+      </div>
+
+      <!-- Phần C: Mạng LAN, Cập nhật OTA & Thông số kỹ thuật gọn gàng -->
+      <div class="divider">
+        <div class="row sp">
+          <div>
+            <h3>Mạng nội bộ, Cập nhật OTA &amp; Kỹ thuật</h3>
+            <div class="sub num" id="updStatusLine">Kiểm tra phiên bản phần mềm từ GitHub</div>
+          </div>
+          <div class="row">
+            <button class="ghost" type="button" onclick="testServer()">Kiểm tra mạng máy chủ</button>
+            <button class="soft" type="button" onclick="postAction('/api/update/check')">Kiểm tra bản mới</button>
+            <button type="button" onclick="postAction('/api/update/install')">Tải &amp; Cài OTA</button>
+          </div>
+        </div>
+        <div id="diagResult" class="sub" style="margin-top:6px"></div>
+        <div id="crashLine" class="sub" style="color:var(--pri-tx);margin-top:4px"></div>
+
+        <div class="row" style="margin-top:10px;align-items:flex-end">
+          <label class="field" style="flex:1;min-width:165px"><span>Tên miền nội bộ (.local)</span><input id="tHost" placeholder="chamcong" /></label>
+          <label class="field" style="flex:1;min-width:190px"><span>Kho cập nhật GitHub</span><input id="tRepo" placeholder="danhhoa20005/paluzz" /></label>
+          <label class="field" style="width:115px"><span>Chu kỳ quét (giây)</span><input id="tPoll" type="number" min="3" max="60" /></label>
+          <label class="field" style="width:125px"><span>Chống trùng (giây)</span><input id="tDedup" type="number" min="0" max="3600" /></label>
+          <button type="button" onclick="saveTech()">Lưu thông số</button>
+        </div>
+
+        <details style="margin-top:10px">
+          <summary>Thông số kỹ thuật nâng cao (Máy FK &amp; API)</summary>
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <label class="field" style="flex:2;min-width:200px"><span>Địa chỉ API máy chủ</span><input id="tApiDom" placeholder="https://api.paluzz.com" /></label>
+            <label class="field" style="width:92px"><span>Cổng FK</span><input id="tPort" type="number" min="1" max="65535" /></label>
+            <label class="field" style="width:88px"><span>Số máy</span><input id="tMachNo" type="number" min="1" max="255" /></label>
+            <label class="field" style="width:88px"><span>MK FK</span><input id="tFkPass" type="number" min="0" /></label>
+            <label class="field" style="width:94px"><span>License</span><input id="tLic" type="number" min="0" /></label>
+            <label class="field" style="width:105px"><span>Báo sống (s)</span><input id="tHb" type="number" min="10" max="600" /></label>
+            <label class="field" style="width:110px"><span>Timeout (ms)</span><input id="tTo" type="number" min="1500" max="30000" /></label>
+            <label class="field" style="width:105px"><span>Tên máy (byte)</span><input id="tNameB" type="number" min="8" max="32" /></label>
+            <label class="row sub" style="padding-bottom:10px"><input id="tUdp" type="checkbox" /> FK dùng UDP</label>
+          </div>
+        </details>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- HỘP THOẠI SỬA MÁY CHẤM CÔNG -->
+<div id="editDevModal" class="modal-bg hide" onclick="if(event.target===this)closeEditDeviceModal()">
+  <div class="modal-box">
+    <div class="row sp">
+      <h3 style="color:var(--pri-tx)">Sửa cấu hình máy chấm công</h3>
+      <span class="pill" id="edProtoPill">Hikvision</span>
+    </div>
+    <input id="edOldKey" type="hidden" />
+    <input id="edIsHik" type="hidden" />
+    <label class="field"><span>Tên hiển thị</span><input id="edName" placeholder="VD: Cổng chính" /></label>
+    <div class="row">
+      <label class="field" style="flex:2"><span>Địa chỉ IP</span><input id="edIp" placeholder="192.168.1.8" /></label>
+      <label class="field" style="flex:1"><span>Cổng</span><input id="edPort" type="number" min="1" max="65535" /></label>
+    </div>
+    <div id="edHikBox" class="row">
+      <label class="field" style="flex:1"><span>Tài khoản</span><input id="edUser" placeholder="admin" /></label>
+      <label class="field" style="flex:1.4"><span>Mật khẩu mới (trống = giữ cũ)</span><input id="edPass" type="password" placeholder="Giữ nguyên" /></label>
+      <label class="row sub" style="margin-top:18px"><input id="edHttps" type="checkbox" /> HTTPS</label>
+    </div>
+    <div id="edFkBox" class="row hide">
+      <label class="field" style="flex:1"><span>Số máy FK</span><input id="edMachNo" type="number" min="1" max="255" /></label>
+      <label class="field" style="flex:1"><span>Mật khẩu FK</span><input id="edFkPass" type="number" min="0" /></label>
+      <label class="row sub" style="margin-top:18px"><input id="edUdp" type="checkbox" /> Dùng UDP</label>
+    </div>
+    <div class="row sp" style="margin-top:6px;padding-top:12px;border-top:1px solid var(--line)">
+      <button class="err" type="button" id="btnClearDevLogs" onclick="clearDeviceLogsFromModal()">Xoá log trên máy</button>
+      <div class="row">
+        <button class="ghost" type="button" onclick="closeEditDeviceModal()">Đóng</button>
+        <button type="button" onclick="submitEditDeviceModal()">Lưu &amp; Nối lại</button>
+      </div>
     </div>
   </div>
 </div>
+
 <div id="toast" class="toast"></div>
+
 <script>
 let token = localStorage.getItem('cc_console_token') || '';
-let lastStatus = null, loadedUsers = [], loadedIsHik = false, scheduleDirty = false, techDirty = false, startupDirty = false;
+let lastStatus = null, loadedUsers = [], loadedIsHik = false, selectedUserIds = new Set();
+let scheduleDirty = false, techDirty = false, startupDirty = false, activeSecTab = 'screen', peoplePane = 'sync';
 let pendingFaceTarget = null, camTimer = null, hikHealthLoadedKey = '', lastWebhookState = null;
-let serverMemNotOn = [], serverMemOn = [], memTab = 'not', selectedMemKeys = new Set(), logOnlyCheckIns = true;
+let serverMemNotOn = [], serverMemOn = [], serverClasses = [], memIsHik = false, memTab = 'not', selectedMemKeys = new Set(), logOnlyCheckIns = true;
+
 ['apOn','apCustomOn','apHour','apMin'].forEach(id => document.getElementById(id).addEventListener('change', () => scheduleDirty = true));
-['tHost','tRepo','tPoll','tDedup','tPort','tUdp','tBoot','tVoice','tAutoUpd','tApiDom','tMachNo','tFkPass','tLic','tHb','tTo','tNameB'].forEach(id => document.getElementById(id).addEventListener('change', () => techDirty = true));
+['tHost','tRepo','tPoll','tDedup','tPort','tUdp','tApiDom','tMachNo','tFkPass','tLic','tHb','tTo','tNameB'].forEach(id => document.getElementById(id).addEventListener('change', () => techDirty = true));
 ['stBoot','stAutoRun','stVoice','stAutoUpd'].forEach(id => document.getElementById(id).addEventListener('change', () => startupDirty = true));
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>t.style.display='none',3600);}
+
+function normVi(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().trim();}
+function matchVi(rawQuery, ...fields){
+  const tokens=normVi(rawQuery).split(/\s+/).filter(Boolean);
+  if(!tokens.length) return true;
+  const hay=fields.map(normVi).join(' ');
+  return tokens.every(t=>hay.includes(t));
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>t.style.display='none',3400);}
+function togglePwVis(id, btn){const el=document.getElementById(id);const show=el.type==='password';el.type=show?'text':'password';btn.textContent=show?'Ẩn':'Hiện';}
+
+function setSectionTab(sec){
+  activeSecTab = sec;
+  document.querySelectorAll('.nav-tab').forEach(b => {
+    const on = b.dataset.sec === sec;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-group]').forEach(secEl => {
+    secEl.classList.toggle('hide', secEl.dataset.group !== sec);
+  });
+  if(sec !== 'devices') closeCamera();
+  if(sec === 'screen'){
+    startTvLoop();
+    setTimeout(syncTvOverlayBounds, 40);
+  } else {
+    stopTvLoop();
+  }
+}
+
+function setPeoplePane(mode){
+  peoplePane = mode;
+  document.getElementById('segMemSync').classList.toggle('active', mode === 'sync');
+  document.getElementById('segMemDevice').classList.toggle('active', mode === 'device');
+  document.getElementById('peopleSyncPane').classList.toggle('hide', mode !== 'sync');
+  document.getElementById('peopleDevicePane').classList.toggle('hide', mode !== 'device');
+}
+
 async function api(path, method='GET', body=null){
   const headers={'X-Console-Token': token};
   if(body) headers['Content-Type']='application/json';
@@ -394,132 +764,186 @@ async function api(path, method='GET', body=null){
   if(res.status===401){token='';localStorage.removeItem('cc_console_token');showLogin();throw new Error('Hết phiên quản trị');}
   return res.json();
 }
-function showLogin(){document.getElementById('loginBox').classList.remove('hide');document.getElementById('appBox').classList.add('hide');}
-function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');refresh();loadAlerts();}
-async function loadAlerts(){
-  try{
-    const r=await api('/api/alerts/get'); if(!r.ok) return;
-    document.getElementById('alOn').checked=!!r.enabled;
-    document.getElementById('alMin').value=r.offlineThresholdMin||5;
-    document.getElementById('alTgTok').value=r.telegramBotToken||'';
-    document.getElementById('alTgChat').value=r.telegramChatId||'';
-    document.getElementById('alWhUrl').value=r.webhookUrl||'';
-  }catch(_){}
-}
-function saveAlerts(){
-  postAction('/api/alerts/save',{
-    enabled:document.getElementById('alOn').checked,
-    offlineThresholdMin:parseInt(document.getElementById('alMin').value||'5',10),
-    telegramBotToken:document.getElementById('alTgTok').value.trim(),
-    telegramChatId:document.getElementById('alTgChat').value.trim(),
-    webhookUrl:document.getElementById('alWhUrl').value.trim(),
-  });
-}
-function exportBackup(){
-  const pass=document.getElementById('bkPass').value||'';
-  window.open('/api/backup/export?pass='+encodeURIComponent(pass)+'&token='+encodeURIComponent(token),'_blank');
-}
-async function importBackupFile(ev){
-  const f=ev.target.files[0]; ev.target.value=''; if(!f) return;
-  if(!confirm('Khôi phục toàn bộ tài khoản & danh sách máy từ tệp "'+f.name+'"?')) return;
-  try{
-    const backupText=await f.text();
-    const passphrase=document.getElementById('bkPass').value||'';
-    const r=await api('/api/backup/import','POST',{backupText,passphrase});
-    toast(r.message||r.error||'Xong'); if(r.ok){refresh();loadAlerts();}
-  }catch(e){toast(e.message);}
-}
-async function editDevicePrompt(key, curName, curIp, curPort, isHik){
-  const name=prompt('Tên máy mới:', curName); if(name===null) return;
-  const ip=prompt('Địa chỉ IP:', curIp); if(!ip) return;
-  const portStr=prompt('Cổng (Hikvision: 80/443, FK: 5005):', String(curPort)); if(!portStr) return;
-  const body={oldKey:key,name:name.trim(),ip:ip.trim(),port:parseInt(portStr,10)||curPort,useHttps:parseInt(portStr,10)===443};
-  if(isHik){
-    const pass=prompt('Mật khẩu thiết bị Hikvision (để trống = giữ nguyên mật khẩu cũ):', '');
-    if(pass===null) return;
-    if(pass) body.accessPassword=pass;
-  }
-  postAction('/api/devices/update', body);
-}
+function showLogin(){stopTvLoop();document.getElementById('loginBox').classList.remove('hide');document.getElementById('appBox').classList.add('hide');}
+function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');setSectionTab(activeSecTab);refresh();}
+
 async function doConsoleLogin(){
   const pw=document.getElementById('pw').value;document.getElementById('loginErr').textContent='';
   try{
     const r = await fetch('/api/console-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(x=>x.json());
     if(!r.ok){document.getElementById('loginErr').textContent=r.error||'Sai mật khẩu';return;}
     token=r.token;localStorage.setItem('cc_console_token',token);showApp();
-  }catch(e){document.getElementById('loginErr').textContent='Không kết nối được TV Box';}
+  }catch(_){document.getElementById('loginErr').textContent='Không kết nối được TV Box';}
 }
-async function postAction(path, body={}){try{const r=await api(path,'POST',body);toast(r.message||r.error||'Xong');refresh();}catch(e){toast(e.message);}}
+async function postAction(path, body={}){try{const r=await api(path,'POST',body);toast(r.message||r.error||'Đã thực hiện');refresh();return r;}catch(e){toast(e.message);return {ok:false};}}
 function toggleRun(){postAction(lastStatus && lastStatus.isRunning ? '/api/attendance/stop' : '/api/attendance/start');}
 function toggleManualAdd(){document.getElementById('manualAddBox').classList.toggle('hide');}
+function toggleFullLanBox(){document.getElementById('fullLanBox').classList.toggle('hide');}
+
+/* === DÒ TÌM & QUẢN LÝ MÁY CHẤM CÔNG === */
+async function suggestFreeStaticIp(){
+  const ban=document.getElementById('freeIpBanner');
+  ban.classList.remove('hide');
+  ban.textContent='Đang tìm địa chỉ IP tĩnh còn trống trong mạng LAN...';
+  try{
+    const r=await api('/api/lan/suggest-ip','POST',{});
+    if(!r.ok){ban.textContent=r.error||'Không tìm được IP trống';return;}
+    document.getElementById('addIp').value=r.suggestedIp;
+    ban.innerHTML='Đã điền IP trống gợi ý: <b>'+esc(r.suggestedIp)+'</b> (Mask '+esc(r.subnetMask)+' • Gateway '+esc(r.gateway)+')';
+  }catch(e){ban.textContent=e.message;}
+}
+
 async function scanHikSadp(){
   const box=document.getElementById('sadpBox');
   box.classList.remove('hide');
-  box.innerHTML='<div class="sub">Đang quét nhanh SADP tìm mọi máy Hikvision trong mạng LAN (~1.5 giây)...</div>';
+  box.innerHTML='<div class="sub">Đang quét nhanh máy Hikvision trong mạng LAN...</div>';
   try{
     const r=await api('/api/hikvision/discover-sadp','POST',{});
     const list=(r.devices||[]).filter(d=>d.isAccessTerminal!==false);
-    if(!list.length){box.innerHTML='<div class="sub">Không thấy máy chấm công Hikvision nào trong LAN. Bấm "Nhập IP thủ công" nếu ở dải mạng khác.</div>';return;}
-    box.innerHTML='<div class="sub" style="font-weight:700;margin-bottom:6px">Tìm thấy '+list.length+' máy Hikvision — bấm "Nhận máy ngay" để kết nối tức thì:</div>'+list.map(d=>
-      `<div class="dev"><div><b>${esc(d.model)}</b> <span class="sub">${esc(d.ip)}:${d.port} • ${d.dhcp?'DHCP':'IP tĩnh'}${d.firmware?' • '+esc(d.firmware):''}</span></div>
-      <div class="row">${d.alreadyAdded?'<span class="pill ok">Đã nhận ✓</span>':`<button class="ok" onclick="quickAcceptSadp('${esc(d.ip)}',${d.port},'${esc(d.model)}')">Nhận máy ngay</button><button class="ghost" onclick="fillSadp('${esc(d.ip)}',${d.port},'${esc(d.model)}')">Sửa</button>`}</div></div>`
+    if(!list.length){box.innerHTML='<div class="row sp"><span class="sub">Không thấy máy Hikvision mới qua SADP. Hãy thử Dò toàn mạng hoặc Thêm thủ công.</span><button class="ghost" type="button" onclick="document.getElementById(\'sadpBox\').classList.add(\'hide\')">Đóng</button></div>';return;}
+    box.innerHTML='<div class="row sp" style="margin-bottom:6px"><b style="color:var(--pri-tx)">Tìm thấy '+list.length+' máy Hikvision:</b><button class="ghost" type="button" onclick="document.getElementById(\'sadpBox\').classList.add(\'hide\')" style="min-height:30px;padding:3px 10px">Đóng</button></div>'+list.map(d=>
+      `<div class="item-row"><div><b>${esc(d.model)}</b> <span class="sub num">${esc(d.ip)}:${d.port} • ${d.dhcp?'DHCP':'IP tĩnh'}</span></div>
+      <div class="row">${d.alreadyAdded?'<span class="pill soft">Đã lưu</span>':`<button type="button" onclick="quickAcceptHost('${esc(d.ip)}',${d.port},'HIKVISION','${esc(d.model)}')">Nhận máy</button><button class="ghost" type="button" onclick="fillManualHost('${esc(d.ip)}',${d.port},'HIKVISION','${esc(d.model)}')">Điền form</button>`}</div></div>`
     ).join('');
-  }catch(e){box.innerHTML='<div class="sub" style="color:var(--err)">'+esc(e.message)+'</div>';}
+  }catch(e){box.innerHTML='<div class="sub" style="color:var(--danger)">'+esc(e.message)+'</div>';}
 }
-async function quickAcceptSadp(ip, port, model){
-  let accessPassword='';
-  if(!(lastStatus && lastStatus.hasSavedHikAuth)){
-    accessPassword = prompt('Nhập mật khẩu thiết bị Hikvision ('+model+' • '+ip+')\n(Chỉ nhập 1 lần — lần sau tự nhớ):', '') || '';
-    if(!accessPassword) return;
+
+async function runFullLanScan(){
+  const resBox=document.getElementById('fullLanResult'), prefix=document.getElementById('lanScanPrefix').value.trim();
+  resBox.innerHTML='<div class="sub">Đang dò toàn mạng LAN (Hikvision + FK cổng 5005)...</div>';
+  try{
+    const r=await api('/api/lan/scan','POST',{prefix});
+    if(!r.ok){resBox.innerHTML='<div class="sub" style="color:var(--danger)">'+esc(r.error||'Quét thất bại')+'</div>';return;}
+    const terms=r.terminals||[], others=r.otherHosts||[];
+    let html=`<div class="sub" style="font-weight:600;color:var(--pri-tx);margin-bottom:6px">Dải ${esc(r.subnetPrefix||'hiện tại')}.x — ${terms.length} máy chấm công:</div>`;
+    html += terms.length ? terms.map(d=>
+      `<div class="item-row"><div><b>${esc(d.model)}</b> <span class="pill">${esc(d.protocol)}</span> <span class="sub num">${esc(d.ip)}:${d.port}</span></div>
+      <div class="row">${d.alreadyAdded?'<span class="pill soft">Đã lưu</span>':`<button type="button" onclick="quickAcceptHost('${esc(d.ip)}',${d.port},'${esc(d.protocol)}','${esc(d.model)}')">Nhận máy</button><button class="ghost" type="button" onclick="fillManualHost('${esc(d.ip)}',${d.port},'${esc(d.protocol)}','${esc(d.model)}')">Sửa thông số</button>`}</div></div>`
+    ).join('') : '<div class="sub">Chưa thấy máy chấm công mới trong dải này.</div>';
+    if(others.length){
+      html += `<details style="margin-top:8px"><summary>Xem thêm ${others.length} địa chỉ IP đang online khác</summary>` +
+        others.map(o=>`<div class="item-row"><span class="sub num"><b>${esc(o.ip)}</b> • ${esc(o.note||'Thiết bị mạng')}</span><button class="ghost" type="button" onclick="fillManualHost('${esc(o.ip)}',80,'HIKVISION','')">Chọn IP</button></div>`).join('') + `</details>`;
+    }
+    resBox.innerHTML=html;
+  }catch(e){resBox.innerHTML='<div class="sub" style="color:var(--danger)">'+esc(e.message)+'</div>';}
+}
+
+async function quickAcceptHost(ip, port, protocol, model){
+  if(protocol==='HIKVISION' && !(lastStatus && lastStatus.hasSavedHikAuth)){
+    fillManualHost(ip, port, protocol, model);
+    toast('Nhập mật khẩu máy Hikvision rồi bấm Kết nối & Lưu');
+    return;
   }
   const username=(lastStatus && lastStatus.savedHikUser) || 'admin';
-  try{
-    toast('Đang kết nối & nhận máy '+model+'...');
-    const r=await api('/api/devices/add','POST',{protocol:'HIKVISION',ip,port:port||80,name:model,username,accessPassword,useHttps:(port===443)});
-    toast(r.message||r.error||'Xong');
-    if(r.ok){document.getElementById('sadpBox').classList.add('hide');refresh();}
-  }catch(e){toast(e.message);}
+  toast('Đang kết nối '+(model||ip)+'...');
+  const r=await postAction('/api/devices/save',{protocol,ip,port:port||(protocol==='HIKVISION'?80:5005),name:model,username,accessPassword:'',useHttps:(port===443),verifyFirst:true});
+  if(r && r.ok) document.getElementById('sadpBox').classList.add('hide');
 }
-function fillSadp(ip, port, model){
+
+function fillManualHost(ip, port, protocol, model){
   document.getElementById('manualAddBox').classList.remove('hide');
-  document.getElementById('addProto').value='HIKVISION'; onProtoChange();
-  document.getElementById('addIp').value=ip; document.getElementById('addPort').value=String(port||80);
-  document.getElementById('addName').value=model;
-  document.getElementById('addHikPass').focus();
-  toast('Đã điền '+model+' ('+ip+':'+port+')');
+  document.getElementById('addProto').value = protocol==='FK' ? 'FK' : 'HIKVISION';
+  onProtoChange();
+  document.getElementById('addIp').value=ip;
+  document.getElementById('addPort').value=String(port||(protocol==='FK'?5005:80));
+  document.getElementById('addUseHttps').checked = (port===443);
+  if(model) document.getElementById('addName').value=model;
+  if(protocol!=='FK') document.getElementById('addHikPass').focus();
 }
+
 function onProtoChange(){
-  const p=document.getElementById('addProto').value;
-  document.getElementById('addPort').value = p==='HIKVISION' ? '80' : '5005';
-  document.getElementById('hikCredRow').classList.toggle('hide', p!=='HIKVISION');
+  const isHik = document.getElementById('addProto').value === 'HIKVISION';
+  document.getElementById('addPort').value = isHik ? (document.getElementById('addUseHttps').checked?'443':'80') : '5005';
+  document.getElementById('hikCredRow').classList.toggle('hide', !isHik);
+  document.getElementById('fkCredRow').classList.toggle('hide', isHik);
 }
-function addDevice(){
+
+async function addDevice(verifyFirst){
   const protocol=document.getElementById('addProto').value;
   const rawIp=document.getElementById('addIp').value.trim(), name=document.getElementById('addName').value.trim();
   const ip=rawIp.replace(/^https?:\/\//i,'').split(/[\/#?:]/)[0].trim();
   const port=parseInt(document.getElementById('addPort').value||(protocol==='HIKVISION'?'80':'5005'),10);
-  if(!ip){toast('Nhập IP máy');return;}
-  const payload={protocol,ip,port,name,useHttps:port===443||/^https:\/\//i.test(rawIp)};
+  if(!ip){toast('Vui lòng nhập địa chỉ IP máy chấm công');return;}
+  const payload={
+    protocol, ip, port, name, verifyFirst:!!verifyFirst,
+    useHttps: document.getElementById('addUseHttps').checked || port===443 || /^https:\/\//i.test(rawIp),
+    machineNo: parseInt(document.getElementById('addFkMach').value||'1',10),
+    commPassword: parseInt(document.getElementById('addFkPass').value||'0',10),
+    useUdp: document.getElementById('addFkUdp').checked
+  };
   if(protocol==='HIKVISION'){
     payload.username=(document.getElementById('addHikUser').value||(lastStatus&&lastStatus.savedHikUser)||'admin').trim();
     payload.accessPassword=document.getElementById('addHikPass').value;
-    if(!payload.accessPassword && !(lastStatus&&lastStatus.hasSavedHikAuth)){toast('Nhập mật khẩu thiết bị Hikvision (chỉ cần nhập 1 lần)');return;}
+    if(verifyFirst && !payload.accessPassword && !(lastStatus&&lastStatus.hasSavedHikAuth)){
+      toast('Nhập mật khẩu máy Hikvision (chỉ cần nhập 1 lần)');
+      document.getElementById('addHikPass').focus();
+      return;
+    }
   }
-  postAction('/api/devices/add',payload);
-  document.getElementById('addIp').value='';document.getElementById('addName').value='';document.getElementById('addHikPass').value='';
+  const r=await postAction('/api/devices/save', payload);
+  if(r && r.ok){document.getElementById('addIp').value='';document.getElementById('addName').value='';document.getElementById('addHikPass').value='';}
 }
+
+/* === SỬA MÁY CHẤM CÔNG === */
+function openEditDeviceModal(key){
+  const d = (lastStatus && lastStatus.devices || []).find(x => x.key === key);
+  if(!d) return;
+  const isHik = d.protocol === 'HIKVISION';
+  document.getElementById('edOldKey').value = d.key;
+  document.getElementById('edIsHik').value = isHik ? '1' : '0';
+  document.getElementById('edProtoPill').textContent = isHik ? 'Hikvision ISAPI' : 'Máy FK';
+  document.getElementById('edName').value = d.rawName || d.name || '';
+  document.getElementById('edIp').value = d.ip || '';
+  document.getElementById('edPort').value = d.port || (isHik ? 80 : 5005);
+  document.getElementById('edUser').value = d.username || 'admin';
+  document.getElementById('edPass').value = '';
+  document.getElementById('edHttps').checked = !!d.useHttps || d.port === 443;
+  document.getElementById('edMachNo').value = d.machineNo || 1;
+  document.getElementById('edFkPass').value = d.commPassword || 0;
+  document.getElementById('edUdp').checked = !!d.useUdp;
+  document.getElementById('edHikBox').classList.toggle('hide', !isHik);
+  document.getElementById('edFkBox').classList.toggle('hide', isHik);
+  document.getElementById('btnClearDevLogs').classList.toggle('hide', isHik || !d.connected);
+  document.getElementById('editDevModal').classList.remove('hide');
+}
+function closeEditDeviceModal(){document.getElementById('editDevModal').classList.add('hide');}
+async function submitEditDeviceModal(){
+  const oldKey=document.getElementById('edOldKey').value, isHik=document.getElementById('edIsHik').value==='1';
+  const ip=document.getElementById('edIp').value.trim(), port=parseInt(document.getElementById('edPort').value||'80',10);
+  if(!ip){toast('Địa chỉ IP không được để trống');return;}
+  const body={
+    oldKey, name:document.getElementById('edName').value.trim(), ip, port,
+    useHttps: isHik ? (document.getElementById('edHttps').checked || port===443) : false,
+    username: document.getElementById('edUser').value.trim() || 'admin',
+    machineNo: parseInt(document.getElementById('edMachNo').value||'1',10),
+    commPassword: parseInt(document.getElementById('edFkPass').value||'0',10),
+    useUdp: document.getElementById('edUdp').checked
+  };
+  const pass=document.getElementById('edPass').value;
+  if(isHik && pass) body.accessPassword=pass;
+  const r=await postAction('/api/devices/update', body);
+  if(r && r.ok) closeEditDeviceModal();
+}
+async function clearDeviceLogsFromModal(){
+  const key=document.getElementById('edOldKey').value;
+  if(!confirm('Xoá toàn bộ lịch sử log đang lưu trong bộ nhớ máy chấm công này?')) return;
+  const r=await postAction('/api/devices/clear-logs',{key});
+  if(r && r.ok) closeEditDeviceModal();
+}
+
+/* === ĐIỀU KHIỂN PHẦN CỨNG HIKVISION === */
 function curHikKey(){return document.getElementById('hikDevSel').value;}
 async function loadHikHealth(){
   const key=curHikKey(); if(!key) return; hikHealthLoadedKey=key;
   loadHikWebhook();
   try{
     const r=await api('/api/hikvision/health','POST',{key});
-    if(!r.ok){toast(r.error||'Không đọc được sức khoẻ máy');return;}
-    document.getElementById('hkModel').textContent=r.model+' ('+r.firmwareVersion+')';
-    document.getElementById('hkCap').textContent=r.userCount+' người • '+r.faceCount+'/'+r.maxFaceCapacity+' mặt • '+r.cardCount+' thẻ';
-    document.getElementById('hkNet').textContent=r.ipAddress+(r.isDhcp?' (DHCP — nên khoá tĩnh)':' (IP tĩnh ✓)');
-    document.getElementById('hkDoor').textContent=(r.doorLocked?'Đang khoá':'Đang mở')+(r.antiDismantleAlert?' • Cạy vỏ!':'')+(r.deviceTimeText?' • '+r.deviceTimeText.slice(11,19):'');
-  }catch(e){toast(e.message);}
+    if(!r.ok || !r.model) return;
+    document.getElementById('hkModel').textContent=r.model+' ('+(r.firmwareVersion||'ISAPI')+')';
+    document.getElementById('hkCap').textContent=r.userCount+' người • '+r.faceCount+'/'+(r.maxFaceCapacity||500)+' mặt • '+r.cardCount+' thẻ';
+    document.getElementById('hkNet').textContent=r.ipAddress+(r.isDhcp?' (DHCP)':' (IP tĩnh)');
+    document.getElementById('hkDoor').textContent=(r.doorLocked?'Đang khoá':'Đang mở')+(r.deviceTimeText?' • '+r.deviceTimeText.slice(11,19):'');
+  }catch(_){}
 }
 async function loadHikWebhook(){
   const key=curHikKey(); if(!key) return;
@@ -528,13 +952,13 @@ async function loadHikWebhook(){
     const r=await api('/api/hikvision/webhook/get','POST',{key});
     lastWebhookState=r;
     const st=r.stats||{};
-    const lastPart=st.lastTimeText?(' • Gần nhất '+st.lastTimeText+(st.lastSummary?' ('+st.lastSummary+')':'')):'';
-    stLine.textContent='TV Box đã nhận: '+(st.eventCount||0)+' lượt quét • '+(st.heartbeatCount||0)+' heartbeat'+lastPart+(r.tvBoxUrl?' • Cổng nhận Box: '+r.tvBoxUrl:'');
+    const lastPart=st.lastTimeText?(' • Gần nhất '+st.lastTimeText):'';
+    stLine.textContent='Đã nhận: '+(st.eventCount||0)+' lượt quét • '+(st.heartbeatCount||0)+' nhịp sống'+lastPart;
     if(!r.ok){pill.className='pill err';pill.textContent='Chưa đọc được';info.textContent=r.error||'Không đọc được Webhook';return;}
-    if(r.pointsToThisBox){pill.className='pill ok';pill.textContent='Đang trỏ về TV Box này ✓';}
-    else if(r.enabled){pill.className='pill warn';pill.textContent='Đang trỏ hệ thống khác';}
-    else{pill.className='pill';pill.textContent='Chưa bật Webhook';}
-    info.textContent='Đích hiện tại trên máy chấm công: '+r.summaryUrl;
+    if(r.pointsToThisBox){pill.className='pill solid';pill.textContent='Đang trỏ về Box này';}
+    else if(r.enabled){pill.className='pill';pill.textContent='Trỏ máy chủ khác';}
+    else{pill.className='pill soft';pill.textContent='Chưa bật';}
+    info.textContent='Đích hiện tại: '+r.summaryUrl;
     if(document.getElementById('whCustomBox').classList.contains('hide')){
       document.getElementById('whProto').value=r.protocolType||'HTTP';
       document.getElementById('whHost').value=r.enabled?(r.hostOrIp||''):(r.tvBoxIp||'');
@@ -547,56 +971,42 @@ function toggleCustomWebhook(){document.getElementById('whCustomBox').classList.
 async function applyWebhookTvBox(){
   const key=curHikKey(); if(!key) return;
   if(lastWebhookState && lastWebhookState.enabled && !lastWebhookState.pointsToThisBox){
-    if(!confirm('Máy đang gắn Webhook tới '+lastWebhookState.summaryUrl+'.\nBạn có muốn chuyển sang TV Box này ('+(lastWebhookState.tvBoxUrl||'TV Box')+')?')) return;
+    if(!confirm('Máy đang trỏ Webhook tới '+lastWebhookState.summaryUrl+'.\nChuyển về TV Box này?')) return;
   }
-  try{
-    const r=await api('/api/hikvision/webhook/apply','POST',{key,mode:'tvbox'});
-    toast(r.message||r.error||'Xong'); loadHikWebhook(); refresh();
-  }catch(e){toast(e.message);}
+  const r=await postAction('/api/hikvision/webhook/apply',{key,mode:'tvbox'});
+  if(r) loadHikWebhook();
 }
 async function applyWebhookCustom(){
   const key=curHikKey(); if(!key) return;
-  const protocolType=document.getElementById('whProto').value;
-  const hostOrIp=document.getElementById('whHost').value.trim();
-  const port=parseInt(document.getElementById('whPort').value||'8080',10);
-  const url=document.getElementById('whPath').value.trim()||'/hikvision/event';
-  if(!hostOrIp){toast('Nhập IP hoặc tên miền máy chủ nhận Webhook');return;}
-  try{
-    const r=await api('/api/hikvision/webhook/apply','POST',{key,mode:'custom',protocolType,hostOrIp,port,url});
-    toast(r.message||r.error||'Xong');
-    if(r.ok) document.getElementById('whCustomBox').classList.add('hide');
-    loadHikWebhook(); refresh();
-  }catch(e){toast(e.message);}
+  const protocolType=document.getElementById('whProto').value, hostOrIp=document.getElementById('whHost').value.trim();
+  const port=parseInt(document.getElementById('whPort').value||'8080',10), url=document.getElementById('whPath').value.trim()||'/hikvision/event';
+  if(!hostOrIp){toast('Nhập IP hoặc tên miền nhận Webhook');return;}
+  const r=await postAction('/api/hikvision/webhook/apply',{key,mode:'custom',protocolType,hostOrIp,port,url});
+  if(r && r.ok){document.getElementById('whCustomBox').classList.add('hide');loadHikWebhook();}
 }
 async function clearHikWebhook(){
   const key=curHikKey(); if(!key) return;
-  if(!confirm('Tắt Webhook (HTTP Listening) trên máy chấm công này?\nApp vẫn sẽ tiếp tục quét tự động định kỳ.')) return;
-  try{
-    const r=await api('/api/hikvision/webhook/clear','POST',{key});
-    toast(r.message||r.error||'Xong'); loadHikWebhook(); refresh();
-  }catch(e){toast(e.message);}
+  if(!confirm('Tắt Webhook trên máy chấm công này?')) return;
+  await postAction('/api/hikvision/webhook/clear',{key}); loadHikWebhook();
 }
 async function hikPost(path, extra={}){
-  const key=curHikKey(); if(!key){toast('Chưa có máy Hikvision');return;}
-  try{const r=await api(path,'POST',{key,...extra});toast(r.message||r.error||'Xong');refresh();}catch(e){toast(e.message);}
+  const key=curHikKey(); if(!key){toast('Chưa chọn máy Hikvision');return;}
+  await postAction(path,{key,...extra});
 }
 function hikDoor(cmd){hikPost('/api/hikvision/door',{cmd});}
-function hikLockIp(){if(confirm('Khoá cố định IP hiện tại sang IP tĩnh (tắt DHCP) trên máy Hikvision?')) hikPost('/api/hikvision/lock-static-ip').then(loadHikHealth);}
-function hikSyncFaces(){if(confirm('Sao chép toàn bộ ảnh khuôn mặt AI + thẻ từ máy này sang các máy Hikvision khác (chỉ chép người còn thiếu)?')){toast('Đang đồng bộ khuôn mặt giữa các máy Hikvision...');hikPost('/api/hikvision/sync-faces');}}
-function hikReboot(){if(confirm('Khởi động lại máy chấm công Hikvision? (Máy sẽ offline ~30 giây)')) hikPost('/api/hikvision/reboot');}
-function exportHikCsv(){
+function hikLockIp(){if(confirm('Khoá IP hiện tại sang IP tĩnh trên máy Hikvision?')) hikPost('/api/hikvision/lock-static-ip').then(loadHikHealth);}
+function hikSyncFaces(){if(confirm('Chép ảnh mặt + thẻ từ máy này sang các máy Hikvision khác?')){toast('Đang đồng bộ khuôn mặt...');hikPost('/api/hikvision/sync-faces');}}
+function hikReboot(){if(confirm('Khởi động lại máy chấm công Hikvision?')) hikPost('/api/hikvision/reboot');}
+function exportHikCsv(hours){
   const key=curHikKey(); if(!key){toast('Chưa có máy Hikvision');return;}
-  window.open('/api/hikvision/export-csv?key='+encodeURIComponent(key)+'&hours=24&token='+encodeURIComponent(token),'_blank');
+  window.open('/api/hikvision/export-csv?key='+encodeURIComponent(key)+'&hours='+(hours||24)+'&token='+encodeURIComponent(token),'_blank');
 }
-function toggleCamera(){
-  const box=document.getElementById('camBox');
-  if(box.classList.contains('hide')){box.classList.remove('hide');refreshSnapshot();} else closeCamera();
-}
+function toggleCamera(){const box=document.getElementById('camBox');if(box.classList.contains('hide')){box.classList.remove('hide');refreshSnapshot();}else closeCamera();}
 function closeCamera(){document.getElementById('camBox').classList.add('hide');if(camTimer){clearInterval(camTimer);camTimer=null;document.getElementById('btnCamAuto').textContent='Tự tải 3s: Tắt';}}
 function refreshSnapshot(){
   const key=curHikKey(); if(!key) return;
   document.getElementById('camImg').src='/api/hikvision/snapshot?key='+encodeURIComponent(key)+'&token='+encodeURIComponent(token)+'&t='+Date.now();
-  document.getElementById('camStatus').textContent='Cập nhật lúc '+new Date().toLocaleTimeString('vi-VN');
+  document.getElementById('camStatus').textContent='Ảnh chụp lúc '+new Date().toLocaleTimeString('vi-VN');
 }
 function toggleCamAuto(){
   if(camTimer){clearInterval(camTimer);camTimer=null;document.getElementById('btnCamAuto').textContent='Tự tải 3s: Tắt';}
@@ -613,20 +1023,21 @@ function compressImageToBase64(file){
       c.getContext('2d').drawImage(img,0,0,w,h);
       resolve(c.toDataURL('image/jpeg',0.82));
     };
-    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Không đọc được ảnh'));};
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Không đọc được tệp ảnh'));};
     img.src=url;
   });
 }
 async function quickEnrollHik(){
-  const key=curHikKey(), employeeNo=document.getElementById('qeNo').value.trim(), fullName=document.getElementById('qeName').value.trim(), cardNo=document.getElementById('qeCard').value.trim();
-  if(!key||!employeeNo||!fullName){toast('Nhập đủ Mã nhân sự & Họ tên');return;}
+  const key=document.getElementById('userDevSel').value || curHikKey();
+  const employeeNo=document.getElementById('qeNo').value.trim(), fullName=document.getElementById('qeName').value.trim(), cardNo=document.getElementById('qeCard').value.trim();
+  if(!key||!employeeNo||!fullName){toast('Chọn máy Hikvision và nhập đủ Mã + Họ tên');return;}
   const f=document.getElementById('qeFile').files[0];
   try{
-    toast(f?'Đang nén & nạp ảnh khuôn mặt AI...':'Đang nạp hồ sơ...');
+    toast(f?'Đang nén & nạp ảnh khuôn mặt...':'Đang nạp hồ sơ...');
     const imageBase64=f?await compressImageToBase64(f):'';
     const r=await api('/api/hikvision/quick-enroll','POST',{key,employeeNo,fullName,cardNo,imageBase64});
-    toast(r.message||r.error||'Xong');
-    if(r.ok){document.getElementById('qeNo').value='';document.getElementById('qeName').value='';document.getElementById('qeCard').value='';document.getElementById('qeFile').value='';loadHikHealth();}
+    toast(r.message||r.error||'Đã thực hiện');
+    if(r.ok){document.getElementById('qeNo').value='';document.getElementById('qeName').value='';document.getElementById('qeCard').value='';document.getElementById('qeFile').value='';loadDeviceUsers();loadHikHealth();}
   }catch(e){toast(e.message);}
 }
 function pickFaceForUser(key, empNo){pendingFaceTarget={key,empNo};const inp=document.getElementById('faceUploadInput');inp.value='';inp.click();}
@@ -634,79 +1045,47 @@ async function onFaceFilePicked(ev){
   const f=ev.target.files[0]; if(!f||!pendingFaceTarget) return;
   const {key,empNo}=pendingFaceTarget; pendingFaceTarget=null;
   try{
-    toast('Đang nén & đẩy ảnh mặt AI cho #'+empNo+'...');
+    toast('Đang nạp ảnh mặt cho mã #'+empNo+'...');
     const imageBase64=await compressImageToBase64(f);
     const r=await api('/api/hikvision/face-upload','POST',{key,employeeNo:empNo,imageBase64});
-    toast(r.message||r.error||'Xong');
+    toast(r.message||r.error||'Đã nạp');
     if(r.ok){loadDeviceUsers();loadHikHealth();}
   }catch(e){toast(e.message);}
 }
-function saveSchedule(){
-  scheduleDirty=false;
-  postAction('/api/autopush/schedule',{
-    enabled:document.getElementById('apOn').checked, customEnabled:document.getElementById('apCustomOn').checked,
-    customHour:parseInt(document.getElementById('apHour').value||'17',10), customMinute:parseInt(document.getElementById('apMin').value||'30',10)
-  });
-}
-function saveTech(){
-  techDirty=false; startupDirty=false;
-  postAction('/api/settings/tech',{
-    localHostName:document.getElementById('tHost').value.trim(), updateRepoSlug:document.getElementById('tRepo').value.trim(),
-    pollIntervalSec:parseInt(document.getElementById('tPoll').value||'10',10), dedupSeconds:parseInt(document.getElementById('tDedup').value||'60',10),
-    defaultPort:parseInt(document.getElementById('tPort').value||'5005',10), udpMode:document.getElementById('tUdp').checked,
-    autoStartOnBoot:document.getElementById('tBoot').checked, voiceGreetingEnabled:document.getElementById('tVoice').checked, autoUpdateEnabled:document.getElementById('tAutoUpd').checked,
-    apiDomain:document.getElementById('tApiDom').value.trim(), defaultMachineNo:parseInt(document.getElementById('tMachNo').value||'1',10),
-    defaultPassword:parseInt(document.getElementById('tFkPass').value||'0',10), defaultLicense:parseInt(document.getElementById('tLic').value||'5912',10),
-    heartbeatIntervalSec:parseInt(document.getElementById('tHb').value||'60',10), connectTimeoutMs:parseInt(document.getElementById('tTo').value||'8000',10),
-    maxDeviceNameBytes:parseInt(document.getElementById('tNameB').value||'24',10)
-  });
-}
-function saveStartupCfg(){
-  startupDirty=false; techDirty=false;
-  postAction('/api/startup/config',{
-    autoStartOnBoot:document.getElementById('stBoot').checked,
-    autoStartRunning:document.getElementById('stAutoRun').checked,
-    voiceGreetingEnabled:document.getElementById('stVoice').checked,
-    autoUpdateEnabled:document.getElementById('stAutoUpd').checked
-  });
-}
-function toggleTvHome(){
-  const cur=!!(lastStatus && lastStatus.startup && lastStatus.startup.isTvHomeAliasEnabled);
-  const msg=cur?'Tắt chế độ Màn hình chính TV Box và khôi phục màn hình Home gốc?':'Bật chế độ Màn hình chính TV Box (mất điện có lại mở thẳng app)?';
-  if(!confirm(msg)) return;
-  postAction('/api/startup/tv-home',{enabled:!cur});
-}
-function openPermOnTv(type){postAction('/api/startup/open-permission',{type});}
-function toggleLogFilter(){
-  logOnlyCheckIns=!logOnlyCheckIns;
-  document.getElementById('btnLogFilter').textContent=logOnlyCheckIns?'Lọc: Chấm công':'Lọc: Tất cả';
-  renderLogs();
-}
-function renderLogs(){
-  const evs=(lastStatus && lastStatus.events)||[];
-  const list=logOnlyCheckIns?evs.filter(e=>(e.cardId&&e.cardId!=='-')||e.severity==='ERROR'):evs;
-  document.getElementById('logList').innerHTML=list.map(e=>
-    `<div class="log-i ${esc(e.severity)}">[${esc(e.time)}] <b>${esc(e.device)}</b> ${e.user?esc(e.user)+' ':''}${e.cardId&&e.cardId!=='-'?'('+esc(e.cardId)+') ':''}${esc(e.message)}</div>`
-  ).join('')||'<div class="sub">Chưa có sự kiện nào trong mục này.</div>';
+
+/* === NHÂN SỰ WEB TỔNG & NGƯỜI DÙNG TRÊN MÁY === */
+function exportMembersWordDoc(){
+  const targetKey=document.getElementById('memDevSel').value||'ALL';
+  window.open('/api/members/export-word?targetKey='+encodeURIComponent(targetKey)+'&token='+encodeURIComponent(token),'_blank');
 }
 async function loadServerMembers(){
   const targetKey=document.getElementById('memDevSel').value||'ALL';
-  document.getElementById('memSummaryLine').textContent='Đang tải từ Web tổng & đối chiếu máy chấm công...';
+  document.getElementById('memSummaryLine').textContent='Đang tải danh sách từ Web tổng...';
   try{
-    const r=await api('/api/members/diff','POST',{targetKey});
-    if(!r.ok){toast(r.error||'Tải thất bại');return;}
-    serverMemNotOn=r.notOnDevice||[]; serverMemOn=r.onDevice||[]; selectedMemKeys.clear();
-    document.getElementById('memSummaryLine').textContent='Tổng '+r.totalServer+' '+(r.personLabel||'nhân sự')+' • Chưa có: '+r.notOnDeviceCount+' • Đã có: '+r.onDeviceCount;
+    const r=await api('/api/members/tree','POST',{targetKey});
+    if(!r.ok){toast(r.error||'Tải thất bại');document.getElementById('memSummaryLine').textContent=r.error||'Không tải được';return;}
+    serverMemNotOn=r.notOnDevice||[]; serverMemOn=r.onDevice||[]; serverClasses=r.classes||[]; memIsHik=!!r.isHikvisionTarget;
+    selectedMemKeys.clear();
+    const clsSel=document.getElementById('memClassSel');
+    clsSel.innerHTML='<option value="">Tất cả '+(r.groupLabel||'nhóm').toLowerCase()+' ('+serverClasses.length+')</option>'+
+      serverClasses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+    document.getElementById('memSummaryLine').textContent='Tổng '+r.totalServer+' '+(r.personLabel||'nhân sự').toLowerCase()+' • Chưa có trên máy: '+r.notOnDeviceCount+' • Đã có: '+r.onDeviceCount;
     document.getElementById('btnMemNotOn').textContent='Chưa có trên máy ('+r.notOnDeviceCount+')';
     document.getElementById('btnMemOn').textContent='Đã có trên máy ('+r.onDeviceCount+')';
     renderServerMembers();
   }catch(e){toast(e.message);document.getElementById('memSummaryLine').textContent=e.message;}
 }
-function setMemTab(t){memTab=t;renderServerMembers();}
+function setMemTab(t){
+  memTab=t;
+  document.getElementById('btnMemNotOn').className = t==='not' ? 'soft' : 'ghost';
+  document.getElementById('btnMemOn').className = t==='on' ? 'soft' : 'ghost';
+  renderServerMembers();
+}
 function getVisibleServerMembers(){
-  const q=(document.getElementById('memSearch').value||'').toLowerCase().trim();
+  const q=document.getElementById('memSearch').value||'';
+  const clsId=document.getElementById('memClassSel').value||'';
   const src=memTab==='not'?serverMemNotOn:serverMemOn;
-  return src.filter(m=>!q||(m.name||'').toLowerCase().includes(q)||(m.pushKey||'').toLowerCase().includes(q)||(m.groupName||'').toLowerCase().includes(q));
+  return src.filter(m=>(!clsId||String(m.classId)===clsId) && matchVi(q, m.name, m.pushKey||m.rawCard, m.groupName, m.shortName));
 }
 function toggleMemSelect(k){if(selectedMemKeys.has(k))selectedMemKeys.delete(k);else selectedMemKeys.add(k);renderServerMembers();}
 function toggleSelectAllVisibleMembers(){
@@ -717,105 +1096,202 @@ function toggleSelectAllVisibleMembers(){
 }
 function renderServerMembers(){
   const vis=getVisibleServerMembers();
-  document.getElementById('memList').innerHTML=vis.slice(0,250).map(m=>{
+  document.getElementById('memList').innerHTML=vis.slice(0,300).map(m=>{
     const chk=selectedMemKeys.has(m.pushKey)?'checked':'';
     const dis=m.pushable?'':'disabled';
-    const badge=m.pushable?(m.hasPhoto?'<span class="pill ok">Có ảnh</span>':''):'<span class="pill err">Mã lỗi</span>';
-    return `<div class="dev"><label class="row" style="flex:1;cursor:pointer"><input type="checkbox" style="width:auto" ${chk} ${dis} onchange="toggleMemSelect('${esc(m.pushKey)}')" /><div><b>${esc(m.name)}</b> <span class="sub">#${esc(m.pushKey||m.rawCard)}${m.groupName?' • '+esc(m.groupName):''}</span></div></label>${badge}</div>`;
-  }).join('')||'<div class="sub">Danh sách trống — bấm "Tải danh sách Web tổng".</div>';
+    const fkTag=(!memIsHik && m.shortName)?` <span class="pill soft">Tên FK: ${esc(m.shortName)}</span>`:'';
+    const badge=m.pushable?(m.hasPhoto?'<span class="pill">Có ảnh</span>':''):'<span class="pill err">Mã lỗi</span>';
+    return `<div class="item-row"><label class="row" style="flex:1;cursor:pointer"><input type="checkbox" ${chk} ${dis} onchange="toggleMemSelect('${esc(m.pushKey)}')" /><div><b>${esc(m.name)}</b> <span class="sub num">#${esc(m.pushKey||m.rawCard)}${m.groupName?' • '+esc(m.groupName):''}</span>${fkTag}</div></label>${badge}</div>`;
+  }).join('')||'<div class="sub" style="padding:10px 2px">Chưa có dữ liệu — bấm "Tải danh sách Web tổng".</div>';
 }
 async function pushMembers(pushAllMissing){
   const targetKey=document.getElementById('memDevSel').value||'ALL';
   const pushKeys=Array.from(selectedMemKeys);
-  if(!pushAllMissing && !pushKeys.length){toast('Hãy chọn ít nhất 1 người để đẩy');return;}
+  if(!pushAllMissing && !pushKeys.length){toast('Tích chọn ít nhất 1 người để đẩy');return;}
   const desc=pushAllMissing?'toàn bộ người chưa có trên máy':(pushKeys.length+' người đã chọn');
-  if(!confirm('Đẩy '+desc+' xuống '+(targetKey==='ALL'?'TẤT CẢ máy online':'máy đã chọn')+'?')) return;
-  try{
-    toast('Đang đẩy danh sách xuống máy chấm công...');
-    const r=await api('/api/members/push','POST',{targetKey,pushAllMissing,pushKeys});
-    toast(r.message||r.error||'Xong');
-    if(r.ok) loadServerMembers();
-    refresh();
-  }catch(e){toast(e.message);}
+  if(!confirm('Đẩy '+desc+' xuống '+(targetKey==='ALL'?'tất cả máy online':'máy đã chọn')+'?')) return;
+  toast('Đang đẩy danh sách xuống máy...');
+  const r=await postAction('/api/members/push',{targetKey,pushAllMissing,pushKeys});
+  if(r && r.ok) loadServerMembers();
 }
-async function testServer(){
-  document.getElementById('diagResult').textContent='Đang kiểm tra DNS & HTTPS tới máy chủ...';
-  try{const r=await api('/api/diagnostics/test-server','POST',{});document.getElementById('diagResult').textContent=r.message||r.error;}
-  catch(e){document.getElementById('diagResult').textContent=e.message;}
-}
+
 async function loadDeviceUsers(){
-  const key=document.getElementById('userDevSel').value;if(!key){toast('Chưa có máy online');return;}
-  document.getElementById('userCountLine').textContent='Đang đọc từ máy chấm công...';
+  const key=document.getElementById('userDevSel').value;if(!key){toast('Chưa có máy chấm công online');return;}
+  document.getElementById('userCountLine').textContent='Đang đọc bộ nhớ máy chấm công...';
   try{
     const r=await api('/api/device-users/list','POST',{key});
     if(!r.ok){toast(r.error||'Đọc thất bại');return;}
-    loadedUsers=r.users||[]; loadedIsHik=!!r.isHikvision; renderUsers();
+    loadedUsers=r.users||[]; loadedIsHik=!!r.isHikvision; selectedUserIds.clear(); renderUsers();
   }catch(e){toast(e.message);}
+}
+function userKeyOf(u){return String(u.employeeNo||u.enrollNumber);}
+function getVisibleDeviceUsers(){
+  const q=document.getElementById('userSearch').value||'';
+  const onlyNoFace=document.getElementById('onlyNoFace').checked;
+  return loadedUsers.filter(u=>(!onlyNoFace||u.faceCount===0) && matchVi(q, userKeyOf(u), u.deviceName, u.fullName, u.className));
+}
+function toggleUserSelect(uid){if(selectedUserIds.has(uid))selectedUserIds.delete(uid);else selectedUserIds.add(uid);renderUsers();}
+function toggleSelectAllVisibleUsers(){
+  const vis=getVisibleDeviceUsers();
+  const allSel=vis.length && vis.every(u=>selectedUserIds.has(userKeyOf(u)));
+  vis.forEach(u=>{const k=userKeyOf(u); if(allSel)selectedUserIds.delete(k); else selectedUserIds.add(k);});
+  renderUsers();
 }
 function renderUsers(){
-  const q=(document.getElementById('userSearch').value||'').toLowerCase().trim();
-  const onlyNoFace=document.getElementById('onlyNoFace').checked;
-  const key=document.getElementById('userDevSel').value;
-  const list=loadedUsers.filter(u=>{
-    if(onlyNoFace && u.faceCount!==0) return false;
-    const id=String(u.employeeNo||u.enrollNumber);
-    return !q||id.toLowerCase().includes(q)||(u.deviceName||'').toLowerCase().includes(q)||(u.fullName||'').toLowerCase().includes(q);
-  });
-  document.getElementById('userCountLine').textContent=loadedUsers.length?('Hiển thị '+list.length+'/'+loadedUsers.length+' người'):'';
+  const list=getVisibleDeviceUsers(), key=document.getElementById('userDevSel').value;
+  const bulkBtn=document.getElementById('btnBulkDelUsers');
+  bulkBtn.classList.toggle('hide', selectedUserIds.size===0);
+  bulkBtn.textContent='Xoá đã chọn ('+selectedUserIds.size+')';
+  document.getElementById('userCountLine').textContent=loadedUsers.length?('Hiển thị '+list.length+'/'+loadedUsers.length+' người dùng trên máy'):'Bấm "Đọc từ máy" để tải danh sách';
   document.getElementById('userList').innerHTML=list.map(u=>{
-    const emp=String(u.employeeNo||u.enrollNumber);
-    const facePill=u.faceCount>=0?`<span class="pill ${u.faceCount>0?'ok':'warn'}">${u.faceCount>0?('Mặt: '+u.faceCount):'Chưa mặt'}</span>`:'';
-    const faceBtn=loadedIsHik?`<button class="ghost" onclick="pickFaceForUser('${esc(key)}','${esc(emp)}')">Nạp ảnh mặt</button>`:'';
-    return `<div class="dev"><div><b>${esc(u.fullName||u.deviceName||('Mã '+emp))}</b> <span class="sub">#${esc(emp)}${u.className?' • '+esc(u.className):''}</span> ${facePill}</div>
-      <div class="row">${faceBtn}<button class="err" onclick="deleteUser('${esc(key)}','${esc(emp)}',${u.enrollNumber})">Xoá</button></div></div>`;
-  }).join('')||'<div class="sub">Bấm "Đọc danh sách" để xem người dùng đang lưu trên máy chấm công.</div>';
+    const emp=userKeyOf(u), chk=selectedUserIds.has(emp)?'checked':'';
+    const facePill=u.faceCount>=0?`<span class="pill ${u.faceCount>0?'':'soft'}">${u.faceCount>0?('Mặt: '+u.faceCount):'Thiếu mặt'}</span>`:'';
+    const faceBtn=loadedIsHik?`<button class="soft" type="button" onclick="pickFaceForUser('${esc(key)}','${esc(emp)}')">Nạp mặt</button>`:'';
+    return `<div class="item-row"><label class="row" style="flex:1;cursor:pointer"><input type="checkbox" ${chk} onchange="toggleUserSelect('${esc(emp)}')" /><div><b>${esc(u.fullName||u.deviceName||('Mã '+emp))}</b> <span class="sub num">#${esc(emp)}${u.className?' • '+esc(u.className):''}</span> ${facePill}</div></label>
+      <div class="row">${faceBtn}<button class="err" type="button" onclick="deleteUser('${esc(key)}','${esc(emp)}',${u.enrollNumber})">Xoá</button></div></div>`;
+  }).join('')||'<div class="sub" style="padding:10px 2px">Chưa có danh sách — bấm "Đọc từ máy".</div>';
 }
 async function deleteUser(key, employeeNo, enrollNumber){
-  if(!confirm('Xoá mã '+employeeNo+' khỏi máy chấm công?')) return;
+  if(!confirm('Xoá mã #'+employeeNo+' khỏi máy chấm công?')) return;
   try{
     const r=await api('/api/device-users/delete','POST',{key,employeeNo,enrollNumber});toast(r.message||r.error);
-    if(r.ok){loadedUsers=loadedUsers.filter(x=>String(x.employeeNo||x.enrollNumber)!==String(employeeNo));renderUsers();}
+    if(r.ok){loadedUsers=loadedUsers.filter(x=>userKeyOf(x)!==String(employeeNo));selectedUserIds.delete(String(employeeNo));renderUsers();}
   }catch(e){toast(e.message);}
+}
+async function bulkDeleteSelectedUsers(){
+  const key=document.getElementById('userDevSel').value;
+  const chosen=loadedUsers.filter(u=>selectedUserIds.has(userKeyOf(u)));
+  if(!key || !chosen.length) return;
+  if(!confirm('Xoá '+chosen.length+' người dùng đã chọn khỏi máy chấm công?')) return;
+  try{
+    toast('Đang xoá '+chosen.length+' người dùng...');
+    const r=await api('/api/device-users/delete-batch','POST',{
+      key,
+      employeeNos: chosen.map(u=>String(u.employeeNo||u.enrollNumber)),
+      enrollNumbers: chosen.map(u=>u.enrollNumber).filter(n=>n>=0)
+    });
+    toast(r.message||r.error||'Đã xoá');
+    if(r.ok){
+      const delSet=new Set(chosen.map(userKeyOf));
+      loadedUsers=loadedUsers.filter(u=>!delSet.has(userKeyOf(u)));
+      selectedUserIds.clear();
+      renderUsers();
+    }
+  }catch(e){toast(e.message);}
+}
+
+/* === CẤU HÌNH HỆ THỐNG, TÀI KHOẢN & NHẬT KÝ === */
+function saveSchedule(){
+  scheduleDirty=false;
+  postAction('/api/autopush/schedule',{
+    enabled:document.getElementById('apOn').checked, customEnabled:document.getElementById('apCustomOn').checked,
+    customHour:parseInt(document.getElementById('apHour').value||'17',10), customMinute:parseInt(document.getElementById('apMin').value||'30',10)
+  });
+}
+function saveTech(){
+  techDirty=false;
+  postAction('/api/settings/tech',{
+    localHostName:document.getElementById('tHost').value.trim(), updateRepoSlug:document.getElementById('tRepo').value.trim(),
+    pollIntervalSec:parseInt(document.getElementById('tPoll').value||'10',10), dedupSeconds:parseInt(document.getElementById('tDedup').value||'60',10),
+    defaultPort:parseInt(document.getElementById('tPort').value||'5005',10), udpMode:document.getElementById('tUdp').checked,
+    autoStartOnBoot:document.getElementById('stBoot').checked, voiceGreetingEnabled:document.getElementById('stVoice').checked, autoUpdateEnabled:document.getElementById('stAutoUpd').checked,
+    apiDomain:document.getElementById('tApiDom').value.trim(), defaultMachineNo:parseInt(document.getElementById('tMachNo').value||'1',10),
+    defaultPassword:parseInt(document.getElementById('tFkPass').value||'0',10), defaultLicense:parseInt(document.getElementById('tLic').value||'5912',10),
+    heartbeatIntervalSec:parseInt(document.getElementById('tHb').value||'60',10), connectTimeoutMs:parseInt(document.getElementById('tTo').value||'8000',10),
+    maxDeviceNameBytes:parseInt(document.getElementById('tNameB').value||'24',10)
+  });
+}
+function saveStartupCfg(){
+  startupDirty=false;
+  postAction('/api/startup/config',{
+    autoStartOnBoot:document.getElementById('stBoot').checked,
+    autoStartRunning:document.getElementById('stAutoRun').checked,
+    voiceGreetingEnabled:document.getElementById('stVoice').checked,
+    autoUpdateEnabled:document.getElementById('stAutoUpd').checked
+  });
+}
+function toggleTvHome(){
+  const cur=!!(lastStatus && lastStatus.startup && lastStatus.startup.isTvHomeAliasEnabled);
+  const msg=cur?'Tắt chế độ Màn hình chính TV và khôi phục Home mặc định?':'Đặt App làm Màn hình chính TV (mất điện có lại mở thẳng App)?';
+  if(!confirm(msg)) return;
+  postAction('/api/startup/tv-home',{enabled:!cur});
+  if(!cur) ensureTvViewerLive(true);
+}
+function openPermOnTv(type){postAction('/api/startup/open-permission',{type});ensureTvViewerLive(true);}
+async function testServer(){
+  document.getElementById('diagResult').textContent='Đang kiểm tra kết nối máy chủ Web...';
+  try{const r=await api('/api/diagnostics/test-server','POST',{});document.getElementById('diagResult').textContent=r.message||r.error;}
+  catch(e){document.getElementById('diagResult').textContent=e.message;}
 }
 function switchMode(){postAction('/api/mode',{mode:document.getElementById('modeSel').value});}
 function remoteLogin(){
   const username=document.getElementById('accUser').value.trim(), password=document.getElementById('accPass').value, apiDomain=document.getElementById('accDomain').value.trim();
-  if(!username||!password){toast('Nhập đủ tài khoản & mật khẩu');return;}
+  if(!username||!password){toast('Nhập đủ tài khoản và mật khẩu');return;}
   postAction('/api/auth/login',{username,password,apiDomain});document.getElementById('accPass').value='';
 }
+async function loginSavedAcc(username){
+  toast('Đang chuyển sang tài khoản '+username+'...');
+  await postAction('/api/auth/login-saved',{username});
+}
+async function removeSavedAcc(username){
+  if(!confirm('Xoá tài khoản "'+username+'" khỏi danh sách ghi nhớ?')) return;
+  await postAction('/api/auth/remove-saved',{username});
+}
 async function remoteLogout(){
-  if(!confirm('Đăng xuất tài khoản trên TV Box?\n(Sau khi đăng xuất, mật khẩu Web quản trị LAN trở về mặc định 1234)')) return;
+  if(!confirm('Đăng xuất tài khoản trên TV Box?\n(Mật khẩu quản trị LAN sẽ trở về mặc định 1234)')) return;
   try{const r=await api('/api/auth/logout','POST',{});toast(r.message||r.error||'Đã đăng xuất');token='';localStorage.removeItem('cc_console_token');showLogin();}
   catch(e){toast(e.message);}
 }
+function toggleLogFilter(){
+  logOnlyCheckIns=!logOnlyCheckIns;
+  document.getElementById('btnLogFilter').textContent=logOnlyCheckIns?'Lọc: Chấm công & Lỗi':'Lọc: Tất cả';
+  renderLogs();
+}
+function renderLogs(){
+  const evs=(lastStatus && lastStatus.events)||[];
+  const list=logOnlyCheckIns?evs.filter(e=>(e.cardId&&e.cardId!=='-')||e.severity==='ERROR'):evs;
+  document.getElementById('logList').innerHTML=list.map(e=>
+    `<div class="log-i ${esc(e.severity)}">[${esc(e.time)}] <b>${esc(e.device)}</b> ${e.user?esc(e.user)+' ':''}${e.cardId&&e.cardId!=='-'?'('+esc(e.cardId)+') ':''}${esc(e.message)}</div>`
+  ).join('')||'<div class="sub" style="padding:8px 2px">Chưa có nhật ký nào trong mục này.</div>';
+}
+
+/* === ĐỒNG BỘ TRẠNG THÁI TỔNG (/api/status) === */
 async function refresh(){
   if(!token) return;
   try{
     const s = await api('/api/status'); lastStatus = s;
-    document.getElementById('orgTitle').textContent = s.orgName || 'Chưa đăng nhập';
-    document.getElementById('modePill').textContent = s.modeLabel;
-    const hero=document.getElementById('hero');
-    hero.className='card hero '+(s.internetStatus==='OFFLINE'||!s.hasLanOrWifi?'off':(s.isRunning?'run':''));
-    document.getElementById('heroSub').textContent = s.statusHint || (s.isRunning ? 'Đang chờ quét 24/7 • ' : 'Đang dừng • ') + s.internetDetail;
-    document.getElementById('btnStartStop').textContent = s.isRunning ? 'Dừng chấm công' : 'Bắt đầu 24/7';
-    document.getElementById('sToday').textContent = s.totalCheckInsToday;
-    document.getElementById('sDev').textContent = s.connectedCount + '/' + s.totalDeviceCount;
-    document.getElementById('sPending').textContent = s.pendingCheckInCount;
-    document.getElementById('sNextPush').textContent = s.nextAutoPushText;
+    document.getElementById('orgTitle').textContent = s.orgName || 'Chưa đăng nhập đơn vị';
+    document.getElementById('modePill').textContent = s.modeLabel || s.mode || '—';
+    const runPill = document.getElementById('runStatePill');
+    if(s.internetStatus==='OFFLINE' || !s.hasLanOrWifi){
+      runPill.className='pill err'; runPill.textContent='Mất mạng';
+    } else if(s.isRunning){
+      runPill.className='pill solid'; runPill.textContent='Đang trực 24/7';
+    } else {
+      runPill.className='pill soft'; runPill.textContent='Tạm dừng';
+    }
+    document.getElementById('heroSub').textContent = s.statusHint || ((s.isRunning ? 'Đang trực quét 24/7 • ' : 'Đang dừng • ') + (s.internetDetail||''));
+    const startBtn = document.getElementById('btnStartStop');
+    startBtn.textContent = s.isRunning ? 'Tạm dừng' : 'Bắt đầu trực 24/7';
+    startBtn.className = s.isRunning ? 'ghost' : '';
+    document.getElementById('sToday').textContent = s.totalCheckInsToday ?? 0;
+    document.getElementById('sDev').textContent = (s.connectedCount ?? 0) + '/' + (s.totalDeviceCount ?? 0);
+    document.getElementById('sPending').textContent = s.pendingCheckInCount ?? 0;
+    document.getElementById('sNextPush').textContent = s.nextAutoPushText || '—';
     const upMin = Math.floor((s.uptimeSec||0)/60);
-    document.getElementById('metaLine').textContent = (s.webConsoleUrl||s.lanIp)+' • '+s.deviceModel+' • v'+s.appVersion+' • '+upMin+'p';
+    document.getElementById('metaLine').textContent = (s.webConsoleUrl||s.lanIp||'')+' • v'+(s.appVersion||'')+' • '+upMin+' phút';
     document.getElementById('lastPushPill').textContent = s.lastAutoPushText ? ('Gần nhất: ' + s.lastAutoPushText) : '06:00 • 12:00 • 20:00';
-    document.getElementById('lastPollLine').textContent = s.lastPollTimeText ? ('Quét: ' + s.lastPollTimeText) : '';
-    document.getElementById('crashLine').textContent = s.lastCrashSummary ? ('Lỗi gần nhất (đã tự hồi sinh): ' + s.lastCrashSummary) : '';
+    document.getElementById('lastPollLine').textContent = s.lastPollTimeText ? ('Lần quét gần nhất: ' + s.lastPollTimeText) : 'Theo dõi lượt quét mặt/thẻ theo thời gian thực';
+    document.getElementById('crashLine').textContent = s.lastCrashSummary ? ('Tự khôi phục gần nhất: ' + s.lastCrashSummary) : '';
+
     if(!scheduleDirty){
       document.getElementById('apOn').checked=!!s.autoPushEnabled; document.getElementById('apCustomOn').checked=!!s.autoPushCustomEnabled;
-      document.getElementById('apHour').value=s.autoPushCustomHour; document.getElementById('apMin').value=s.autoPushCustomMinute;
+      document.getElementById('apHour').value=s.autoPushCustomHour??17; document.getElementById('apMin').value=s.autoPushCustomMinute??30;
     }
     if(!techDirty){
       document.getElementById('tHost').value=s.localHostName||'chamcong'; document.getElementById('tRepo').value=s.updateRepoSlug||'danhhoa20005/paluzz';
       document.getElementById('tPoll').value=s.pollIntervalSec||10; document.getElementById('tDedup').value=s.dedupSeconds??60;
       document.getElementById('tPort').value=s.defaultPort||5005; document.getElementById('tUdp').checked=!!s.udpMode;
-      document.getElementById('tBoot').checked=!!s.autoStartOnBoot; document.getElementById('tVoice').checked=!!s.voiceGreetingEnabled; document.getElementById('tAutoUpd').checked=s.autoUpdateEnabled!==false;
       document.getElementById('tApiDom').value=s.apiDomain||''; document.getElementById('tMachNo').value=s.defaultMachineNo||1;
       document.getElementById('tFkPass').value=s.defaultPassword??0; document.getElementById('tLic').value=s.defaultLicense??5912;
       document.getElementById('tHb').value=s.heartbeatIntervalSec||60; document.getElementById('tTo').value=s.connectTimeoutMs||8000;
@@ -829,54 +1305,431 @@ async function refresh(){
       document.getElementById('stAutoUpd').checked=s.autoUpdateEnabled!==false;
     }
     const stPill=document.getElementById('startupPill');
-    stPill.className='pill '+(st.allMandatoryGranted?'ok':'err');
-    stPill.textContent=st.allMandatoryGranted?('Đủ quyền '+(st.grantedMandatoryCount||0)+'/'+(st.totalMandatoryCount||0)+' ✓'):('Thiếu quyền ('+(st.grantedMandatoryCount||0)+'/'+(st.totalMandatoryCount||0)+')');
-    document.getElementById('startupMetaLine').textContent='Android '+(st.androidRelease||'')+' • '+(st.isDefaultHomeLauncher?'Đang là Màn hình chính TV ✓':'Home mặc định Android')+(st.isDeviceOwner?' • Device Owner (OTA âm thầm)':'')+' • '+(st.isAppInForeground?'App đang mở trên màn hình':'Đang chạy nền');
+    stPill.className='pill '+(st.allMandatoryGranted?'solid':'err');
+    stPill.textContent=st.allMandatoryGranted?('Đủ quyền '+(st.grantedMandatoryCount||0)+'/'+(st.totalMandatoryCount||0)):('Thiếu quyền '+(st.grantedMandatoryCount||0)+'/'+(st.totalMandatoryCount||0));
+    document.getElementById('startupMetaLine').textContent='Android '+(st.androidRelease||'')+' • '+(st.isDefaultHomeLauncher?'Đang là Màn hình chính TV':'Home mặc định Android')+' • '+(st.isAppInForeground?'App đang mở trên TV':'Đang chạy nền');
     const tvBtn=document.getElementById('btnTvHome');
-    tvBtn.textContent=st.isTvHomeAliasEnabled?'Tắt Màn hình chính TV Box':'Bật Màn hình chính TV Box';
-    tvBtn.className=st.isTvHomeAliasEnabled?'err':'ok';
+    tvBtn.textContent=st.isTvHomeAliasEnabled?'Tắt Màn hình chính TV':'Đặt làm Màn hình chính TV';
+    tvBtn.className=st.isTvHomeAliasEnabled?'ghost':'';
     document.getElementById('startupPermList').innerHTML=(st.items||[]).map(it=>
-      `<div class="dev"><div><b>${esc(it.title)}</b> <span class="pill ${it.granted?'ok':(it.required?'err':'')}">${it.granted?'Đã cấp ✓':(it.required?'Bắt buộc':'Tuỳ chọn')}</span></div>
-      <div class="row">${it.granted?'':`<button class="ghost" onclick="openPermOnTv('${esc(it.type)}')">Mở trên TV</button>`}</div></div>`
+      `<div class="item-row"><div><b>${esc(it.title)}</b> <span class="pill ${it.granted?'':(it.required?'err':'soft')}">${it.granted?'Đã cấp':(it.required?'Bắt buộc':'Tuỳ chọn')}</span></div>
+      <div class="row">${it.granted?'':`<button class="soft" type="button" onclick="openPermOnTv('${esc(it.type)}')">Mở trên TV</button>`}</div></div>`
     ).join('');
+
     const uBan=document.getElementById('updBanner');
     uBan.classList.toggle('hide', !s.updateAvailableVersion);
     if(s.updateAvailableVersion){
-      document.getElementById('updBannerTitle').textContent='Đã tải sẵn bản cập nhật mới v'+s.updateAvailableVersion;
+      document.getElementById('updBannerTitle').textContent='Đã có bản cập nhật mới v'+s.updateAvailableVersion;
       document.getElementById('updBannerSub').textContent='Hiện tại: v'+s.appVersion+' • '+(s.updateStatus||'Bấm Cập nhật ngay để nâng cấp');
     }
-    document.getElementById('updStatusLine').textContent='v'+s.appVersion+' • '+(s.updateInstallMode||'')+(s.updateAvailableVersion?(' • Bản mới: v'+s.updateAvailableVersion):'')+(s.updateStatus?(' • '+s.updateStatus):'');
-    document.getElementById('modeSel').value=s.mode;
+    document.getElementById('updStatusLine').textContent='Phiên bản v'+(s.appVersion||'')+(s.updateAvailableVersion?(' • Đã có bản mới v'+s.updateAvailableVersion):'')+(s.updateStatus?(' • '+s.updateStatus):'');
+    if(s.mode) document.getElementById('modeSel').value=s.mode;
     if(!document.getElementById('accUser').value) document.getElementById('accUser').value=s.username||'';
-    document.getElementById('addHikPass').placeholder=s.hasSavedHikAuth?'Đã nhớ mật khẩu Hikvision (để trống = dùng lại)':'Mật khẩu thiết bị Hikvision * (chỉ nhập 1 lần)';
+    document.getElementById('addHikPass').placeholder=s.hasSavedHikAuth?'Đã nhớ mật khẩu Hikvision (trống = dùng lại)':'Mật khẩu máy Hikvision (nhập 1 lần tự nhớ)';
     if(!document.getElementById('addHikUser').value && s.savedHikUser) document.getElementById('addHikUser').value=s.savedHikUser;
-    const dBox=document.getElementById('devList');
-    dBox.innerHTML = s.devices.length ? s.devices.map(d =>
-      `<div class="dev"><div><b>${esc(d.name)}</b> <span class="sub">${esc(d.ip)}:${d.port}${d.protocol==='HIKVISION'?' • Hikvision':''}</span><div><span class="pill ${d.connected?'ok':'warn'}">${esc(d.statusText)}</span></div></div>
-      <div class="row">${d.protocol==='HIKVISION'&&d.connected?`<button class="ok" onclick="postAction('/api/hikvision/door',{key:'${esc(d.key)}',cmd:'open'})">Mở cửa</button>`:''}
-      <button class="ghost" onclick="editDevicePrompt('${esc(d.key)}','${esc(d.name)}','${esc(d.ip)}',${d.port},${d.protocol==='HIKVISION'})">Sửa</button>
-      <button class="ghost" onclick="postAction('/api/devices/reconnect',{key:'${esc(d.key)}'})">Nối lại</button>
-      <button class="err" onclick="postAction('/api/devices/remove',{key:'${esc(d.key)}'})">Xoá</button></div></div>`
-    ).join('') : '<div class="sub">Chưa có máy nào — bấm "Quét máy LAN" hoặc thêm IP bên dưới.</div>';
-    const hikDevs=s.devices.filter(d=>d.protocol==='HIKVISION');
-    const hikCard=document.getElementById('hikCard');
-    hikCard.classList.toggle('hide', hikDevs.length===0);
+
+    const savedAccs = s.savedAccounts || [];
+    const savedWrap = document.getElementById('savedAccWrap');
+    savedWrap.classList.toggle('hide', savedAccs.length === 0);
+    if(savedAccs.length){
+      document.getElementById('savedAccList').innerHTML = savedAccs.map(a =>
+        `<div class="item-row"><div><b>${esc(a.orgName||a.username)}</b> <span class="sub">${esc(a.username)}</span></div>
+        <div class="row"><button class="soft" type="button" onclick="loginSavedAcc('${esc(a.username)}')">Đăng nhập</button><button class="err" type="button" onclick="removeSavedAcc('${esc(a.username)}')">Xoá</button></div></div>`
+      ).join('');
+    }
+
+    const devs = s.devices || [];
+    document.getElementById('devList').innerHTML = devs.length ? devs.map(d =>
+      `<div class="item-row"><div><b>${esc(d.name)}</b> <span class="sub num">${esc(d.ip)}:${d.port} • ${d.protocol==='HIKVISION'?'Hikvision':'Máy FK #'+(d.machineNo||1)}</span>
+      <span class="pill ${d.connected?'':'soft'}" style="margin-left:6px">${esc(d.statusText)}</span></div>
+      <div class="row">${d.protocol==='HIKVISION'&&d.connected?`<button class="soft" type="button" onclick="postAction('/api/hikvision/door',{key:'${esc(d.key)}',cmd:'open'})">Mở cửa</button>`:''}
+      <button class="ghost" type="button" onclick="openEditDeviceModal('${esc(d.key)}')">Sửa</button>
+      <button class="ghost" type="button" onclick="postAction('/api/devices/reconnect',{key:'${esc(d.key)}'})">Nối lại</button>
+      <button class="err" type="button" onclick="if(confirm('Xoá máy ${esc(d.name)} khỏi danh sách?'))postAction('/api/devices/remove',{key:'${esc(d.key)}'})">Xoá</button></div></div>`
+    ).join('') : '<div class="sub" style="padding:10px 2px">Chưa có máy chấm công nào — bấm "Quét Hikvision", "Dò toàn mạng" hoặc "Thêm thủ công".</div>';
+
+    const hikDevs=devs.filter(d=>d.protocol==='HIKVISION');
+    document.getElementById('hikCard').classList.toggle('hide', hikDevs.length===0);
+    document.getElementById('btnToggleQuickEnroll').classList.toggle('hide', hikDevs.length===0);
     if(hikDevs.length){
       const hSel=document.getElementById('hikDevSel'), hPrev=hSel.value;
       hSel.innerHTML=hikDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('');
       if(hikDevs.some(d=>d.key===hPrev)) hSel.value=hPrev;
       if(hikHealthLoadedKey!==hSel.value) loadHikHealth();
     }
-    const sel=document.getElementById('userDevSel'), prev=sel.value, onlineDevs=s.devices.filter(d=>d.connected);
+    const sel=document.getElementById('userDevSel'), prev=sel.value, onlineDevs=devs.filter(d=>d.connected);
     sel.innerHTML=onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="">Chưa có máy online</option>';
     if(onlineDevs.some(d=>d.key===prev)) sel.value=prev;
     const mSel=document.getElementById('memDevSel'), mPrev=mSel.value;
-    mSel.innerHTML=(onlineDevs.length>1?'<option value="ALL">Tất cả máy online ('+onlineDevs.length+')</option>':'')+(onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="">Chưa có máy online</option>');
+    mSel.innerHTML=(onlineDevs.length>1?'<option value="ALL">Tất cả máy online ('+onlineDevs.length+')</option>':'')+(onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="ALL">Toàn bộ danh sách Web tổng</option>');
     if(mPrev && Array.from(mSel.options).some(o=>o.value===mPrev)) mSel.value=mPrev;
     renderLogs();
+    if(s.remoteScreen) syncTvRemoteCapabilities(s.remoteScreen);
   }catch(_){}
 }
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* === MÀN HÌNH TRỰC TIẾP & ĐIỀU KHIỂN TV BOX === */
+let tvIntervalMs = 340, tvMaxW = 960, tvQuality = 74, tvLoopTimer = null, tvFrameBusy = false, tvPrevBlobUrl = '';
+let tvNodesOn = false, tvNodesList = [], tvLastNodesSig = '', tvNodesTimer = null, tvTapMode = 'tap', tvPointer = null, tvWheelAcc = {dx:0,dy:0,nx:0.5,ny:0.5,t:null};
+let tvMeta = {source:'APP_WINDOW',screenW:1280,screenH:720,pkg:'',a11y:false,proj:false,inApp:true,latencyMs:0};
+
+const SOURCE_LABELS = {
+  MEDIA_PROJECTION: 'Chiếu HD toàn màn hình',
+  ACCESSIBILITY: 'Toàn hệ thống 24/7',
+  APP_WINDOW: 'Trực tiếp trong App',
+  ACCESSIBILITY_WIREFRAME: 'Khung giao diện hệ thống',
+  PLACEHOLDER: 'Đang chạy nền'
+};
+
+function startTvLoop(){
+  stopTvLoop();
+  if(!token || activeSecTab!=='screen' || tvIntervalMs<=0 || document.hidden) return;
+  pullTvFrame();
+  if(tvNodesOn) startTvNodesLoop();
+}
+function stopTvLoop(){
+  if(tvLoopTimer){clearTimeout(tvLoopTimer);tvLoopTimer=null;}
+  if(tvNodesTimer){clearInterval(tvNodesTimer);tvNodesTimer=null;}
+}
+function scheduleNextTvFrame(delayMs){
+  if(tvLoopTimer) clearTimeout(tvLoopTimer);
+  if(!token || activeSecTab!=='screen' || tvIntervalMs<=0 || document.hidden) return;
+  tvLoopTimer = setTimeout(pullTvFrame, Math.max(45, delayMs));
+}
+function requestImmediateTvRefresh(){
+  if(activeSecTab!=='screen') return;
+  if(tvIntervalMs<=0){pullTvFrame();return;}
+  scheduleNextTvFrame(70);
+  setTimeout(()=>{if(token && activeSecTab==='screen' && !document.hidden) pullTvFrame(); if(tvNodesOn) fetchTvNodes(false);}, 310);
+}
+function ensureTvViewerLive(switchToScreen){
+  if(switchToScreen && activeSecTab !== 'screen') setSectionTab('screen');
+  const sel=document.getElementById('tvFpsSel');
+  if(tvIntervalMs<=0){tvIntervalMs=340;sel.value='340';}
+  startTvLoop();
+  requestImmediateTvRefresh();
+}
+function onTvFpsChange(){
+  tvIntervalMs = parseInt(document.getElementById('tvFpsSel').value||'0',10);
+  if(tvIntervalMs<=0){stopTvLoop();document.getElementById('tvHudLine').textContent='Đã tạm dừng hình ảnh';}
+  else startTvLoop();
+}
+function onTvTapModeChange(){tvTapMode = document.getElementById('tvTapModeSel').value || 'tap';}
+function toggleTvHd(){
+  tvMaxW = tvMaxW===960 ? 1280 : 960;
+  tvQuality = tvMaxW===1280 ? 80 : 74;
+  const b=document.getElementById('btnTvHd');
+  b.textContent = tvMaxW===1280 ? 'HD 1280p' : 'SD 960p';
+  b.classList.toggle('active-toggle', tvMaxW===1280);
+  requestImmediateTvRefresh();
+}
+function downloadTvScreenshot(){
+  if(!tvPrevBlobUrl){toast('Chưa có khung hình để lưu');return;}
+  const a=document.createElement('a');
+  a.href=tvPrevBlobUrl;
+  a.download='man_hinh_tvbox_'+Date.now()+'.jpg';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Đã tải ảnh chụp màn hình TV Box');
+}
+function toggleTvTheater(){
+  const card=document.getElementById('tvRemoteCard'), btn=document.getElementById('btnTvTheater');
+  const on=!card.classList.contains('theater');
+  card.classList.toggle('theater', on);
+  btn.textContent=on?'Thu nhỏ':'Phóng to';
+  btn.classList.toggle('active-toggle', on);
+  setTimeout(syncTvOverlayBounds, 60);
+}
+function toggleTvNodes(){
+  tvNodesOn=!tvNodesOn;
+  const b=document.getElementById('btnTvNodes'), wrap=document.getElementById('tvQuickNodesWrap');
+  b.textContent=tvNodesOn?'Khung chọn: Bật':'Khung chọn: Tắt';
+  b.classList.toggle('active-toggle', tvNodesOn);
+  wrap.classList.toggle('hide', !tvNodesOn);
+  if(tvNodesOn){
+    fetchTvNodes(true);
+    startTvNodesLoop();
+  }else{
+    if(tvNodesTimer){clearInterval(tvNodesTimer);tvNodesTimer=null;}
+    tvLastNodesSig='';
+    document.getElementById('tvNodeLayer').innerHTML='';
+  }
+}
+function startTvNodesLoop(){
+  if(tvNodesTimer) clearInterval(tvNodesTimer);
+  tvNodesTimer = setInterval(()=>{if(tvNodesOn && token && activeSecTab==='screen' && !document.hidden) fetchTvNodes(false);}, 1400);
+}
+
+async function pullTvFrame(){
+  if(!token || tvFrameBusy){if(tvIntervalMs>0) scheduleNextTvFrame(tvIntervalMs); return;}
+  tvFrameBusy = true;
+  const t0 = performance.now();
+  try{
+    const res = await fetch('/api/screen/frame?maxW='+tvMaxW+'&q='+tvQuality+'&t='+Date.now(), {
+      headers:{'X-Console-Token':token}, cache:'no-store'
+    });
+    if(res.status===401){token='';localStorage.removeItem('cc_console_token');showLogin();return;}
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const src = res.headers.get('X-Screen-Source') || 'APP_WINDOW';
+    const sw = parseInt(res.headers.get('X-Screen-Width')||'1280',10) || 1280;
+    const sh = parseInt(res.headers.get('X-Screen-Height')||'720',10) || 720;
+    const pkg = res.headers.get('X-Screen-Package') || '';
+    const a11y = res.headers.get('X-Screen-A11y') === 'true';
+    const proj = res.headers.get('X-Screen-Projection') === 'true';
+    const inApp = res.headers.get('X-Screen-InApp') === 'true';
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const img = document.getElementById('tvScreenImg');
+    await new Promise((resolve)=>{
+      img.onload = ()=>resolve();
+      img.onerror = ()=>resolve();
+      img.src = url;
+    });
+    if(tvPrevBlobUrl) URL.revokeObjectURL(tvPrevBlobUrl);
+    tvPrevBlobUrl = url;
+    tvMeta = {source:src,screenW:sw,screenH:sh,pkg,a11y,proj,inApp,latencyMs:Math.round(performance.now()-t0)};
+    updateTvStageUi();
+  }catch(_){
+    document.getElementById('tvHudLine').textContent='Đang chờ khung hình từ TV Box...';
+  }finally{
+    tvFrameBusy = false;
+    if(tvIntervalMs>0 && activeSecTab==='screen' && !document.hidden) scheduleNextTvFrame(tvIntervalMs);
+  }
+}
+
+function syncTvRemoteCapabilities(cap){
+  if(!cap) return;
+  tvMeta.a11y = !!cap.accessibilityConnected;
+  tvMeta.proj = !!cap.mediaProjectionActive;
+  tvMeta.inApp = !!cap.appInForeground;
+  if(cap.source) tvMeta.source = cap.source;
+  if(cap.screenWidth) tvMeta.screenW = cap.screenWidth;
+  if(cap.screenHeight) tvMeta.screenH = cap.screenHeight;
+  updateTvPermBanner();
+}
+
+function updateTvPermBanner(){
+  const ban=document.getElementById('tvPermBanner'), btnA=document.getElementById('btnEnableA11y'), btnP=document.getElementById('btnToggleProj'), txt=document.getElementById('tvPermText');
+  btnP.textContent = tvMeta.proj ? 'Tắt chiếu HD' : 'Chiếu HD';
+  btnP.className = tvMeta.proj ? 'err' : 'ghost';
+  if(tvMeta.a11y && (tvMeta.proj || tvMeta.source==='ACCESSIBILITY')){
+    ban.classList.add('hide');
+    return;
+  }
+  ban.classList.remove('hide');
+  btnA.classList.toggle('hide', tvMeta.a11y);
+  if(!tvMeta.a11y){
+    txt.innerHTML='Đang điều khiển trong App. Bật <b>Trợ năng hệ thống</b> (1 lần) để xem và chọn cả Cài đặt Android, Wi-Fi, Home TV.';
+  }else{
+    txt.innerHTML='Trợ năng đã bật. Trên Android 7–10, bấm <b>Chiếu HD</b> nếu muốn xem ảnh màu thực ngoài ứng dụng.';
+  }
+}
+
+function updateTvStageUi(){
+  const stage=document.getElementById('tvStage');
+  if(tvMeta.screenW>0 && tvMeta.screenH>0) stage.style.aspectRatio = tvMeta.screenW+' / '+tvMeta.screenH;
+  const pill=document.getElementById('tvSourcePill');
+  pill.textContent = SOURCE_LABELS[tvMeta.source] || tvMeta.source;
+  pill.className = 'pill ' + (tvMeta.source==='PLACEHOLDER' ? 'soft' : 'solid');
+  const pkgLabel = !tvMeta.pkg ? '' : (tvMeta.pkg.includes('chamcongtvbox') ? 'App Chấm Công' : (tvMeta.pkg.includes('settings') ? 'Cài đặt Android' : tvMeta.pkg));
+  document.getElementById('tvHudLine').textContent =
+    (pkgLabel ? pkgLabel+' • ' : '') + tvMeta.screenW+'x'+tvMeta.screenH + ' • ' + tvMeta.latencyMs+'ms' +
+    (document.activeElement===stage ? ' • Bàn phím PC: Bật' : '');
+  updateTvPermBanner();
+  syncTvOverlayBounds();
+}
+
+function getRenderedImageRect(){
+  const stage=document.getElementById('tvStage'), img=document.getElementById('tvScreenImg');
+  const box=stage.getBoundingClientRect();
+  const iw=img.naturalWidth||tvMeta.screenW||1280, ih=img.naturalHeight||tvMeta.screenH||720;
+  if(!box.width || !box.height) return {left:box.left,top:box.top,width:1,height:1,offsetLeft:0,offsetTop:0};
+  const boxR=box.width/box.height, imgR=iw/ih;
+  let rw=box.width, rh=box.height, ox=0, oy=0;
+  if(boxR > imgR){ rw = box.height*imgR; ox = (box.width-rw)/2; }
+  else { rh = box.width/imgR; oy = (box.height-rh)/2; }
+  return {left:box.left+ox, top:box.top+oy, width:rw, height:rh, offsetLeft:ox, offsetTop:oy};
+}
+function syncTvOverlayBounds(){
+  const r=getRenderedImageRect(), ov=document.getElementById('tvOverlay');
+  ov.style.left = r.offsetLeft+'px'; ov.style.top = r.offsetTop+'px';
+  ov.style.width = r.width+'px'; ov.style.height = r.height+'px';
+}
+window.addEventListener('resize', syncTvOverlayBounds);
+document.addEventListener('visibilitychange', ()=>{if(document.hidden) stopTvLoop(); else if(token && !document.getElementById('appBox').classList.contains('hide') && activeSecTab==='screen') startTvLoop();});
+
+function clientToNorm(clientX, clientY){
+  const r=getRenderedImageRect();
+  const nx=(clientX-r.left)/Math.max(1,r.width), ny=(clientY-r.top)/Math.max(1,r.height);
+  return {nx:Math.min(1,Math.max(0,nx)), ny:Math.min(1,Math.max(0,ny)), inside:(nx>=0&&nx<=1&&ny>=0&&ny<=1)};
+}
+function spawnTvRipple(nx, ny, isHold){
+  const layer=document.getElementById('tvRippleLayer'), d=document.createElement('div');
+  d.className='tv-ripple'+(isHold?' hold':'');
+  d.style.left=(nx*100)+'%'; d.style.top=(ny*100)+'%';
+  layer.appendChild(d);
+  setTimeout(()=>d.remove(), 500);
+}
+function drawSwipeLine(nx1, ny1, nx2, ny2, clear){
+  const svg=document.getElementById('tvGestureSvg');
+  if(clear){svg.innerHTML='';return;}
+  svg.innerHTML=`<line x1="${nx1*100}%" y1="${ny1*100}%" x2="${nx2*100}%" y2="${ny2*100}%" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 4" /><circle cx="${nx2*100}%" cy="${ny2*100}%" r="6" fill="#38bdf8" />`;
+}
+
+async function sendTvInput(payload, quiet){
+  try{
+    const r = await api('/api/screen/input','POST',payload);
+    if(!r.ok && !quiet) toast(r.error||r.message||'Không thực hiện được thao tác');
+    requestImmediateTvRefresh();
+    return r;
+  }catch(e){if(!quiet) toast(e.message); return {ok:false};}
+}
+function sendTvKey(key){sendTvInput({type:'key',key}, false);}
+function tvQuickSwipe(nx1,ny1,nx2,ny2){sendTvInput({type:'swipe',nx1,ny1,nx2,ny2,durationMs:240}, true);}
+async function sendTvText(replace, submitEnter){
+  const inp=document.getElementById('tvTextInput'), text=inp.value;
+  if(!text && !replace){toast('Nhập chữ cần gửi vào ô');inp.focus();return;}
+  const r=await sendTvInput({type:'text',text,replace:!!replace,submitEnter:!!submitEnter}, false);
+  if(r && r.ok){inp.value='';toast(r.message||'Đã nhập chữ');}
+}
+async function tvSysAction(action){
+  try{
+    const r=await api('/api/screen/permission','POST',{action});
+    toast(r.message||r.error||'Đã gửi lệnh');
+    ensureTvViewerLive(false);
+  }catch(e){toast(e.message);}
+}
+function toggleTvProjection(){tvSysAction(tvMeta.proj ? 'stop_projection' : 'request_projection');}
+
+async function fetchTvNodes(showNotice){
+  try{
+    const r=await api('/api/screen/nodes');
+    if(!r.ok) return;
+    const nextNodes = r.nodes || [];
+    const sig = JSON.stringify(nextNodes);
+    tvNodesList = nextNodes;
+    if(showNotice && !r.accessibilityConnected && !tvNodesList.length){
+      toast('Chạm trực tiếp vẫn hoạt động. Bật Trợ năng để hiện thêm danh sách khung phần tử ngoài App.');
+    }
+    if(showNotice || sig !== tvLastNodesSig){
+      tvLastNodesSig = sig;
+      renderTvNodes();
+    }
+  }catch(_){}
+}
+
+function renderTvNodes(){
+  const layer=document.getElementById('tvNodeLayer'), quick=document.getElementById('tvQuickNodeList'), cnt=document.getElementById('tvNodesCountLine');
+  if(!tvNodesOn){layer.innerHTML='';return;}
+  const q=document.getElementById('tvNodeFilter').value||'';
+  const list=tvNodesList.filter(n=>matchVi(q, n.label, n.role));
+  cnt.textContent = tvNodesList.length
+    ? ('Chọn trực tiếp '+list.length+'/'+tvNodesList.length+' mục trên màn hình TV Box:')
+    : 'Chưa có mục tương tác trên khung hình hiện tại.';
+
+  layer.innerHTML = list.map(n=>{
+    const cls = ['tv-node', n.focused?'focused':'', n.checked===true?'switch-on':'', n.editable?'input-el':''].filter(Boolean).join(' ');
+    const stateTag = n.checked===true?' [BẬT]':(n.checked===false?' [TẮT]':(n.editable?' [Ô nhập]':''));
+    const left=(n.x*100).toFixed(2), top=(n.y*100).toFixed(2), width=Math.max(1.8,n.w*100).toFixed(2), height=Math.max(2.4,n.h*100).toFixed(2);
+    return `<button type="button" class="${cls}" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%" onclick="onTvNodeClick(event,${n.id})" title="${esc(n.label+stateTag)}"><span class="tv-node-tip">${esc(n.label+stateTag)}</span></button>`;
+  }).join('');
+
+  quick.innerHTML = list.slice(0,65).map(n=>{
+    const stateTag = n.checked===true?' • BẬT':(n.checked===false?' • TẮT':(n.editable?' • Ô nhập':''));
+    const tone = n.focused ? '' : (n.checked===true ? 'soft' : 'ghost');
+    return `<button type="button" class="tv-chip ${tone}" onclick="onTvNodeClick(event,${n.id})">${esc(n.label)}${esc(stateTag)}</button>`;
+  }).join('') || '<span class="sub">Không có mục nào khớp bộ lọc.</span>';
+}
+
+function onTvNodeClick(ev, nodeId){
+  ev.stopPropagation(); ev.preventDefault();
+  const n = tvNodesList.find(x=>x.id===nodeId);
+  if(!n) return;
+  const cx = Math.min(1, Math.max(0, n.x + n.w/2)), cy = Math.min(1, Math.max(0, n.y + n.h/2));
+  const isHold = tvTapMode === 'long_press';
+  spawnTvRipple(cx, cy, isHold);
+  sendTvInput({type:'select_node', nodeId:n.id, nx:cx, ny:cy, action:isHold?'long_click':'click'}, false);
+  if(n.editable){
+    const inp=document.getElementById('tvTextInput');
+    inp.placeholder='Nhập chữ cho "'+n.label+'" rồi bấm Gửi chữ...';
+    inp.focus();
+  }
+}
+
+(function bindTvStageEvents(){
+  const stage=document.getElementById('tvStage');
+  stage.addEventListener('focus', updateTvStageUi);
+  stage.addEventListener('blur', updateTvStageUi);
+  stage.addEventListener('contextmenu', (e)=>{
+    if(e.target.closest('.tv-node')) return;
+    e.preventDefault();
+    const p=clientToNorm(e.clientX, e.clientY);
+    spawnTvRipple(p.nx, p.ny, true);
+    sendTvInput({type:'long_press', nx:p.nx, ny:p.ny}, false);
+  });
+  stage.addEventListener('pointerdown', (e)=>{
+    if(e.button!==0 || e.target.closest('.tv-node')) return;
+    stage.focus({preventScroll:true});
+    const p=clientToNorm(e.clientX, e.clientY);
+    if(!p.inside) return;
+    stage.setPointerCapture(e.pointerId);
+    const holdTimer = setTimeout(()=>{
+      if(!tvPointer || tvPointer.moved || tvPointer.firedHold) return;
+      tvPointer.firedHold = true;
+      spawnTvRipple(p.nx, p.ny, true);
+      sendTvInput({type:'long_press', nx:p.nx, ny:p.ny}, false);
+    }, 550);
+    tvPointer = {id:e.pointerId, sx:e.clientX, sy:e.clientY, nx1:p.nx, ny1:p.ny, nx2:p.nx, ny2:p.ny, t0:Date.now(), moved:false, firedHold:false, holdTimer};
+  });
+  stage.addEventListener('pointermove', (e)=>{
+    if(!tvPointer || tvPointer.id!==e.pointerId) return;
+    const dx=e.clientX-tvPointer.sx, dy=e.clientY-tvPointer.sy;
+    const p=clientToNorm(e.clientX, e.clientY);
+    tvPointer.nx2=p.nx; tvPointer.ny2=p.ny;
+    if(!tvPointer.moved && Math.hypot(dx,dy)>=12){
+      tvPointer.moved=true;
+      clearTimeout(tvPointer.holdTimer);
+    }
+    if(tvPointer.moved && !tvPointer.firedHold) drawSwipeLine(tvPointer.nx1, tvPointer.ny1, p.nx, p.ny, false);
+  });
+  function finishPointer(e, cancelled){
+    if(!tvPointer || tvPointer.id!==e.pointerId) return;
+    const ptr=tvPointer; tvPointer=null;
+    clearTimeout(ptr.holdTimer);
+    drawSwipeLine(0,0,0,0,true);
+    if(cancelled || ptr.firedHold) return;
+    if(ptr.moved){
+      const dur=Math.min(700, Math.max(150, Date.now()-ptr.t0));
+      sendTvInput({type:'swipe', nx1:ptr.nx1, ny1:ptr.ny1, nx2:ptr.nx2, ny2:ptr.ny2, durationMs:dur}, true);
+    }else{
+      const mode = tvTapMode || 'tap';
+      spawnTvRipple(ptr.nx1, ptr.ny1, mode==='long_press');
+      sendTvInput({type:mode, nx:ptr.nx1, ny:ptr.ny1}, false);
+    }
+  }
+  stage.addEventListener('pointerup', (e)=>finishPointer(e, false));
+  stage.addEventListener('pointercancel', (e)=>finishPointer(e, true));
+  stage.addEventListener('wheel', (e)=>{
+    e.preventDefault();
+    const p=clientToNorm(e.clientX, e.clientY);
+    tvWheelAcc.nx=p.nx; tvWheelAcc.ny=p.ny;
+    tvWheelAcc.dx+=e.deltaX; tvWheelAcc.dy+=e.deltaY;
+    if(!tvWheelAcc.t){
+      tvWheelAcc.t=setTimeout(()=>{
+        const dx=tvWheelAcc.dx, dy=tvWheelAcc.dy, nx=tvWheelAcc.nx, ny=tvWheelAcc.ny;
+        tvWheelAcc.dx=0; tvWheelAcc.dy=0; tvWheelAcc.t=null;
+        sendTvInput({type:'scroll', nx, ny, deltaX:dx, deltaY:dy}, true);
+      }, 110);
+    }
+  }, {passive:false});
+  stage.addEventListener('keydown', (e)=>{
+    const map={ArrowUp:'DPAD_UP',ArrowDown:'DPAD_DOWN',ArrowLeft:'DPAD_LEFT',ArrowRight:'DPAD_RIGHT',Enter:'DPAD_CENTER',' ':'DPAD_CENTER',Escape:'BACK',Backspace:'DEL',Delete:'FORWARD_DEL',Tab:'TAB',PageUp:'PAGE_UP',PageDown:'PAGE_DOWN',Home:'HOME'};
+    const k=map[e.key];
+    if(!k) return;
+    e.preventDefault();
+    sendTvKey(k);
+  });
+})();
+
 (async ()=>{
   try{const a = await fetch('/api/auth-check',{headers:{'X-Console-Token':token}}).then(r=>r.json());if(a.authenticated) showApp(); else showLogin();}
   catch(_){showLogin();}

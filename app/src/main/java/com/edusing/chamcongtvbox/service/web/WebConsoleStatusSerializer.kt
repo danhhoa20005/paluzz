@@ -8,6 +8,7 @@ import com.edusing.chamcongtvbox.domain.model.AppConfig
 import com.edusing.chamcongtvbox.domain.model.UpdateStateSnapshot
 import com.edusing.chamcongtvbox.service.CrashRecoveryHandler
 import com.edusing.chamcongtvbox.service.EngineSnapshot
+import com.edusing.chamcongtvbox.service.remote.TvScreenController
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,12 +29,23 @@ internal object WebConsoleStatusSerializer {
                     JSONObject()
                         .put("key", d.config.key)
                         .put("name", d.config.displayName)
+                        .put("rawName", d.config.name)
                         .put("ip", d.config.ip)
                         .put("port", d.config.port)
                         .put("protocol", d.config.protocol.code)
+                        .put("username", d.config.username)
+                        .put("useHttps", d.config.useHttps)
+                        .put("machineNo", d.config.machineNo)
+                        .put("commPassword", d.config.password)
+                        .put("useUdp", d.config.useUdp)
                         .put("connected", d.isConnected)
                         .put("statusText", d.statusText)
                 )
+            }
+        }
+        val savedAccountsArr = JSONArray().apply {
+            cfg.savedAccounts.forEach { a ->
+                put(JSONObject().put("username", a.username).put("orgName", a.orgName))
             }
         }
         val eventsArr = JSONArray().apply {
@@ -102,7 +114,9 @@ internal object WebConsoleStatusSerializer {
             .put("updateError", updateSnap.errorMessage.orEmpty())
             .put("hasSavedHikAuth", cfg.resolvedHikPassword.isNotBlank())
             .put("savedHikUser", cfg.resolvedHikUsername)
+            .put("savedAccounts", savedAccountsArr)
             .put("startup", WebConsoleStartupAndMembersHelper.buildStartupJson(context, cfg))
+            .put("remoteScreen", runCatching { TvScreenController(context.applicationContext).buildCapabilitiesJson() }.getOrDefault(JSONObject()))
             .put("devices", devicesArr)
             .put("events", eventsArr)
     }
@@ -125,6 +139,13 @@ internal object WebConsoleStatusSerializer {
             startupMembersHelper = WebConsoleStartupAndMembersHelper(
                 context, container.configRepository, container.attendanceEngine,
                 container.loadMembersTreeUseCase, container.pushMembersToDevicesUseCase, container.logoutUseCase,
+            ),
+            screenHandler = WebConsoleScreenHandler(AndroidRemoteScreenGateway(context.applicationContext)),
+            fullFeatureHelper = WebConsoleFullFeatureHelper(
+                container.configRepository, container.attendanceEngine, container.scanLanDevicesUseCase,
+                container.suggestFreeIpUseCase, container.clearDeviceLogsUseCase, container.deleteDeviceUsersUseCase,
+                container.loadMembersTreeUseCase, container.exportMemberListDocUseCase, container.abbreviateNamesUseCase,
+                container.loginUseCase,
             ),
             onLocalHostChanged = onLocalHostChanged,
         )

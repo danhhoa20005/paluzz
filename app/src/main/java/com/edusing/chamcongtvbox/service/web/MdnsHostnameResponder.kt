@@ -4,6 +4,10 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +23,14 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
+import java.net.StandardSocketOptions
 
 /**
- * Bộ phản hồi mDNS (`224.0.0.251:5353`) giúp máy tính Mac, Windows 10/11, iPhone và Android trong cùng LAN
- * truy cập thẳng TV Box qua tên miền ngắn cố định **`http://chamcong.local:8080`** mà không cần biết IP.
- * - Tự giữ `MulticastLock` để chip Wi-Fi Android không lọc mất gói tin truy vấn mDNS.
- * - Tự phát gói quảng bá `Cache-Flush` mỗi khi TV Box khởi động hoặc đổi IP LAN để trình duyệt cập nhật ngay.
+ * Bộ phản hồi mDNS (`224.0.0.251:5353`) đa giao diện giúp mọi thiết bị cùng mạng Wi-Fi/LAN truy cập cố định
+ * **`http://chamcong.local:8080`** bất kể Router cấp dải IP nào (`192.168.1.x`, `192.168.3.x`, `10.x.x.x`...):
+ * - Bật đồng thời `SO_REUSEADDR` + `SO_REUSEPORT` mức kernel để chia sẻ cổng UDP `5353` không xung đột với `mdnsd` của Android 12–15.
+ * - Tự khớp đúng IP cùng dải subnet với máy đang truy vấn (hỗ trợ TV Box cắm song song cả dây LAN lẫn Wi-Fi khác dải).
+ * - Phát gói `Cache-Flush` định kỳ trên từng card mạng để tự xoá cache IP cũ ngay khi đổi Router.
  */
 internal class MdnsHostnameResponder(
     private val context: Context,
@@ -32,8 +38,10 @@ internal class MdnsHostnameResponder(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var multicastLock: WifiManager.MulticastLock? = null
+    @Volatile
     private var socket: MulticastSocket? = null
     private var listenJob: Job? = null
+    private var announceLoopJob: Job? = null
     private var nsdListener: NsdManager.RegistrationListener? = null
     private val mdnsGroup: InetAddress by lazy { InetAddress.getByName(MDNS_GROUP_IP) }
     private val currentHostname: String get() = hostProvider().trim().ifBlank { DEFAULT_HOSTNAME }
@@ -41,11 +49,17 @@ internal class MdnsHostnameResponder(
     fun start(httpPort: Int) {
         if (listenJob?.isActive == true) return
         acquireMulticastLock()
-        registerNsdService(httpPort)
         listenJob = scope.launch {
-            val ms = openAndJoinSocket() ?: return@launch
+            var ms: MulticastSocket? = null
+            while (isActive && ms == null) {
+                ms = openAndJoinSocket()
+                if (ms == null) delay(2_000L)
+            }
+            if (ms == null) return@launch
             socket = ms
+            registerNsdService(httpPort)
             announceNow(ms)
+            startPeriodicAnnounce(ms)
 
             val buf = ByteArray(2_048)
             val pkt = DatagramPacket(buf, buf.size)
@@ -63,7 +77,7 @@ internal class MdnsHostnameResponder(
         }
     }
 
-    /** Gọi lại khi Wi-Fi/LAN vừa đổi IP để tham gia lại nhóm multicast và quảng bá IP mới cho `chamcong.local`. */
+    /** Gọi lại ngay khi Wi-Fi/LAN vừa đổi dải IP để tham gia lại multicast và ép trình duyệt xoá cache IP cũ. */
     fun refreshNetwork() {
         scope.launch {
             val ms = socket ?: return@launch
@@ -74,86 +88,129 @@ internal class MdnsHostnameResponder(
     }
 
     fun stop() {
-        listenJob?.cancel()
-        listenJob = null
-        runCatching { socket?.close() }
-        socket = null
+        announceLoopJob?.cancel(); announceLoopJob = null
+        listenJob?.cancel(); listenJob = null
+        runCatching { socket?.close() }; socket = null
         unregisterNsdService()
         releaseMulticastLock()
         scope.cancel()
     }
 
+    private fun startPeriodicAnnounce(ms: MulticastSocket) {
+        announceLoopJob?.cancel()
+        announceLoopJob = scope.launch {
+            var lastSig = endpointSignature()
+            var ticks = 0
+            while (isActive && !ms.isClosed) {
+                delay(WATCH_INTERVAL_MS)
+                ticks++
+                val curSig = endpointSignature()
+                if (curSig != lastSig || ticks >= ANNOUNCE_EVERY_TICKS) {
+                    lastSig = curSig; ticks = 0
+                    if (curSig.isNotEmpty()) { joinActiveLanInterfaces(ms); announceNow(ms) }
+                }
+            }
+        }
+    }
+
+    private fun endpointSignature(): String =
+        LocalWebConsoleServer.listLanEndpoints().joinToString(",") { "${it.iface.name}:${it.address.hostAddress}/${it.prefixLength}" }
+
     private fun handleIncomingPacket(ms: MulticastSocket, pkt: DatagramPacket) {
         val host = currentHostname
         val query = MdnsPacketCodec.parseMatchingQuery(pkt.data, pkt.length, host) ?: return
-        val ipBytes = resolveCurrentLanIpv4Bytes() ?: return
+        val endpoints = LocalWebConsoleServer.listLanEndpoints()
+        if (endpoints.isEmpty()) return
+
+        val peerIpv4 = (pkt.address as? Inet4Address)?.address
+        val matchedEndpoint = if (peerIpv4 != null) {
+            endpoints.firstOrNull { LocalWebConsoleServer.isSameIpv4Subnet(it.address.address, peerIpv4, it.prefixLength) }
+        } else null
+        val chosen = matchedEndpoint ?: endpoints.first()
+        val ipBytes = chosen.address.address
+
         val isLegacyUnicast = pkt.port != MDNS_PORT
         val reply = MdnsPacketCodec.buildARecordResponse(
-            host = host,
-            ipv4Bytes = ipBytes,
+            host = host, ipv4Bytes = ipBytes,
             txId = if (isLegacyUnicast) query.txId else 0,
-            cacheFlush = !isLegacyUnicast,
+            cacheFlush = !isLegacyUnicast, ttlSeconds = RECORD_TTL_SEC,
         )
-        // Gửi phản hồi unicast nếu máy hỏi yêu cầu QU / cổng khác 5353; ngược lại gửi multicast chuẩn RFC 6762
-        if (isLegacyUnicast || query.wantUnicast) {
-            runCatching { ms.send(DatagramPacket(reply, reply.size, pkt.address, pkt.port)) }
-        }
+        // Luôn gửi thêm bản unicast thẳng về máy vừa hỏi để vượt qua bộ lọc Multicast của một số Router Wi-Fi
+        runCatching { ms.send(DatagramPacket(reply, reply.size, pkt.address, pkt.port)) }
         if (!isLegacyUnicast) {
-            runCatching { ms.send(DatagramPacket(reply, reply.size, mdnsGroup, MDNS_PORT)) }
+            synchronized(ms) {
+                runCatching { ms.networkInterface = chosen.iface }
+                runCatching { ms.send(DatagramPacket(reply, reply.size, mdnsGroup, MDNS_PORT)) }
+            }
         }
     }
 
     private suspend fun announceNow(ms: MulticastSocket) {
-        val ipBytes = resolveCurrentLanIpv4Bytes() ?: return
-        val packet = MdnsPacketCodec.buildARecordResponse(host = currentHostname, ipv4Bytes = ipBytes, txId = 0, cacheFlush = true)
-        repeat(2) { idx ->
-            runCatching { ms.send(DatagramPacket(packet, packet.size, mdnsGroup, MDNS_PORT)) }
-            if (idx == 0) delay(900L)
+        val endpoints = LocalWebConsoleServer.listLanEndpoints()
+        if (endpoints.isEmpty()) return
+        val host = currentHostname
+        repeat(2) { round ->
+            for (ep in endpoints) {
+                val packet = MdnsPacketCodec.buildARecordResponse(
+                    host = host, ipv4Bytes = ep.address.address,
+                    txId = 0, cacheFlush = true, ttlSeconds = RECORD_TTL_SEC,
+                )
+                synchronized(ms) {
+                    runCatching { ms.networkInterface = ep.iface }
+                    runCatching { ms.send(DatagramPacket(packet, packet.size, mdnsGroup, MDNS_PORT)) }
+                }
+            }
+            if (round == 0) delay(750L)
         }
     }
 
-    private fun openAndJoinSocket(): MulticastSocket? = runCatching {
-        MulticastSocket(null).apply {
-            reuseAddress = true
-            bind(InetSocketAddress(MDNS_PORT))
-            timeToLive = 255
-            joinActiveLanInterfaces(this)
+    private fun openAndJoinSocket(): MulticastSocket? {
+        val viaReusePort = runCatching {
+            MulticastSocket(null).apply {
+                reuseAddress = true; enableKernelReusePort(this)
+                bind(InetSocketAddress(MDNS_PORT))
+                timeToLive = 255; joinActiveLanInterfaces(this)
+            }
+        }.getOrNull()
+        if (viaReusePort != null) return viaReusePort
+        return runCatching {
+            MulticastSocket(MDNS_PORT).apply { reuseAddress = true; timeToLive = 255; joinActiveLanInterfaces(this) }
+        }.getOrNull()
+    }
+
+    private fun enableKernelReusePort(ms: MulticastSocket) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { ms.setOption(StandardSocketOptions.SO_REUSEPORT, true) }
         }
-    }.getOrNull()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                ParcelFileDescriptor.fromDatagramSocket(ms)?.use { pfd ->
+                    Os.setsockoptInt(pfd.fileDescriptor, OsConstants.SOL_SOCKET, OsConstants.SO_REUSEADDR, 1)
+                    Os.setsockoptInt(pfd.fileDescriptor, OsConstants.SOL_SOCKET, LINUX_SO_REUSEPORT, 1)
+                }
+            }
+        }
+    }
 
     @Suppress("DEPRECATION")
     private fun joinActiveLanInterfaces(ms: MulticastSocket) {
         val groupSock = InetSocketAddress(mdnsGroup, MDNS_PORT)
         var joinedAny = false
-        val ifaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }.getOrDefault(emptyList())
-        for (iface in ifaces) {
-            if (!isEligibleLanInterface(iface)) continue
-            val ok = runCatching { ms.joinGroup(groupSock, iface); true }.getOrDefault(false)
-            if (ok) joinedAny = true
+        val endpoints = LocalWebConsoleServer.listLanEndpoints()
+        for (iface in endpoints.map { it.iface }.distinctBy { it.name }) {
+            if (!isEligibleMulticastInterface(iface)) continue
+            if (runCatching { ms.joinGroup(groupSock, iface); true }.getOrDefault(false)) joinedAny = true
         }
         if (!joinedAny) runCatching { ms.joinGroup(mdnsGroup) }
     }
 
-    private fun resolveCurrentLanIpv4Bytes(): ByteArray? = runCatching {
-        val ip = LocalWebConsoleServer.detectLanIpv4()
-        if (ip.isBlank()) return null
-        (InetAddress.getByName(ip) as? Inet4Address)?.address
-    }.getOrNull()
-
-    private fun isEligibleLanInterface(iface: NetworkInterface): Boolean {
-        if (!iface.isUp || iface.isLoopback || iface.isVirtual || !iface.supportsMulticast()) return false
-        val n = iface.name.lowercase()
-        if (n.startsWith("tun") || n.startsWith("wg") || n.startsWith("rmnet") || n.startsWith("ccmni") || n.startsWith("p2p")) return false
-        return iface.interfaceAddresses.any { (it.address as? Inet4Address)?.let { a -> !a.isLoopbackAddress && !a.isLinkLocalAddress } == true }
-    }
+    private fun isEligibleMulticastInterface(iface: NetworkInterface): Boolean =
+        runCatching { iface.isUp && !iface.isLoopback && !iface.isVirtual && iface.supportsMulticast() }.getOrDefault(false)
 
     private fun registerNsdService(port: Int) = runCatching {
+        if (nsdListener != null) return@runCatching
         val nsd = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return@runCatching
-        val info = NsdServiceInfo().apply {
-            serviceName = "ChamCong-TVBox"
-            serviceType = "_http._tcp."
-            setPort(port)
-        }
+        val info = NsdServiceInfo().apply { serviceName = "ChamCong-TVBox"; serviceType = "_http._tcp."; setPort(port) }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo?) = Unit
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) = Unit
@@ -166,16 +223,12 @@ internal class MdnsHostnameResponder(
 
     private fun unregisterNsdService() = runCatching {
         val nsd = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
-        nsdListener?.let { nsd?.unregisterService(it) }
-        nsdListener = null
+        nsdListener?.let { nsd?.unregisterService(it) }; nsdListener = null
     }
 
     private fun acquireMulticastLock() = runCatching {
         val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        multicastLock = wm?.createMulticastLock("AppTVBox::MdnsLock")?.apply {
-            setReferenceCounted(false)
-            acquire()
-        }
+        multicastLock = wm?.createMulticastLock("AppTVBox::MdnsLock")?.apply { setReferenceCounted(false); acquire() }
     }
 
     private fun releaseMulticastLock() = runCatching {
@@ -187,5 +240,9 @@ internal class MdnsHostnameResponder(
         const val DEFAULT_HOSTNAME = "chamcong.local"
         private const val MDNS_GROUP_IP = "224.0.0.251"
         private const val MDNS_PORT = 5353
+        private const val LINUX_SO_REUSEPORT = 15
+        private const val RECORD_TTL_SEC = 45
+        private const val WATCH_INTERVAL_MS = 5_000L
+        private const val ANNOUNCE_EVERY_TICKS = 6
     }
 }

@@ -54,6 +54,7 @@ internal class WebConsoleBackupAlertHelper(
             accessPassword = if (newPass.isNotEmpty()) newPass else cur.accessPassword,
             useHttps = j.optBoolean("useHttps", cur.useHttps),
             machineNo = j.optInt("machineNo", cur.machineNo).coerceAtLeast(1),
+            password = j.optInt("commPassword", cur.password).coerceAtLeast(0),
             useUdp = j.optBoolean("useUdp", cur.useUdp),
         )
         attendanceEngine.updateDevice(oldKey, updated)

@@ -1,7 +1,10 @@
 package com.edusing.chamcongtvbox.presentation
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.graphics.Color as AndroidColor
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -46,17 +49,15 @@ import com.edusing.chamcongtvbox.presentation.theme.detectIsTvDevice
 import com.edusing.chamcongtvbox.service.AttendanceForegroundService
 import com.edusing.chamcongtvbox.service.StartupPermissionsHelper
 import com.edusing.chamcongtvbox.service.TvAutoBootHelper
+import com.edusing.chamcongtvbox.service.remote.InAppWindowBridge
+import com.edusing.chamcongtvbox.service.remote.TvScreenMirrorService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Các màn hình cấp gốc của ứng dụng sau khi đã cấp đủ quyền bắt buộc lúc khởi động. */
-private sealed interface AppScreen {
-    data class Login(val notice: String? = null) : AppScreen
-    data object Shell : AppScreen
-    data class AddDevice(val session: Int) : AppScreen
-}
+private sealed interface AppScreen { data class Login(val notice: String? = null) : AppScreen; data object Shell : AppScreen; data class AddDevice(val session: Int) : AppScreen }
 
 /**
  * Activity gốc:
@@ -69,14 +70,15 @@ class MainActivity : ComponentActivity() {
     private val permissionsState = MutableStateFlow<StartupPermissionsSnapshot?>(null)
     private var notificationRequestedOnce = false
 
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
-        refreshStartupPermissions()
+    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshStartupPermissions() }
+    private val mediaProjectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) TvScreenMirrorService.start(this, res.resultCode, res.data!!)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        InAppWindowBridge.attachActivity(this)
+        observeMediaProjectionRequests()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -118,26 +120,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        InAppWindowBridge.attachActivity(this)
         TvAutoBootHelper.setAppInForeground(true)
         refreshStartupPermissions()
+        launchMediaProjectionIfRequested()
         val c = (application as AttendanceTvApp).container
         c.attendanceEngine.onAppResumed()
         c.appUpdateCoordinator.triggerBackgroundCheckIfDue()
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) refreshStartupPermissions()
+    override fun onDestroy() {
+        InAppWindowBridge.detachActivity(this)
+        super.onDestroy()
     }
 
-    override fun onPause() {
-        TvAutoBootHelper.setAppInForeground(false)
-        super.onPause()
-    }
-
-    private fun refreshStartupPermissions() {
-        permissionsState.value = StartupPermissionsHelper.evaluate(this)
-    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) refreshStartupPermissions() }
+    override fun onPause() { TvAutoBootHelper.setAppInForeground(false); super.onPause() }
+    private fun refreshStartupPermissions() { permissionsState.value = StartupPermissionsHelper.evaluate(this) }
 
     private fun requestMandatoryPermission(type: StartupPermissionType) {
         when (type) {
@@ -177,6 +176,18 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun observeMediaProjectionRequests() {
+        lifecycleScope.launch {
+            InAppWindowBridge.projectionPromptTick.collect { if (it > 0L) launchMediaProjectionIfRequested() }
+        }
+    }
+
+    private fun launchMediaProjectionIfRequested() {
+        if (!TvAutoBootHelper.isAppInForeground() || !InAppWindowBridge.consumePendingProjectionPrompt()) return
+        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager ?: return
+        runCatching { mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent()) }
+    }
 }
 
 @Composable
@@ -212,15 +223,12 @@ private fun AttendanceTvRoot(container: AppContainer, onMoveToBackground: () -> 
             LoginScreen(viewModel = vm, webConsoleUrl = engineSnap.webConsoleUrl)
         }
 
-        AppScreen.Shell -> {
-            AppShellScaffold(
-                container = container,
-                factory = factory,
-                onOpenAddDevice = { screen = AppScreen.AddDevice(++subScreenCounter) },
-                onLoggedOut = { suppressAutoLogin = true; screen = AppScreen.Login() },
-            )
-        }
-
+        AppScreen.Shell -> AppShellScaffold(
+            container = container,
+            factory = factory,
+            onOpenAddDevice = { screen = AppScreen.AddDevice(++subScreenCounter) },
+            onLoggedOut = { suppressAutoLogin = true; screen = AppScreen.Login() },
+        )
         is AppScreen.AddDevice -> {
             val vm: AddDeviceViewModel = viewModel(key = "add_device_${dest.session}", factory = factory)
             AddDeviceScreen(viewModel = vm, onBack = { screen = AppScreen.Shell })
