@@ -233,7 +233,7 @@ class AppUpdateCoordinator(
 
     companion object {
         private const val DEFAULT_INITIAL_DELAY_MS = 6_000L
-        private const val DEFAULT_CHECK_INTERVAL_MS = 30L * 60_000L
+        private const val DEFAULT_CHECK_INTERVAL_MS = 20L * 60_000L
         private const val RESUME_DEBOUNCE_MS = 10L * 60_000L
     }
 }

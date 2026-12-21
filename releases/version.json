@@ -1,7 +1,7 @@
 {
-  "versionCode": 30,
-  "versionName": "2.15.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.15.0/ChamCong_DiemDanh_v2.15.0.apk",
-  "sha256": "20582941b35d51ca45c18a408e977344ae44712681e3bc8b22eb7ee85c392fb5",
-  "notes": "Hỗ trợ định danh đa phần mềm trong cùng mạng LAN (/api/lan/identity) để hiển thị cấu trúc Nhánh Cây (Mạng LAN ▸ Máy IP ▸ Phần mềm) đồng bộ giữa CardReader Localhost (:8686) và Web Tổng (:9090), WebSocket 2 chiều thời gian thực và trực chấm công 24/7 chống sập."
+  "versionCode": 31,
+  "versionName": "2.16.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.16.0/ChamCong_DiemDanh_v2.16.0.apk",
+  "sha256": "1163660c3f43acbe4f04211314f67d460c3f0f04e41b84e018d853b2abc1b33d",
+  "notes": "Tự động cập nhật OTA kép từ GitHub (đối chiếu song song releases/version.json + GitHub Releases API mỗi 20 phút và ngay khi khôi phục mạng, xác minh SHA-256, tự cài âm thầm qua Device Owner / Root), định danh đa phần mềm cho Nhánh Cây LAN và WebSocket 2 chiều."
 }

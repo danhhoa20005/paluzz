@@ -70,12 +70,18 @@ class AttendanceForegroundService : Service() {
 
         serviceScope.launch {
             var prevHadLan = false
+            var prevInternetOnline = false
             var prevCentralSignal = ""
             combine(engine.state, container.configRepository.configFlow) { snapshot, cfg ->
                 if (snapshot.hasLanOrWifi && (!prevHadLan || snapshot.webConsoleUrl.isBlank())) {
                     webConsole?.refreshPublishedUrl()
                 }
                 prevHadLan = snapshot.hasLanOrWifi
+                val isOnlineNow = snapshot.internetStatus == InternetStatus.ONLINE
+                if (!prevInternetOnline && isOnlineNow) {
+                    container.appUpdateCoordinator.triggerBackgroundCheckIfDue()
+                }
+                prevInternetOnline = isOnlineNow
                 val topEv = snapshot.events.firstOrNull()
                 val evKey = if (topEv != null) "${topEv.timeText}:${topEv.cardId}:${topEv.message}" else ""
                 val signal = "${cfg.mode.code}|${cfg.username}|${snapshot.isRunning}|${snapshot.connectedCount}|${snapshot.totalCheckInsToday}|${snapshot.pendingCheckInCount}|${snapshot.internetStatus}|$evKey"

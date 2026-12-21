@@ -26,12 +26,26 @@ class GitHubUpdateClient(
 ) {
     suspend fun fetchLatestRelease(repoSlug: String): Result<UpdateReleaseInfo?> = withContext(Dispatchers.IO) {
         val cleanSlug = AppConfig.sanitizeRepoSlug(repoSlug)
-        // 1. Ưu tiên đọc releases/version.json trên nhánh main (không giới hạn 60 req/giờ của GitHub API)
+        // 1. Đọc releases/version.json trên nhánh main (không giới hạn 60 req/giờ của GitHub API)
         val rawManifest = fetchRawVersionJson(cleanSlug)
-        if (rawManifest != null) return@withContext Result.success(rawManifest)
+        // 2. Đối chiếu song song với GitHub Releases API (hỗ trợ cả khi người dùng kéo thả APK trực tiếp lên Releases mà chưa sửa version.json)
+        val apiResult = runCatching { fetchGitHubReleasesApi(cleanSlug) }
+        val apiRelease = apiResult.getOrNull()
 
-        // 2. Dự phòng: gọi thẳng GitHub Releases API (hỗ trợ kéo thả file .apk trực tiếp lên trang Releases)
-        runCatching { fetchGitHubReleasesApi(cleanSlug) }
+        when {
+            rawManifest != null && apiRelease != null -> {
+                val pickApi = AppVersionComparator.isNewer(
+                    remoteVersionCode = apiRelease.versionCode,
+                    remoteVersionName = apiRelease.versionName,
+                    currentVersionCode = rawManifest.versionCode,
+                    currentVersionName = rawManifest.versionName,
+                )
+                Result.success(if (pickApi) apiRelease else rawManifest)
+            }
+            rawManifest != null -> Result.success(rawManifest)
+            apiRelease != null -> Result.success(apiRelease)
+            else -> apiResult
+        }
     }
 
     suspend fun downloadApk(release: UpdateReleaseInfo, destFile: File): Result<File> = withContext(Dispatchers.IO) {
