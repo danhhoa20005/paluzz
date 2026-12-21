@@ -34,6 +34,7 @@ internal class DeviceDiscoveryCoordinator(
         recoveryMutex.withLock {
             val cfg = configRepository.getConfig()
             if (!cfg.isLoggedIn) return@withLock
+            stateStore.syncConfiguredDevices(cfg.devices)
 
             if (fromInternetRecovery) {
                 waitForLanIpv4Ready()
@@ -121,7 +122,9 @@ internal class DeviceDiscoveryCoordinator(
             val newlyAdded = newlyAddedHik + newlyAddedFk
             if (newlyAdded.isNotEmpty() || relocatedBySerial.isNotEmpty()) {
                 // Đưa máy mới tìm thấy lên đầu danh sách để kết nối tức thì, đồng thời lưu IP mới của máy Hikvision vừa định vị lại
-                configRepository.updateDevices(newlyAdded + updatedExisting)
+                val mergedDevices = newlyAdded + updatedExisting
+                configRepository.updateDevices(mergedDevices)
+                stateStore.syncConfiguredDevices(mergedDevices)
             }
             val finalIps = configRepository.getConfig().devices.map { it.ip }.toSet()
             val unpaired = report.unpairedHikDevices.filterNot { it.ip in finalIps }
@@ -146,10 +149,10 @@ internal class DeviceDiscoveryCoordinator(
         }
         val currentDevices = configRepository.getConfig().devices
         if (currentDevices.isNotEmpty()) {
+            stateStore.syncConfiguredDevices(currentDevices)
             connManager.connectAll(maxAttempts = 1) { onTriggerHeartbeat() }
-            if (autoResumeIfConfigured && configRepository.getConfig().autoStartRunning &&
-                stateStore.current.connectedCount > 0 && !stateStore.current.isRunning
-            ) {
+            val shouldStart = autoResumeIfConfigured || configRepository.getConfig().autoStartRunning
+            if (shouldStart && stateStore.current.connectedCount > 0 && !stateStore.current.isRunning) {
                 onStartAttendance()
             }
         }

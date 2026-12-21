@@ -1,5 +1,6 @@
 package com.edusing.chamcongtvbox.service.web
 
+import com.edusing.chamcongtvbox.BuildConfig
 import com.edusing.chamcongtvbox.domain.model.DeviceConfig
 import com.edusing.chamcongtvbox.domain.model.DeviceProtocol
 import com.edusing.chamcongtvbox.domain.model.EventSeverity
@@ -13,9 +14,20 @@ import com.edusing.chamcongtvbox.domain.usecase.LoginUseCase
 import com.edusing.chamcongtvbox.domain.usecase.ScanLanDevicesUseCase
 import com.edusing.chamcongtvbox.domain.usecase.SuggestFreeIpUseCase
 import com.edusing.chamcongtvbox.service.AttendanceEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,7 +52,15 @@ internal class WebConsoleFullFeatureHelper(
     private val abbreviateNamesUseCase: AbbreviateNamesUseCase,
     private val loginUseCase: LoginUseCase,
 ) {
+    @Volatile
+    private var cachedLanBoxPeers: List<JSONObject> = emptyList()
+
+    @Volatile
+    private var lastLanBoxScanAtMs: Long = 0L
+
     suspend fun handle(method: String, path: String, query: String, rawBody: String): WebHttpResponse? = when {
+        path == "/api/lan/peers" && method == "GET" -> handleLanBoxPeers(forceScan = false)
+        path == "/api/lan/peers/scan" && method == "POST" -> handleLanBoxPeers(forceScan = true)
         path == "/api/lan/scan" && method == "POST" -> handleFullLanScan(rawBody)
         path == "/api/lan/suggest-ip" && method == "POST" -> handleSuggestFreeIp()
         path == "/api/devices/save" && method == "POST" -> handleSaveDeviceAdvanced(rawBody)
@@ -122,13 +142,14 @@ internal class WebConsoleFullFeatureHelper(
             username = j.optString("username", "").trim().ifBlank { cfg.resolvedHikUsername },
         )
         return if (verifyFirst) {
-            val added = attendanceEngine.addAndConnectDevice(dev)
-            jsonOk(JSONObject().put("ok", added).put("message", if (added) "Đã thêm & kết nối ${dev.displayName} ($ip:$portNum)" else "Máy $ip:$portNum đã tồn tại").toString())
+            val (ok, msg) = attendanceEngine.verifyAndConnectDevice(dev)
+            if (!ok) return jsonBad("Chưa nối được $ip:$portNum ($msg)")
+            jsonOk(JSONObject().put("ok", true).put("message", "Đã kết nối ${dev.displayName} ($ip:$portNum) & bắt đầu chấm công").toString())
         } else {
-            if (cfg.devices.any { it.key == dev.key }) return jsonBad("Máy $ip:$portNum đã có trong danh sách")
-            configRepository.updateDevices(cfg.devices + dev)
-            attendanceEngine.reconnectDevice(dev.key)
-            jsonOk(JSONObject().put("ok", true).put("message", "Đã lưu cấu hình máy ${dev.displayName} ($ip:$portNum)").toString())
+            attendanceEngine.addAndConnectDevice(dev)
+            val running = attendanceEngine.state.value.isRunning
+            val suffix = if (running) " & bắt đầu chấm công" else ""
+            jsonOk(JSONObject().put("ok", true).put("message", "Đã lưu cấu hình máy ${dev.displayName} ($ip:$portNum)$suffix").toString())
         }
     }
 
@@ -238,6 +259,108 @@ internal class WebConsoleFullFeatureHelper(
         if (user.isBlank()) return jsonBad("Thiếu tên đăng nhập")
         configRepository.removeSavedAccount(user)
         return jsonOk(JSONObject().put("ok", true).put("message", "Đã xoá tài khoản $user khỏi danh sách nhớ").toString())
+    }
+
+    private suspend fun handleLanBoxPeers(forceScan: Boolean): WebHttpResponse = withContext(Dispatchers.IO) {
+        val localIp = LocalWebConsoleServer.detectLanIpv4()
+        val cfg = configRepository.getConfig()
+        val snap = attendanceEngine.state.value
+        val activePort = runCatching { java.net.URI(snap.webConsoleUrl).port.takeIf { it in 1..65535 } }.getOrNull() ?: 8080
+        val prefix = localIp.split('.').takeIf { it.size == 4 }?.take(3)?.joinToString(".").orEmpty()
+        val now = System.currentTimeMillis()
+
+        if (prefix.isNotEmpty() && (forceScan || cachedLanBoxPeers.isEmpty() || (now - lastLanBoxScanAtMs) > 45_000L)) {
+            val sem = Semaphore(48)
+            val candidateEndpoints = ArrayList<Pair<String, Int>>(512)
+            for (hostOctet in 1..254) {
+                val ip = "$prefix.$hostOctet"
+                for (p in intArrayOf(8080, 8686)) {
+                    if (ip == localIp && p == activePort) continue
+                    candidateEndpoints.add(ip to p)
+                }
+            }
+            val discovered = coroutineScope {
+                candidateEndpoints.map { (ip, port) ->
+                    async {
+                        sem.withPermit {
+                            probePeerSoftwareEndpoint(ip, port)
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+            cachedLanBoxPeers = discovered
+            lastLanBoxScanAtMs = System.currentTimeMillis()
+        }
+
+        val selfItem = JSONObject()
+            .put("isSelf", true)
+            .put("ip", localIp.ifBlank { "127.0.0.1" })
+            .put("port", activePort)
+            .put("appType", "PALUZZ")
+            .put("softwareLabel", "Paluzz Chấm Công • ${cfg.mode.shortLabel}")
+            .put("deviceName", cfg.orgName.ifBlank { cfg.username }.ifBlank { "TV Box Chấm Công (Máy này)" })
+            .put("schoolGroup", cfg.orgName)
+            .put("versionName", BuildConfig.VERSION_NAME)
+            .put("attendanceRunning", snap.isRunning)
+            .put("terminalsConnected", snap.connectedCount)
+            .put("terminalsTotal", snap.totalDeviceCount)
+            .put("url", if (localIp.isNotBlank()) "http://$localIp:$activePort" else "")
+
+        val allItems = listOf(selfItem) + cachedLanBoxPeers
+        val hostSet = allItems.map { it.optString("ip") }.filter { it.isNotBlank() }.toSet()
+        val arr = JSONArray().apply { allItems.forEach { put(it) } }
+        jsonOk(
+            JSONObject()
+                .put("ok", true)
+                .put("localIp", localIp)
+                .put("subnet", if (prefix.isNotEmpty()) "$prefix.0/24" else "LAN nội bộ")
+                .put("hostCount", hostSet.size.coerceAtLeast(1))
+                .put("softwareCount", allItems.size)
+                .put("peers", arr)
+                .toString()
+        )
+    }
+
+    private fun probePeerSoftwareEndpoint(ip: String, port: Int): JSONObject? {
+        try {
+            Socket().use { s ->
+                s.connect(InetSocketAddress(ip, port), 260)
+            }
+        } catch (_: Throwable) {
+            return null
+        }
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL("http://$ip:$port/api/lan/identity").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 500
+                readTimeout = 750
+            }
+            if (conn.responseCode !in 200..299) return null
+            val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val j = JSONObject(raw)
+            if (!j.optBoolean("ok", false) && j.optString("app", "").isBlank()) return null
+            val appStr = j.optString("appType", j.optString("app", "")).uppercase(Locale.ROOT)
+            val isPz = appStr == "PALUZZ" || port == 8080 && !appStr.contains("CARDREADER")
+            JSONObject()
+                .put("isSelf", false)
+                .put("ip", ip)
+                .put("port", port)
+                .put("appType", if (isPz) "PALUZZ" else "CARDREADER")
+                .put("softwareLabel", j.optString("softwareLabel", if (isPz) "Paluzz Chấm Công" else "CardReader Quẹt Thẻ"))
+                .put("deviceName", j.optString("deviceName", "TV Box ($ip)"))
+                .put("schoolGroup", j.optString("schoolGroup", ""))
+                .put("versionName", j.optString("versionName", ""))
+                .put("loggedInUser", j.optString("loggedInUser", ""))
+                .put("attendanceRunning", j.optBoolean("attendanceRunning", false))
+                .put("terminalsConnected", j.optInt("terminalsConnected", 0))
+                .put("terminalsTotal", j.optInt("terminalsTotal", 0))
+                .put("url", "http://$ip:$port")
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
     }
 
     private fun jsonOk(body: String) = WebHttpResponse(200, JSON_TYPE, body)

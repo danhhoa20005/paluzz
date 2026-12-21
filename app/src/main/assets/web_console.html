@@ -646,6 +646,23 @@
         </div>
       </div>
 
+      <!-- Phần B-LAN: Nhánh Cây Các TV Box Trong Cùng Mạng LAN (Paluzz :8080 & CardReader :8686) -->
+      <div class="divider">
+        <div class="row sp">
+          <div>
+            <h3>🌳 Nhánh Cây Các TV Box Trong Cùng Mạng LAN</h3>
+            <div class="sub" id="lanPeersMetaLine">Tự động nhận diện cả các máy chạy Paluzz (:8080) và CardReader Quẹt Thẻ (:8686) cắm chung Switch mạng</div>
+          </div>
+          <div class="row">
+            <span class="pill soft" id="lanPeersCountPill">LAN</span>
+            <button class="soft" type="button" id="btnScanLanBoxes" onclick="loadLanBoxTree(true)">🔄 Quét các Box trong LAN</button>
+          </div>
+        </div>
+        <div id="lanBoxTreeBox" class="list-box" style="margin-top:10px">
+          <div class="sub" style="padding:8px 2px">Bấm "Quét các Box trong LAN" để hiển thị nhánh cây các TV Box và phần mềm lân cận.</div>
+        </div>
+      </div>
+
       <!-- Phần C: Mạng LAN, Cập nhật OTA & Thông số kỹ thuật gọn gàng -->
       <div class="divider">
         <div class="row sp">
@@ -790,6 +807,10 @@ function setSectionTab(sec){
     setTimeout(syncTvOverlayBounds, 40);
   } else {
     stopTvLoop();
+  }
+  if(sec === 'system' && !window._lanTreeLoadedOnce){
+    window._lanTreeLoadedOnce = true;
+    loadLanBoxTree(false);
   }
 }
 
@@ -1360,6 +1381,54 @@ async function saveAlertCfg(){
 async function testAlertCfg(){
   await saveAlertCfg();
   await postAction('/api/alerts/test',{});
+}
+async function loadLanBoxTree(forceScan){
+  const box = document.getElementById('lanBoxTreeBox');
+  const pill = document.getElementById('lanPeersCountPill');
+  const btn = document.getElementById('btnScanLanBoxes');
+  if(!box || !token) return;
+  if(btn) btn.disabled = true;
+  if(forceScan) toast('Đang quét mạng LAN tìm các TV Box Paluzz (:8080) & CardReader (:8686)...');
+  try{
+    const r = forceScan ? await api('/api/lan/peers/scan','POST',{}) : await api('/api/lan/peers','GET');
+    const peers = (r && Array.isArray(r.peers)) ? r.peers : [];
+    if(pill) pill.textContent = (r.subnet || 'LAN') + ' • ' + (r.hostCount || 1) + ' máy • ' + (r.softwareCount || peers.length) + ' PM';
+    if(!peers.length){
+      box.innerHTML = '<div class="sub" style="padding:8px 2px">Chưa phát hiện thêm TV Box nào trong mạng LAN.</div>';
+      return;
+    }
+    const byIp = new Map();
+    peers.forEach(p => {
+      const ip = p.ip || '127.0.0.1';
+      if(!byIp.has(ip)) byIp.set(ip, []);
+      byIp.get(ip).push(p);
+    });
+    let html = '';
+    byIp.forEach((items, ip) => {
+      const titleName = (items.find(x => x.deviceName) || {}).deviceName || ('TV Box ' + ip);
+      html += `<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:rgba(15,23,42,0.22)">` +
+        `<div class="row sp" style="margin-bottom:6px"><b>📺 Máy ${esc(titleName)} (${esc(ip)})</b><span class="pill soft">${items.length} phần mềm</span></div>`;
+      items.forEach(sw => {
+        const isPz = String(sw.appType || '').toUpperCase() === 'PALUZZ';
+        const badge = isPz ? '🟩 Paluzz :' + (sw.port || 8080) : '🟦 CardReader :' + (sw.port || 8686);
+        const detail = isPz
+          ? ((sw.attendanceRunning ? 'Trực 24/7' : 'Tạm dừng') + ' • Máy chấm: ' + (sw.terminalsConnected || 0) + '/' + (sw.terminalsTotal || 0))
+          : (sw.loggedInUser ? ('TK: ' + sw.loggedInUser) : 'Quẹt thẻ USB');
+        const actionHtml = sw.isSelf
+          ? `<span class="pill ok">Đang mở máy này</span>`
+          : `<a href="${esc(sw.url || ('http://'+ip+':'+sw.port))}" target="_blank" rel="noopener" style="text-decoration:none;padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--pri-tx);font-size:12px;font-weight:700">↗ Mở Localhost LAN</a>`;
+        html += `<div class="row sp" style="padding:6px 8px;margin-left:10px;border-left:2px solid var(--line)">` +
+          `<div><b>${esc(badge)}</b> — ${esc(sw.softwareLabel || '')} <span class="sub">(${esc(detail)}${sw.versionName ? ' • v'+esc(sw.versionName) : ''})</span></div>` +
+          `${actionHtml}</div>`;
+      });
+      html += `</div>`;
+    });
+    box.innerHTML = html;
+  }catch(e){
+    box.innerHTML = '<div class="sub" style="padding:8px 2px">Không quét được nhánh cây LAN: '+esc(e.message)+'</div>';
+  }finally{
+    if(btn) btn.disabled = false;
+  }
 }
 async function exportEncryptedBackup(){
   const pass = prompt('Nhập mật khẩu mã hóa tệp sao lưu AES-256 (bỏ trống = dùng mật khẩu tài khoản hiện tại):', '');

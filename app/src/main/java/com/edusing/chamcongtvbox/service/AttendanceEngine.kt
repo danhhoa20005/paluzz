@@ -121,12 +121,35 @@ class AttendanceEngine(
     fun updateWebConsoleUrl(url: String) { stateStore.update { it.copy(webConsoleUrl = url) } }
     fun onAppResumed() { startBackgroundMonitors(); internetWatchdog.wakeNow(); autoPushScheduler.wakeNow(); triggerGentleReconnectIfOffline() }
 
+    /**
+     * Tự động kích hoạt chế độ Bắt đầu chấm công ngay tức thì hễ có máy quét vân tay (FK) hoặc khuôn mặt (Hikvision) kết nối.
+     * Đồng thời bật lại `autoStartRunning = true` để các máy chưa bật nguồn cũng tự vào chế độ chấm công ngay khi vừa có điện.
+     */
+    private suspend fun autoStartOnScannerConnected(enableAutoStartFlag: Boolean = true) {
+        if (enableAutoStartFlag && !configRepository.getConfig().autoStartRunning) {
+            configRepository.setAutoStartRunning(true)
+        }
+        stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
+        if (state.value.connectedCount > 0) {
+            if (state.value.isRunning) loopRunner.wakePollNow() else startAttendance()
+        }
+    }
+
     suspend fun connectAllDevices(autoResumeIfConfigured: Boolean = false): Unit = withContext(Dispatchers.IO) {
+        if (autoResumeIfConfigured && !configRepository.getConfig().autoStartRunning) {
+            configRepository.setAutoStartRunning(true)
+        }
+        stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
         connManager.connectAll { loopRunner.triggerHeartbeatAsync() }
-        if (autoResumeIfConfigured && configRepository.getConfig().autoStartRunning && state.value.connectedCount > 0 && !state.value.isRunning) startAttendance()
+        if (autoResumeIfConfigured) autoStartOnScannerConnected(enableAutoStartFlag = true)
     }
     suspend fun autoDiscoverConnectAndReady(fromInternetRecovery: Boolean = false): Unit = withContext(Dispatchers.IO) { discoveryCoordinator.autoDiscoverConnectAndReady(fromInternetRecovery) }
-    suspend fun discoverDevicesInLan(autoResumeIfConfigured: Boolean = false): Unit = withContext(Dispatchers.IO) { discoveryCoordinator.discoverDevicesInLan(autoResumeIfConfigured) }
+    suspend fun discoverDevicesInLan(autoResumeIfConfigured: Boolean = false): Unit = withContext(Dispatchers.IO) {
+        if (autoResumeIfConfigured && !configRepository.getConfig().autoStartRunning) {
+            configRepository.setAutoStartRunning(true)
+        }
+        discoveryCoordinator.discoverDevicesInLan(autoResumeIfConfigured)
+    }
 
     suspend fun switchAppMode(targetMode: AppMode): AppConfig = withContext(Dispatchers.IO) {
         startMutex.withLock {
@@ -142,17 +165,53 @@ class AttendanceEngine(
 
     suspend fun testConnectDevice(device: DeviceConfig): Pair<Boolean, String> = withContext(Dispatchers.IO) { connManager.probeConnect(device) }
     suspend fun reconnectDevice(deviceKey: String): Unit = withContext(Dispatchers.IO) {
+        configRepository.setAutoStartRunning(true)
+        stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
         val dev = configRepository.getConfig().devices.firstOrNull { it.key == deviceKey } ?: return@withContext
         val ok = connManager.reconnect(dev, maxAttempts = 3); loopRunner.triggerHeartbeatAsync()
-        if (ok && configRepository.getConfig().autoStartRunning && !state.value.isRunning) startAttendance()
+        if (ok || state.value.connectedCount > 0) autoStartOnScannerConnected()
     }
-    suspend fun addAndConnectDevice(device: DeviceConfig): Boolean = withContext(Dispatchers.IO) {
+
+    /**
+     * Xác minh kết nối 1 bước cho cả máy vân tay (FK) và khuôn mặt (Hikvision), giữ nguyên phiên mở,
+     * lưu cấu hình và vào ngay chế độ Bắt đầu chấm công luôn mà không cần bấm thêm nút.
+     */
+    suspend fun verifyAndConnectDevice(device: DeviceConfig): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val current = configRepository.getConfig().devices
-        if (current.any { it.ip.equals(device.ip, ignoreCase = true) && it.port == device.port }) return@withContext false
+        val existing = current.firstOrNull { it.ip.equals(device.ip, ignoreCase = true) && it.port == device.port }
+        if (existing != null && existing.key != device.key) {
+            connManager.disconnectSingle(existing.key)
+        }
+        val (ok, msg, resolvedDevice) = connManager.connectVerifiedAndKeepOpen(device, maxAttempts = 2)
+        if (!ok) return@withContext false to msg
+        val updatedList = if (existing != null) {
+            current.map { if (it.key == existing.key) resolvedDevice else it }
+        } else {
+            current + resolvedDevice
+        }
+        configRepository.updateDevices(updatedList)
+        stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
+        if (existing == null) {
+            appendLog(resolvedDevice.displayName, "-", "Đã thêm máy ${resolvedDevice.ip}:${resolvedDevice.port}", EventSeverity.INFO)
+        }
+        loopRunner.triggerHeartbeatAsync()
+        autoStartOnScannerConnected()
+        true to msg
+    }
+
+    suspend fun addAndConnectDevice(device: DeviceConfig): Boolean = withContext(Dispatchers.IO) {
+        configRepository.setAutoStartRunning(true)
+        val current = configRepository.getConfig().devices
+        val existing = current.firstOrNull { it.ip.equals(device.ip, ignoreCase = true) && it.port == device.port }
+        if (existing != null) {
+            updateDevice(existing.key, device)
+            return@withContext true
+        }
         configRepository.updateDevices(current + device)
+        stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
         appendLog(device.displayName, "-", "Đã thêm máy ${device.ip}:${device.port}", EventSeverity.INFO)
         val ok = connManager.connectIfOffline(device, maxAttempts = 3); loopRunner.triggerHeartbeatAsync()
-        if (ok && configRepository.getConfig().autoStartRunning && !state.value.isRunning) startAttendance()
+        if (ok || state.value.connectedCount > 0) autoStartOnScannerConnected()
         true
     }
     suspend fun renameDevice(deviceKey: String, newName: String) {
@@ -160,10 +219,16 @@ class AttendanceEngine(
         updateDevice(deviceKey, cur.copy(name = newName.trim()))
     }
     suspend fun updateDevice(oldKey: String, updated: DeviceConfig) = withContext(Dispatchers.IO) {
+        configRepository.setAutoStartRunning(true)
         connManager.disconnectSingle(oldKey); connManager.clearAuthLock(updated.key)
-        configRepository.updateDevices(configRepository.getConfig().devices.map { if (it.key == oldKey) updated else it })
+        val nextDevices = configRepository.getConfig().devices.let { list ->
+            if (list.any { it.key == oldKey }) list.map { if (it.key == oldKey) updated else it }
+            else list + updated
+        }
+        configRepository.updateDevices(nextDevices)
+        stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
         val ok = connManager.connectIfOffline(updated, maxAttempts = 2); loopRunner.triggerHeartbeatAsync()
-        if (ok && configRepository.getConfig().autoStartRunning && !state.value.isRunning) startAttendance()
+        if (ok || state.value.connectedCount > 0) autoStartOnScannerConnected()
     }
     suspend fun removeDevice(deviceKey: String) {
         connManager.disconnectSingle(deviceKey)

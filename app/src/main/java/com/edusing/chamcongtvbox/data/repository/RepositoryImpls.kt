@@ -55,6 +55,9 @@ class ConfigRepositoryImpl(
         if (next.resolvedHikPassword.isBlank() && prev.resolvedHikPassword.isNotBlank()) {
             next = next.copy(defaultHikUsername = prev.resolvedHikUsername, defaultHikPassword = prev.resolvedHikPassword)
         }
+        if (next.isLoggedIn && !next.autoStartRunning) {
+            next = next.copy(autoStartRunning = true)
+        }
         store.save(next)
         _configFlow.value = next
         next

@@ -30,12 +30,14 @@ class ValidateCredentialsUseCase(
             result.success -> {
                 val latest = configRepository.getConfig()
                 if (latest.mode == cfg.mode && latest.username == cfg.username) {
+                    val wasLoggedOut = !latest.isLoggedIn
                     configRepository.saveConfig(
                         latest.copy(
                             apiDomain = domain,
                             accountId = result.accountId,
                             orgName = result.orgName.ifBlank { latest.orgName },
                             token = result.token.ifBlank { latest.token },
+                            autoStartRunning = if (wasLoggedOut) true else latest.autoStartRunning,
                         )
                     )
                 }

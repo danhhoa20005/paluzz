@@ -97,6 +97,9 @@ class MainViewModel(
         if (lastInitializedSessionKey == sessionKey) return
         lastInitializedSessionKey = sessionKey
         viewModelScope.launch {
+            if (!attendanceEngine.state.value.isRunning && !configRepository.getConfig().autoStartRunning) {
+                configRepository.setAutoStartRunning(true)
+            }
             attendanceEngine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
         }
     }
@@ -140,8 +143,8 @@ class MainViewModel(
                     name = d.model.ifBlank { "Hikvision" }, protocol = DeviceProtocol.HIKVISION_ISAPI,
                     username = cleanUser, accessPassword = password, useHttps = d.httpPort == 443, serialNumber = d.serialNumber,
                 )
-                val (ok, msg) = attendanceEngine.testConnectDevice(cfg)
-                if (ok) { attendanceEngine.addAndConnectDevice(cfg); connected++ } else lastErr = "${d.ip}: $msg"
+                val (ok, msg) = attendanceEngine.verifyAndConnectDevice(cfg)
+                if (ok) connected++ else lastErr = "${d.ip}: $msg"
             }
             dialogs.value = dialogs.value.copy(
                 isPairingHik = false,

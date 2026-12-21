@@ -7,6 +7,7 @@ import com.edusing.chamcongtvbox.domain.model.AttendanceLog
 import com.edusing.chamcongtvbox.domain.model.BrandingConfig
 import com.edusing.chamcongtvbox.domain.model.DeviceConfig
 import com.edusing.chamcongtvbox.domain.model.DeviceHeartbeatItem
+import com.edusing.chamcongtvbox.domain.model.DeviceProtocol
 import com.edusing.chamcongtvbox.domain.model.IpSuggestion
 import com.edusing.chamcongtvbox.domain.model.LanHostInfo
 import com.edusing.chamcongtvbox.domain.model.LoginResult
@@ -479,6 +480,66 @@ class AttendanceEngineRecoveryTest {
         assertEquals(listOf("123456"), submittedCards)
         assertEquals(1, flushOutcome.events.size)
         assertTrue(flushOutcome.events.first().message.contains("Đẩy bù thành công"))
+    }
+
+    @Test
+    fun connectingFingerprintOrFaceScanner_immediatelyEntersRunningAttendanceMode() = runBlocking {
+        val gateway = FakeGateway()
+        val fkScanner = DeviceConfig(
+            ip = "192.168.1.224",
+            port = 5005,
+            name = "Máy Vân Tay FK",
+            protocol = DeviceProtocol.FK,
+        )
+        val hikFaceScanner = DeviceConfig(
+            ip = "192.168.1.8",
+            port = 80,
+            name = "Máy Khuôn Mặt Hikvision",
+            protocol = DeviceProtocol.HIKVISION_ISAPI,
+            username = "admin",
+            accessPassword = "HikPassword123",
+        )
+        val cfgRepo = FakeConfigRepo(
+            AppConfig(
+                apiDomain = "https://api.paluzz.com",
+                accountId = "11366",
+                username = "admin",
+                password = "pw",
+                devices = emptyList(),
+                autoStartRunning = false, // Kể cả khi người dùng vừa bấm Dừng chấm công trước đó
+                pollIntervalMs = 60_000L,
+            )
+        )
+        val engine = buildEngine(cfgRepo, gateway)
+        try {
+            // 1. Kết nối máy quét vân tay (FK) -> tự vào chế độ Bắt đầu chấm công luôn
+            val (fkOk, _) = engine.verifyAndConnectDevice(fkScanner)
+            assertTrue("Máy vân tay FK phải kết nối thành công", fkOk)
+            assertEquals(1, engine.state.value.connectedCount)
+            assertTrue("Nối được máy vân tay là phải vào chế độ Bắt đầu chấm công luôn", engine.state.value.isRunning)
+
+            // 2. Giả lập người dùng bấm Tạm dừng để thêm máy quét khuôn mặt (Hikvision) -> nối xong tự chạy luôn
+            engine.stopAttendance()
+            assertFalse(engine.state.value.isRunning)
+            val (hikOk, _) = engine.verifyAndConnectDevice(hikFaceScanner)
+            assertTrue("Máy khuôn mặt Hikvision phải kết nối thành công", hikOk)
+            assertEquals(2, engine.state.value.connectedCount)
+            assertTrue("Nối được máy khuôn mặt Hikvision là phải vào chế độ Bắt đầu chấm công luôn", engine.state.value.isRunning)
+
+            // 3. Bấm dừng rồi bấm Nối lại 1 máy (reconnectDevice) -> cũng tự vào chế độ Bắt đầu chấm công luôn
+            engine.stopAttendance()
+            assertFalse(engine.state.value.isRunning)
+            engine.reconnectDevice(hikFaceScanner.key)
+            assertTrue("Bấm Nối lại máy quét thành công phải vào chế độ Bắt đầu chấm công luôn", engine.state.value.isRunning)
+
+            // 4. Bấm dừng rồi Sửa cấu hình máy (updateDevice) -> kết nối xong tự vào chế độ Bắt đầu chấm công luôn
+            engine.stopAttendance()
+            assertFalse(engine.state.value.isRunning)
+            engine.updateDevice(fkScanner.key, fkScanner.copy(name = "Vân Tay Cổng Chính"))
+            assertTrue("Sửa & kết nối máy quét thành công phải vào chế độ Bắt đầu chấm công luôn", engine.state.value.isRunning)
+        } finally {
+            engine.disconnectAllAndStop()
+        }
     }
 
     private fun buildEngine(

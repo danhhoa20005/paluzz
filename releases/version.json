@@ -1,7 +1,7 @@
 {
-  "versionCode": 33,
-  "versionName": "2.17.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.17.0/ChamCong_DiemDanh_v2.17.0.apk",
-  "sha256": "747afd4a320f8662696edc7576a2de93c0e4450df434d0dae6e693e3c7e664d3",
-  "notes": "Nâng cấp toàn diện v2.17.0: Định danh mật mã ngẫu nhiên chống trùng ANDROID_ID trên các lô TV Box cùng ROM + tự tách Clone ID từ Web Tổng, tự thu gọn thông báo OTA sau 18s trên Box thường để không che bảng trực 24/7, cùng giao diện Cảnh báo sự cố Telegram/Webhook và Sao lưu mã hóa AES-256."
+  "versionCode": 34,
+  "versionName": "2.18.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.18.0/ChamCong_DiemDanh_v2.18.0.apk",
+  "sha256": "beea570430ab8b19cceab137380302777facf2cf78b2a1abd5046747f64da904",
+  "notes": "Nâng cấp hoàn chỉnh v2.18.0: Tự động vào thẳng chế độ Bắt đầu chấm công (trực 24/7) ngay khi kết nối máy quét vân tay (FK) hoặc khuôn mặt (Hikvision) qua bất kỳ thao tác nào; tối ưu kết nối WebSocket TLS (wss://) ưu tiên IPv4 + TLS SNI tương thích Cloudflare Tunnel và bổ sung sơ đồ Nhánh Cây tự dò các TV Box trong cùng mạng LAN (Paluzz :8080 & CardReader :8686)."
 }

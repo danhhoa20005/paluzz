@@ -56,6 +56,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -1290,16 +1293,20 @@ internal class PaluzzCentralClient(
             username = inner.optString("username", "").trim().ifBlank { cfg.resolvedHikUsername },
             accessPassword = accessPass,
         )
-        if (cfg.devices.any { it.ip.equals(dev.ip, ignoreCase = true) && it.port == dev.port }) {
-            return false to "Máy chấm công ${dev.ip}:${dev.port} đã có trong danh sách."
+        if (verifyFirst) {
+            val (ok, msg) = attendanceEngine.verifyAndConnectDevice(dev)
+            pushImmediateStatusIfConnected()
+            return if (ok) {
+                true to "Đã kết nối máy ${proto.shortLabel} ${dev.ip}:${dev.port} & bắt đầu chấm công."
+            } else {
+                false to "Không kết nối được ${dev.ip}:${dev.port}: $msg"
+            }
         }
-        configRepository.updateDevices(cfg.devices + dev)
-        attendanceEngine.appendLog(dev.displayName, "-", "Đã thêm máy ${proto.shortLabel} ${dev.ip}:${dev.port} từ Server Trung Tâm", EventSeverity.INFO)
         asyncScope.launch {
-            attendanceEngine.reconnectDevice(dev.key)
+            attendanceEngine.addAndConnectDevice(dev)
             pushImmediateStatusIfConnected()
         }
-        return true to "Đã lưu máy ${proto.shortLabel} ${dev.ip}:${dev.port} và đang kết nối..."
+        return true to "Đã lưu máy ${proto.shortLabel} ${dev.ip}:${dev.port}, đang kết nối & tự bật chấm công..."
     }
 
     private fun findConfiguredDevice(inner: JSONObject): DeviceConfig? {
@@ -1516,19 +1523,12 @@ internal class PaluzzCentralClient(
             val basePath = uri.rawPath?.trimEnd('/').orEmpty()
             val wsPath = "$basePath/ws/device"
 
-            val sock = Socket()
+            val sock = connectIpv4FirstTcpSocket(host, port, TCP_CONNECT_TIMEOUT_MS)
             rawSocket = sock
-            sock.tcpNoDelay = true
-            sock.keepAlive = true
-            sock.connect(InetSocketAddress(host, port), TCP_CONNECT_TIMEOUT_MS)
             tcpConnected = true
 
             val socket: Socket = if (isTls) {
-                val sslFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
-                (sslFactory.createSocket(sock, host, port, true) as SSLSocket).apply {
-                    soTimeout = WS_READ_IDLE_TIMEOUT_MS
-                    startHandshake()
-                }
+                upgradeToVerifiedTlsSocket(sock, host, port, WS_READ_IDLE_TIMEOUT_MS)
             } else {
                 sock.apply { soTimeout = WS_READ_IDLE_TIMEOUT_MS }
             }
@@ -1592,6 +1592,61 @@ internal class PaluzzCentralClient(
             runCatching { rawSocket?.close() }
             WsConnectAttempt(null, tcpConnected)
         }
+    }
+
+    private fun connectIpv4FirstTcpSocket(host: String, port: Int, connectTimeoutMs: Int): Socket {
+        val addrs = runCatching {
+            InetAddress.getAllByName(host.trim()).sortedBy { if (it is Inet4Address) 0 else 1 }
+        }.getOrDefault(emptyList())
+        if (addrs.isEmpty()) {
+            return Socket().apply {
+                tcpNoDelay = true
+                keepAlive = true
+                connect(InetSocketAddress(host, port), connectTimeoutMs)
+            }
+        }
+        val perTimeout = if (addrs.size > 1) (connectTimeoutMs / 2).coerceAtLeast(1_600) else connectTimeoutMs
+        var lastErr: Throwable? = null
+        for (addr in addrs) {
+            val candidate = Socket()
+            try {
+                candidate.tcpNoDelay = true
+                candidate.keepAlive = true
+                candidate.connect(InetSocketAddress(addr, port), perTimeout)
+                return candidate
+            } catch (e: Throwable) {
+                lastErr = e
+                runCatching { candidate.close() }
+            }
+        }
+        throw (lastErr ?: java.io.IOException("Không thể mở TCP tới $host:$port"))
+    }
+
+    private fun upgradeToVerifiedTlsSocket(rawSocket: Socket, host: String, port: Int, readTimeoutMs: Int): SSLSocket {
+        val sslFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        val isDomain = host.isNotBlank() && !host.matches(Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$")) && !host.contains(':')
+        val sslSocket = (sslFactory.createSocket(rawSocket, host, port, true) as SSLSocket).apply {
+            soTimeout = readTimeoutMs
+            val modern = (supportedProtocols ?: emptyArray()).filter { it == "TLSv1.3" || it == "TLSv1.2" }
+            if (modern.isNotEmpty()) enabledProtocols = modern.toTypedArray()
+            if (isDomain) {
+                runCatching {
+                    val params = sslParameters
+                    params.serverNames = listOf(SNIHostName(host))
+                    params.endpointIdentificationAlgorithm = "HTTPS"
+                    sslParameters = params
+                }
+                runCatching {
+                    javaClass.getMethod("setHostname", String::class.java).invoke(this, host)
+                }
+            }
+            startHandshake()
+        }
+        if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, sslSocket.session)) {
+            runCatching { sslSocket.close() }
+            throw SSLPeerUnverifiedException("Chứng chỉ TLS không khớp tên miền máy chủ: $host")
+        }
+        return sslSocket
     }
 
     private class CentralWsConnection(

@@ -172,7 +172,7 @@ class AddDeviceViewModel(
     private fun connectAndAcceptHost(host: LanHostInfo, device: DeviceConfig, fromDialog: Boolean) {
         viewModelScope.launch {
             _uiState.update { it.copy(savingHostIp = host.ip, isSaving = true, errorMessage = null, quickAcceptError = null) }
-            val (ok, msg) = attendanceEngine.testConnectDevice(device)
+            val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
             if (!ok) {
                 _uiState.update {
                     if (host.isHikvisionTerminal) {
@@ -185,16 +185,15 @@ class AddDeviceViewModel(
                 }
                 return@launch
             }
-            val added = attendanceEngine.addAndConnectDevice(device)
             _uiState.update {
                 it.copy(
                     savingHostIp = null, isSaving = false, quickAcceptHost = null,
                     hikPassword = if (device.isHikvision) device.accessPassword else it.hikPassword,
                     hasSavedHikPassword = it.hasSavedHikPassword || (device.isHikvision && device.accessPassword.isNotBlank()),
-                    errorMessage = if (!added) "Máy ${device.ip}:${device.port} đã có trong danh sách." else null,
+                    errorMessage = null,
                 )
             }
-            if (added) _savedEvent.tryEmit(Unit)
+            _savedEvent.tryEmit(Unit)
         }
     }
 
@@ -233,11 +232,14 @@ class AddDeviceViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, infoMessage = "Đang kết nối tới ${device.ip}:${device.port}...") }
             if (verifyFirst) {
-                val (ok, msg) = attendanceEngine.testConnectDevice(device)
+                val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
                 if (!ok) {
                     _uiState.update { it.copy(isSaving = false, errorMessage = "Chưa nối được ($msg). Kiểm tra IP, mật khẩu hoặc bấm \"Lưu luôn\".", infoMessage = null) }
                     return@launch
                 }
+                _uiState.update { it.copy(isSaving = false, errorMessage = null, infoMessage = null) }
+                _savedEvent.tryEmit(Unit)
+                return@launch
             }
             val added = attendanceEngine.addAndConnectDevice(device)
             _uiState.update { it.copy(isSaving = false, errorMessage = if (!added) "Máy ${device.ip}:${device.port} đã tồn tại." else null) }

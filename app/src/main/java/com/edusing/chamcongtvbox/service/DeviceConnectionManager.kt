@@ -49,8 +49,18 @@ internal class DeviceConnectionManager(
     suspend fun connectAll(maxAttempts: Int = 5, onEachBatchDone: () -> Unit) = connectMutex.withLock {
         stateStore.update { it.copy(isBusy = true, statusHint = "Đang kết nối máy chấm công...") }
         try {
-            for (dev in configRepository.getConfig().devices) {
-                if (handlesByKey.containsKey(dev.key)) continue
+            val configured = configRepository.getConfig().devices
+            stateStore.syncConfiguredDevices(configured)
+            for (dev in configured) {
+                val existingHandle = handlesByKey[dev.key]
+                if (existingHandle != null) {
+                    val info = deviceGateway.getConnectionInfo(existingHandle)
+                    if (info != null) {
+                        ensureConnectedState(dev, info.profile.displayName)
+                        continue
+                    }
+                    handlesByKey.remove(dev.key)
+                }
                 authLockedKeys.remove(dev.key)
                 connectSingleLocked(dev, maxAttempts = maxAttempts)
             }
@@ -62,11 +72,72 @@ internal class DeviceConnectionManager(
 
     suspend fun connectIfOffline(device: DeviceConfig, maxAttempts: Int, silentFail: Boolean = false): Boolean =
         connectMutex.withLock {
-            if (handlesByKey.containsKey(device.key)) return@withLock true
+            val existingHandle = handlesByKey[device.key]
+            if (existingHandle != null) {
+                val info = deviceGateway.getConnectionInfo(existingHandle)
+                if (info != null) {
+                    ensureConnectedState(device, info.profile.displayName)
+                    return@withLock true
+                }
+                handlesByKey.remove(device.key)
+            }
             if (silentFail && device.key in authLockedKeys) return@withLock false
             if (!silentFail) authLockedKeys.remove(device.key)
             connectSingleLocked(device, maxAttempts, silentFail)
         }
+
+    /**
+     * Kết nối xác minh 1 bước và giữ nguyên phiên mở nếu thành công (tránh nối thử rồi ngắt làm trễ socket FK/Hikvision).
+     * Trả về `(thành_công, thông_báo, cấu_hình_đã_cập_nhật_serial)`.
+     */
+    suspend fun connectVerifiedAndKeepOpen(
+        device: DeviceConfig,
+        maxAttempts: Int = 2,
+    ): Triple<Boolean, String, DeviceConfig> = connectMutex.withLock {
+        authLockedKeys.remove(device.key)
+        handlesByKey.remove(device.key)?.let { runCatching { deviceGateway.disconnect(it) } }
+        val timeout = configRepository.getConfig().connectTimeoutMs
+        val res = runCatching {
+            connectDeviceUseCase(device, timeoutMs = timeout, maxAttempts = maxAttempts, clearStaleLogsOnConnect = true)
+        }.getOrElse { err -> FkResult.fail(FkErrorCode.ERR_COMM, err.message) }
+        if (res.isSuccess && res.data != null) {
+            val info = res.data
+            handlesByKey[device.key] = info.handle
+            val resolvedDevice = if (device.isHikvision && info.deviceSerialNumber.isNotBlank() && device.serialNumber != info.deviceSerialNumber) {
+                device.copy(serialNumber = info.deviceSerialNumber)
+            } else {
+                device
+            }
+            stateStore.updateDevice(resolvedDevice.key, fallbackConfig = resolvedDevice) {
+                it.copy(
+                    config = resolvedDevice,
+                    state = DeviceConnectionState.CONNECTED,
+                    statusText = "Đã kết nối (${info.profile.displayName})",
+                    firmwareProfile = info.profile.displayName,
+                    lastError = null,
+                )
+            }
+            val label = "${info.transportName} / ${info.profile.displayName}"
+            stateStore.appendSystemEvent(resolvedDevice.displayName, "-", "Kết nối OK ($label)", EventSeverity.SUCCESS)
+            Triple(true, "Đã kết nối ($label)", resolvedDevice)
+        } else {
+            val configuredKeys = configRepository.getConfig().devices.map { it.key }.toSet()
+            stateStore.removeDeviceIfUnconfigured(device.key, configuredKeys)
+            Triple(false, res.message.ifBlank { "Không thể kết nối tới ${device.ip}:${device.port}" }, device)
+        }
+    }
+
+    private fun ensureConnectedState(device: DeviceConfig, profileName: String) {
+        stateStore.updateDevice(device.key, fallbackConfig = device) { cur ->
+            if (cur.state == DeviceConnectionState.CONNECTED) cur
+            else cur.copy(
+                state = DeviceConnectionState.CONNECTED,
+                statusText = "Đã kết nối ($profileName)",
+                firmwareProfile = cur.firmwareProfile.ifBlank { profileName },
+                lastError = null,
+            )
+        }
+    }
 
     /** Dọn sạch bộ đệm chấm công của mọi máy đang mở; nếu socket đã chết (`-3`) thì tự nối lại ngay. */
     suspend fun clearLogsOrReconnectAll(configured: List<DeviceConfig>) {
@@ -171,7 +242,9 @@ internal class DeviceConnectionManager(
     ): Boolean {
         val prevState = stateStore.current.devices.firstOrNull { it.config.key == device.key }?.state
         if (!silentFail || prevState != DeviceConnectionState.ERROR) {
-            stateStore.updateDevice(device.key) { it.copy(state = DeviceConnectionState.CONNECTING, statusText = "Đang kết nối...") }
+            stateStore.updateDevice(device.key, fallbackConfig = device) {
+                it.copy(state = DeviceConnectionState.CONNECTING, statusText = "Đang kết nối...")
+            }
         }
         val timeout = configRepository.getConfig().connectTimeoutMs
         val res = runCatching {
@@ -181,14 +254,17 @@ internal class DeviceConnectionManager(
             val info = res.data
             authLockedKeys.remove(device.key)
             handlesByKey[device.key] = info.handle
+            var resolvedDevice = device
             if (device.isHikvision && info.deviceSerialNumber.isNotBlank() && device.serialNumber != info.deviceSerialNumber) {
+                resolvedDevice = device.copy(serialNumber = info.deviceSerialNumber)
                 val updated = configRepository.getConfig().devices.map {
-                    if (it.key == device.key) it.copy(serialNumber = info.deviceSerialNumber) else it
+                    if (it.key == device.key) resolvedDevice else it
                 }
                 configRepository.updateDevices(updated)
             }
-            stateStore.updateDevice(device.key) {
+            stateStore.updateDevice(device.key, fallbackConfig = resolvedDevice) {
                 it.copy(
+                    config = resolvedDevice,
                     state = DeviceConnectionState.CONNECTED,
                     statusText = "Đã kết nối (${info.profile.displayName})",
                     firmwareProfile = info.profile.displayName,
@@ -201,7 +277,7 @@ internal class DeviceConnectionManager(
             handlesByKey.remove(device.key)
             val isAuthError = device.isHikvision && res.code == FkErrorCode.ERR_BAD_PARAM
             if (isAuthError) authLockedKeys.add(device.key)
-            stateStore.updateDevice(device.key) {
+            stateStore.updateDevice(device.key, fallbackConfig = device) {
                 it.copy(
                     state = DeviceConnectionState.ERROR,
                     statusText = if (isAuthError) "Sai mật khẩu — bấm Sửa để cập nhật" else "Mất kết nối (tự nối lại...)",

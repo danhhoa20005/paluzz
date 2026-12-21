@@ -86,13 +86,34 @@ internal class EngineStateStore(
         }
     }
 
-    fun updateDevice(deviceKey: String, transform: (DeviceRuntimeStatus) -> DeviceRuntimeStatus) {
+    fun updateDevice(
+        deviceKey: String,
+        fallbackConfig: DeviceConfig? = null,
+        transform: (DeviceRuntimeStatus) -> DeviceRuntimeStatus,
+    ) {
         _state.update { snap ->
-            snap.copy(
-                devices = snap.devices.map { status ->
-                    if (status.config.key == deviceKey) transform(status) else status
+            var matched = false
+            val updated = snap.devices.map { status ->
+                if (status.config.key == deviceKey) {
+                    matched = true
+                    transform(status)
+                } else {
+                    status
                 }
-            )
+            }
+            val finalDevices = if (!matched && fallbackConfig != null) {
+                updated + transform(DeviceRuntimeStatus(config = fallbackConfig))
+            } else {
+                updated
+            }
+            snap.copy(devices = finalDevices)
+        }
+    }
+
+    fun removeDeviceIfUnconfigured(deviceKey: String, configuredKeys: Set<String>) {
+        if (deviceKey in configuredKeys) return
+        _state.update { snap ->
+            snap.copy(devices = snap.devices.filterNot { it.config.key == deviceKey })
         }
     }
 

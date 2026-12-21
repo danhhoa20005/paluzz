@@ -131,7 +131,10 @@ class AttendanceForegroundService : Service() {
                                 TvAutoBootHelper.launchMainActivitySafe(applicationContext)
                             }
                         }
-                        if (cfg.isLoggedIn) engine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
+                        if (cfg.isLoggedIn) {
+                            if (!cfg.autoStartRunning) container.configRepository.setAutoStartRunning(true)
+                            engine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
+                        }
                     }
                 }
                 ACTION_STOP_SERVICE -> {
