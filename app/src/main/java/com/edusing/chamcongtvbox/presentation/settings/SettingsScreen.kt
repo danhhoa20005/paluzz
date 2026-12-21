@@ -60,7 +60,7 @@ import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
  * - **Nâng cao (mặc định thu gọn)**: Khung giờ đẩy thứ 4, chu kỳ quét/chống trùng, TV Launcher & thông số kỹ thuật FK/API.
  */
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: (() -> Unit)? = null,
     onLogoutClick: (() -> Unit)? = null,
@@ -100,6 +100,16 @@ fun SettingsScreen(
                     }
                 }
                 Column(modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(ui.cardSpacing)) {
+                    CentralServerCard(
+                        centralSnapshot = state.centralSnapshot,
+                        serverUrlInput = state.centralServerUrlInput,
+                        boxNameInput = state.centralBoxNameInput,
+                        groupNameInput = state.centralGroupNameInput,
+                        onServerUrlChange = viewModel::onCentralServerUrlChange,
+                        onBoxNameChange = viewModel::onCentralBoxNameChange,
+                        onGroupNameChange = viewModel::onCentralGroupNameChange,
+                        onSaveClick = viewModel::saveCentralServerSettings,
+                    )
                     AppUpdateCard(state.updateState, viewModel::onAutoUpdateEnabledChange, viewModel::checkAppUpdateNow, viewModel::installAppUpdateNow)
                     DeviceHealthCard(webConsoleUrl = state.webConsoleUrl)
                     AdvancedSettingsAccordion(state, viewModel, expanded = showAdvanced, onToggle = { showAdvanced = !showAdvanced })
@@ -112,6 +122,16 @@ fun SettingsScreen(
             ) {
                 TammiModeSwitcherCard(activeMode = state.activeMode, onSelectMode = { viewModel.switchMode(it, onModeSwitchRequireLogin) })
                 DailyEssentialsCard(state, viewModel)
+                CentralServerCard(
+                    centralSnapshot = state.centralSnapshot,
+                    serverUrlInput = state.centralServerUrlInput,
+                    boxNameInput = state.centralBoxNameInput,
+                    groupNameInput = state.centralGroupNameInput,
+                    onServerUrlChange = viewModel::onCentralServerUrlChange,
+                    onBoxNameChange = viewModel::onCentralBoxNameChange,
+                    onGroupNameChange = viewModel::onCentralGroupNameChange,
+                    onSaveClick = viewModel::saveCentralServerSettings,
+                )
                 AppUpdateCard(state.updateState, viewModel::onAutoUpdateEnabledChange, viewModel::checkAppUpdateNow, viewModel::installAppUpdateNow)
                 DeviceHealthCard(webConsoleUrl = state.webConsoleUrl)
                 AdvancedSettingsAccordion(state, viewModel, expanded = showAdvanced, onToggle = { showAdvanced = !showAdvanced })

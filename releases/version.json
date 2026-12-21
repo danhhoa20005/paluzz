@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "2.13.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.13.0/ChamCong_DiemDanh_v2.13.0.apk",
-  "sha256": "731b9de65171d7d57ae7dcc14c1b0b55eba3ed8cfe6fe8dca88b8b54d6fd6acc",
-  "notes": "Tinh gọn Web quản trị LAN giao diện Trắng - Xanh chia rõ 5 phân khu độc lập (Màn hình TV, Máy chấm công, Nhân sự, Nhật ký, Hệ thống & Tài khoản), lược bỏ mục Cảnh báo sự cố và Sao lưu không cần thiết; bổ sung xem trực tiếp và chạm chọn điều khiển toàn diện màn hình TV Box ngay trên Web; khắc phục triệt để phân giải chamcong.local đa dải mạng (SO_REUSEPORT + Cache-Flush)."
+  "versionCode": 29,
+  "versionName": "2.14.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.14.0/ChamCong_DiemDanh_v2.14.0.apk",
+  "sha256": "50f0757b888c3a752c896e68334a1e820193ffc3efe7af5075ba130dde379dc2",
+  "notes": "Tích hợp kết nối Server Trung Tâm dùng chung với cardreader (phân loại PALUZZ_BOX tách biệt), đặt tên riêng & nhóm phân loại thiết bị ngay trên màn hình TV/Web để chia nhóm và tích chọn từng máy theo tên, tự dò LAN UDP 53541, chống sập tuyệt đối (Server tắt vẫn trực chấm công 24/7, Server bật lại tự nối lại ngay), mở nguyên vẹn Web quản trị 5 phân khu xuyên Internet."
 }

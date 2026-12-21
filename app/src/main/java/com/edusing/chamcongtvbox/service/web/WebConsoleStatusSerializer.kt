@@ -8,6 +8,7 @@ import com.edusing.chamcongtvbox.domain.model.AppConfig
 import com.edusing.chamcongtvbox.domain.model.UpdateStateSnapshot
 import com.edusing.chamcongtvbox.service.CrashRecoveryHandler
 import com.edusing.chamcongtvbox.service.EngineSnapshot
+import com.edusing.chamcongtvbox.service.central.CentralConnectionSnapshot
 import com.edusing.chamcongtvbox.service.remote.TvScreenController
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +23,7 @@ internal object WebConsoleStatusSerializer {
         updateSnap: UpdateStateSnapshot,
         nowMs: Long,
         startedAtMs: Long,
+        centralSnap: CentralConnectionSnapshot? = null,
     ): JSONObject {
         val devicesArr = JSONArray().apply {
             snap.devices.forEach { d ->
@@ -117,6 +119,21 @@ internal object WebConsoleStatusSerializer {
             .put("savedAccounts", savedAccountsArr)
             .put("startup", WebConsoleStartupAndMembersHelper.buildStartupJson(context, cfg))
             .put("remoteScreen", runCatching { TvScreenController(context.applicationContext).buildCapabilitiesJson() }.getOrDefault(JSONObject()))
+            .put(
+                "centralServer",
+                JSONObject()
+                    .put("connected", centralSnap?.connected ?: false)
+                    .put("approved", centralSnap?.approved ?: true)
+                    .put("transportMode", centralSnap?.transportMode.orEmpty())
+                    .put("serverUrl", centralSnap?.configuredUrl.orEmpty())
+                    .put("discoveredLanUrl", centralSnap?.discoveredLanUrl.orEmpty())
+                    .put("activeServerUrl", centralSnap?.activeServerUrl.orEmpty())
+                    .put("deviceId", centralSnap?.deviceId.orEmpty())
+                    .put("pairingCode", centralSnap?.pairingCode.orEmpty())
+                    .put("boxName", centralSnap?.boxName.orEmpty())
+                    .put("groupName", centralSnap?.groupName.orEmpty())
+                    .put("message", centralSnap?.message.orEmpty())
+            )
             .put("devices", devicesArr)
             .put("events", eventsArr)
     }
@@ -147,6 +164,7 @@ internal object WebConsoleStatusSerializer {
                 container.loadMembersTreeUseCase, container.exportMemberListDocUseCase, container.abbreviateNamesUseCase,
                 container.loginUseCase,
             ),
+            centralClient = container.centralClient,
             onLocalHostChanged = onLocalHostChanged,
         )
 }

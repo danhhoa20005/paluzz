@@ -56,22 +56,31 @@ class AttendanceForegroundService : Service() {
         ServiceEnhancementsObserver.attach(serviceScope, container)
         acquireLocks()
         networkObserver = NetworkStateObserver(this, engine).also { it.register() }
+        val apiHandler = WebConsoleStatusSerializer.createApiHandler(this, container) { webConsole?.refreshPublishedUrl() }
+        container.activeApiHandler = apiHandler
         webConsole = LocalWebConsoleServer(
             context = this,
-            apiHandler = WebConsoleStatusSerializer.createApiHandler(this, container) { webConsole?.refreshPublishedUrl() },
+            apiHandler = apiHandler,
             hostProvider = { "${container.configRepository.getConfig().safeLocalHostName}.local" },
             onHikvisionWebhook = container::handleHikvisionWebhook,
             onPortBound = { port -> container.activeWebConsolePort = port },
             onListeningUrlChanged = engine::updateWebConsoleUrl,
         ).also { it.start() }
+        container.centralClient.start()
 
         serviceScope.launch {
             var prevHadLan = false
-            combine(engine.state, container.configRepository.configFlow) { snapshot, _ ->
+            var prevCentralSignal = ""
+            combine(engine.state, container.configRepository.configFlow) { snapshot, cfg ->
                 if (snapshot.hasLanOrWifi && (!prevHadLan || snapshot.webConsoleUrl.isBlank())) {
                     webConsole?.refreshPublishedUrl()
                 }
                 prevHadLan = snapshot.hasLanOrWifi
+                val signal = "${cfg.mode.code}|${cfg.username}|${snapshot.isRunning}|${snapshot.connectedCount}|${snapshot.totalCheckInsToday}|${snapshot.internetStatus}"
+                if (signal != prevCentralSignal) {
+                    prevCentralSignal = signal
+                    container.centralClient.notifyConfigOrNetworkChanged()
+                }
                 val title = container.configRepository.getBranding().shortAppName
                 val body = when {
                     snapshot.wifiHardwareDisabled -> "Wi-Fi đang tắt — hãy bật Wi-Fi để tự nối lại & chờ quét"
@@ -142,6 +151,9 @@ class AttendanceForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        val container = (application as? AttendanceTvApp)?.container
+        container?.activeApiHandler = null
+        container?.centralClient?.stop()
         webConsole?.stop(); webConsole = null
         networkObserver?.unregister(); networkObserver = null
         releaseLocks(); serviceScope.cancel()

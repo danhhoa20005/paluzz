@@ -10,6 +10,8 @@ import com.edusing.chamcongtvbox.domain.model.UpdateStateSnapshot
 import com.edusing.chamcongtvbox.domain.repository.ConfigRepository
 import com.edusing.chamcongtvbox.service.AppUpdateCoordinator
 import com.edusing.chamcongtvbox.service.AttendanceEngine
+import com.edusing.chamcongtvbox.service.central.CentralConnectionSnapshot
+import com.edusing.chamcongtvbox.service.central.PaluzzCentralClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,10 @@ data class SettingsUiState(
     val webConsoleUrl: String = "",
     val connectedDeviceCount: Int = 0,
     val updateState: UpdateStateSnapshot = UpdateStateSnapshot(),
+    val centralSnapshot: CentralConnectionSnapshot = CentralConnectionSnapshot(),
+    val centralServerUrlInput: String = "",
+    val centralBoxNameInput: String = "",
+    val centralGroupNameInput: String = "",
     val savedBanner: String? = null,
     val errorMessage: String? = null,
 )
@@ -51,10 +57,11 @@ data class SettingsUiState(
  * ViewModel cấu hình kỹ thuật + lịch tự động đẩy nhân sự xuống máy chấm công (06:00, 12:00, 20:00 + 1 giờ tuỳ chọn).
  * Thay đổi lịch đẩy được lưu đồng bộ ngay lập tức và kích bộ lập lịch chạy nền kiểm tra tức thì.
  */
-class SettingsViewModel(
+internal class SettingsViewModel(
     private val configRepository: ConfigRepository,
     private val attendanceEngine: AttendanceEngine,
     private val appUpdateCoordinator: AppUpdateCoordinator,
+    private val centralClient: PaluzzCentralClient? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(fromConfig(configRepository.getConfig()))
@@ -80,6 +87,20 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             appUpdateCoordinator.state.collect { upd -> _uiState.update { it.copy(updateState = upd) } }
+        }
+        if (centralClient != null) {
+            viewModelScope.launch {
+                centralClient.state.collect { cSnap ->
+                    _uiState.update { prev ->
+                        prev.copy(
+                            centralSnapshot = cSnap,
+                            centralServerUrlInput = prev.centralServerUrlInput.ifBlank { cSnap.configuredUrl },
+                            centralBoxNameInput = prev.centralBoxNameInput.ifBlank { cSnap.boxName },
+                            centralGroupNameInput = prev.centralGroupNameInput.ifBlank { cSnap.groupName },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -112,6 +133,10 @@ class SettingsViewModel(
             nextAutoPushText = cfg.autoPushSchedule.nextSlotText(attendanceEngine.currentServerTimeMillis()),
             connectedDeviceCount = snap.connectedCount,
             updateState = appUpdateCoordinator.state.value,
+            centralSnapshot = centralClient?.state?.value ?: CentralConnectionSnapshot(),
+            centralServerUrlInput = centralClient?.state?.value?.configuredUrl.orEmpty(),
+            centralBoxNameInput = centralClient?.state?.value?.boxName.orEmpty(),
+            centralGroupNameInput = centralClient?.state?.value?.groupName.orEmpty(),
         )
     }
 
@@ -187,6 +212,32 @@ class SettingsViewModel(
 
     fun checkAppUpdateNow() { viewModelScope.launch { appUpdateCoordinator.checkNow() } }
     fun installAppUpdateNow() { viewModelScope.launch { appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true) } }
+
+    fun onCentralServerUrlChange(v: String) = _uiState.update { it.copy(centralServerUrlInput = v, savedBanner = null, errorMessage = null) }
+    fun onCentralBoxNameChange(v: String) = _uiState.update { it.copy(centralBoxNameInput = v, savedBanner = null, errorMessage = null) }
+    fun onCentralGroupNameChange(v: String) = _uiState.update { it.copy(centralGroupNameInput = v, savedBanner = null, errorMessage = null) }
+    fun saveCentralServerSettings() {
+        val client = centralClient ?: return
+        val s = _uiState.value
+        val saved = client.updateCentralSettings(
+            serverUrl = s.centralServerUrlInput,
+            boxName = s.centralBoxNameInput,
+            groupName = s.centralGroupNameInput,
+        )
+        _uiState.update {
+            it.copy(
+                centralServerUrlInput = saved.serverUrl,
+                centralBoxNameInput = saved.boxName,
+                centralGroupNameInput = saved.groupName,
+                savedBanner = if (saved.serverUrl.isNotBlank()) {
+                    "Đã lưu tên, nhóm phân loại & Server Trung Tâm (${saved.serverUrl}) — đang kết nối..."
+                } else {
+                    "Đã lưu tên, nhóm phân loại & bật tự dò Server Trung Tâm trong mạng LAN."
+                },
+                errorMessage = null,
+            )
+        }
+    }
 
     fun triggerAutoPushNow() {
         if (_uiState.value.isAutoPushing) return

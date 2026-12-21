@@ -61,6 +61,7 @@ class AppViewModelFactory(
             configRepository = container.configRepository,
             attendanceEngine = container.attendanceEngine,
             appUpdateCoordinator = container.appUpdateCoordinator,
+            centralClient = container.centralClient,
         ) as T
 
         else -> throw IllegalArgumentException("Không hỗ trợ ViewModel: ${modelClass.name}")

@@ -180,6 +180,7 @@
             <h2 id="orgTitle">TV Box Chấm Công</h2>
             <span class="pill solid" id="runStatePill">Đang tải...</span>
             <span class="pill soft" id="modePill">—</span>
+            <span class="pill soft" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('settings');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)" title="Bấm để đặt Tên riêng, Nhóm phân loại &amp; kết nối Web Tổng">🏠 Localhost LAN</span>
           </div>
           <div class="sub" id="heroSub" style="margin-top:3px">Đang kết nối tới TV Box...</div>
         </div>
@@ -628,6 +629,23 @@
         </div>
       </div>
 
+      <!-- Phần B-Central: Kết nối Server Trung Tâm (Điều khiển từ xa xuyên mạng) -->
+      <div class="divider">
+        <div class="row sp">
+          <div>
+            <h3>Server Trung Tâm (Điều khiển từ xa tại nhà)</h3>
+            <div class="sub" id="centralMetaLine">Nếu Server Trung Tâm tắt, TV Box vẫn trực quét chấm công độc lập 24/7</div>
+          </div>
+          <span class="pill soft" id="centralStatePill">Tự dò LAN</span>
+        </div>
+        <div class="row" style="margin-top:10px;align-items:flex-end">
+          <label class="field" style="flex:2;min-width:220px"><span>Địa chỉ Server Trung Tâm (trống = tự dò LAN UDP 53541)</span><input id="cSrvUrl" placeholder="VD: https://chamcong.tenmien.com hoặc 192.168.1.50:9090" /></label>
+          <label class="field" style="flex:1;min-width:160px"><span>Tên hiển thị Box</span><input id="cBoxName" placeholder="VD: TV Box Cổng Chính" /></label>
+          <label class="field" style="flex:1;min-width:140px"><span>Nhóm / Cơ sở</span><input id="cGroupName" placeholder="VD: Trường / Cơ quan" /></label>
+          <button type="button" onclick="saveCentralCfg()">Lưu &amp; Kết nối</button>
+        </div>
+      </div>
+
       <!-- Phần C: Mạng LAN, Cập nhật OTA & Thông số kỹ thuật gọn gàng -->
       <div class="divider">
         <div class="row sp">
@@ -711,13 +729,14 @@
 <script>
 let token = localStorage.getItem('cc_console_token') || '';
 let lastStatus = null, loadedUsers = [], loadedIsHik = false, selectedUserIds = new Set();
-let scheduleDirty = false, techDirty = false, startupDirty = false, activeSecTab = 'screen', peoplePane = 'sync';
+let scheduleDirty = false, techDirty = false, startupDirty = false, centralDirty = false, activeSecTab = 'screen', peoplePane = 'sync';
 let pendingFaceTarget = null, camTimer = null, hikHealthLoadedKey = '', lastWebhookState = null;
 let serverMemNotOn = [], serverMemOn = [], serverClasses = [], memIsHik = false, memTab = 'not', selectedMemKeys = new Set(), logOnlyCheckIns = true;
 
 ['apOn','apCustomOn','apHour','apMin'].forEach(id => document.getElementById(id).addEventListener('change', () => scheduleDirty = true));
 ['tHost','tRepo','tPoll','tDedup','tPort','tUdp','tApiDom','tMachNo','tFkPass','tLic','tHb','tTo','tNameB'].forEach(id => document.getElementById(id).addEventListener('change', () => techDirty = true));
 ['stBoot','stAutoRun','stVoice','stAutoUpd'].forEach(id => document.getElementById(id).addEventListener('change', () => startupDirty = true));
+['cSrvUrl','cBoxName','cGroupName'].forEach(id => document.getElementById(id).addEventListener('input', () => centralDirty = true));
 
 function normVi(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().trim();}
 function matchVi(rawQuery, ...fields){
@@ -1210,6 +1229,14 @@ function saveStartupCfg(){
     autoUpdateEnabled:document.getElementById('stAutoUpd').checked
   });
 }
+function saveCentralCfg(){
+  centralDirty=false;
+  postAction('/api/central/config',{
+    serverUrl:document.getElementById('cSrvUrl').value.trim(),
+    boxName:document.getElementById('cBoxName').value.trim(),
+    groupName:document.getElementById('cGroupName').value.trim()
+  });
+}
 function toggleTvHome(){
   const cur=!!(lastStatus && lastStatus.startup && lastStatus.startup.isTvHomeAliasEnabled);
   const msg=cur?'Tắt chế độ Màn hình chính TV và khôi phục Home mặc định?':'Đặt App làm Màn hình chính TV (mất điện có lại mở thẳng App)?';
@@ -1297,6 +1324,28 @@ async function refresh(){
       document.getElementById('tHb').value=s.heartbeatIntervalSec||60; document.getElementById('tTo').value=s.connectTimeoutMs||8000;
       document.getElementById('tNameB').value=s.maxDeviceNameBytes||24;
     }
+    const cs=s.centralServer||{};
+    if(!centralDirty){
+      document.getElementById('cSrvUrl').value=cs.serverUrl||'';
+      document.getElementById('cBoxName').value=cs.boxName||'';
+      document.getElementById('cGroupName').value=cs.groupName||'';
+    }
+    const csPill=document.getElementById('centralStatePill');
+    const topCsPill=document.getElementById('topCentralPill');
+    if(cs.connected && cs.approved){
+      csPill.className='pill solid';csPill.textContent='Đã kết nối';
+      if(topCsPill){topCsPill.className='pill';topCsPill.textContent='🌐 Web Tổng: Đã nối'+(cs.groupName?(' • '+cs.groupName):(cs.pairingCode?(' • Mã '+cs.pairingCode):''));}
+    }
+    else if(cs.connected){
+      csPill.className='pill err';csPill.textContent='Chờ duyệt '+(cs.pairingCode||'');
+      if(topCsPill){topCsPill.className='pill err';topCsPill.textContent='⏳ Web Tổng: Chờ duyệt '+(cs.pairingCode||'');}
+    }
+    else{
+      csPill.className='pill soft';csPill.textContent=cs.pairingCode?('Mã Box: '+cs.pairingCode):'Tự dò LAN';
+      if(topCsPill){topCsPill.className='pill soft';topCsPill.textContent='🏠 Localhost LAN'+(cs.groupName?(' • '+cs.groupName):(cs.pairingCode?(' • Mã '+cs.pairingCode):''));}
+    }
+    document.getElementById('centralMetaLine').textContent=(cs.pairingCode?('Mã ghép nối: '+cs.pairingCode+' • '):'')+(cs.message||'Nếu Server tắt, TV Box vẫn trực quét độc lập 24/7');
+
     const st=s.startup||{};
     if(!startupDirty){
       document.getElementById('stBoot').checked=!!s.autoStartOnBoot;

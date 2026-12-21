@@ -7,6 +7,7 @@ import com.edusing.chamcongtvbox.data.hikvision.HikvisionGatewayImpl
 import com.edusing.chamcongtvbox.data.hikvision.HikvisionIsapiClient
 import com.edusing.chamcongtvbox.data.hikvision.HikvisionSadpScanner
 import com.edusing.chamcongtvbox.data.local.AlertConfigStore
+import com.edusing.chamcongtvbox.data.local.CentralConfigStore
 import com.edusing.chamcongtvbox.data.local.HikvisionSyncWatermarkStore
 import com.edusing.chamcongtvbox.data.local.PendingCheckInStoreImpl
 import com.edusing.chamcongtvbox.data.local.SecureConfigStore
@@ -58,7 +59,11 @@ import com.edusing.chamcongtvbox.service.AlertNotifier
 import com.edusing.chamcongtvbox.service.AppUpdateCoordinator
 import com.edusing.chamcongtvbox.service.AttendanceEngine
 import com.edusing.chamcongtvbox.service.AttendanceVoiceAnnouncer
+import com.edusing.chamcongtvbox.service.central.PaluzzCentralClient
+import com.edusing.chamcongtvbox.service.web.AndroidRemoteScreenGateway
 import com.edusing.chamcongtvbox.service.web.LocalWebConsoleServer
+import com.edusing.chamcongtvbox.service.web.WebConsoleApiHandler
+import com.edusing.chamcongtvbox.service.web.WebHttpResponse
 import kotlinx.coroutines.launch
 
 /**
@@ -71,8 +76,12 @@ class AppContainer(appContext: Context) {
 
     // Nguồn dữ liệu cấu hình động theo chế độ (tách riêng phiên & tài khoản cho từng chế độ)
     internal val configStore = SecureConfigStore(appContext, defaultMode = defaultMode)
+    internal val centralConfigStore = CentralConfigStore(appContext)
     val configRepository: ConfigRepository = ConfigRepositoryImpl(configStore)
     internal val alertNotifier = AlertNotifier(AlertConfigStore(appContext))
+
+    @Volatile
+    internal var activeApiHandler: WebConsoleApiHandler? = null
 
     /** Trả về cấu hình thương hiệu hiện hành (tự động đổi ngay khi chuyển chế độ). */
     val brandingConfig: BrandingConfig get() = configRepository.getBranding()
@@ -218,5 +227,28 @@ class AppContainer(appContext: Context) {
         updateRepository = appUpdateRepository,
         isInternetOnline = { attendanceEngine.state.value.isInternetOnline },
         onLogEvent = { title, msg, sev -> attendanceEngine.appendLog(title, "-", msg, sev) },
+    )
+
+    // Bộ kết nối Server Trung Tâm (phân loại PALUZZ_BOX — chống sập, tự dò LAN UDP 53541 + WebSocket xuyên mạng)
+    internal val centralClient = PaluzzCentralClient(
+        centralConfigProvider = centralConfigStore::load,
+        centralConfigUpdater = centralConfigStore::update,
+        configRepository = configRepository,
+        attendanceEngine = attendanceEngine,
+        loginUseCase = loginUseCase,
+        readDeviceUsersUseCase = readDeviceUsersUseCase,
+        deleteDeviceUsersUseCase = deleteDeviceUsersUseCase,
+        appUpdateCoordinator = appUpdateCoordinator,
+        screenGatewayProvider = { AndroidRemoteScreenGateway(appContext.applicationContext) },
+        webConsoleProxyHandler = { method, path, query, rawBody ->
+            activeApiHandler?.handleTrustedCentralRequest(method, path, query, rawBody)
+                ?: WebHttpResponse(503, "application/json; charset=utf-8", """{"ok":false,"error":"Web Console đang khởi động"}""")
+        },
+        dashboardHtmlProvider = {
+            runCatching {
+                appContext.assets.open("web_console.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrDefault("<html><body><h3>Chấm công TV Box</h3></body></html>")
+        },
+        activeWebPortProvider = { activeWebConsolePort },
     )
 }

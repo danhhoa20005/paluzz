@@ -11,6 +11,7 @@ import com.edusing.chamcongtvbox.domain.usecase.LoginUseCase
 import com.edusing.chamcongtvbox.domain.usecase.ReadDeviceUsersUseCase
 import com.edusing.chamcongtvbox.service.AppUpdateCoordinator
 import com.edusing.chamcongtvbox.service.AttendanceEngine
+import com.edusing.chamcongtvbox.service.central.PaluzzCentralClient
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,10 +37,34 @@ internal class WebConsoleApiHandler(
     private val startupMembersHelper: WebConsoleStartupAndMembersHelper? = null,
     private val screenHandler: WebConsoleScreenHandler? = null,
     private val fullFeatureHelper: WebConsoleFullFeatureHelper? = null,
+    private val centralClient: PaluzzCentralClient? = null,
     private val onLocalHostChanged: () -> Unit = {},
     private val auth: WebConsoleAuth = WebConsoleAuth(persistentSalt = WebConsoleAuth.loadOrCreateDeviceSalt(context)),
     private val startedAtMs: Long = System.currentTimeMillis(),
 ) {
+    /** Phục vụ đường hầm Reverse-Proxy từ Server Trung Tâm (Admin đã xác thực trên Server Trung Tâm). */
+    suspend fun handleTrustedCentralRequest(
+        method: String,
+        path: String,
+        query: String = "",
+        rawBody: String = "",
+    ): WebHttpResponse {
+        val authCfg = configRepository.getConfig()
+        if (path == "/api/auth-check" && method == "GET") {
+            val body = JSONObject()
+                .put("authenticated", true)
+                .put("needsInitialSetup", !authCfg.isLoggedIn && authCfg.password.isBlank())
+                .put("orgName", authCfg.orgName.ifBlank { authCfg.username })
+                .put("mode", authCfg.mode.shortLabel)
+                .toString()
+            return jsonOk(body)
+        }
+        if (path == "/api/console-login" && method == "POST") {
+            return jsonOk(JSONObject().put("ok", true).put("token", auth.issuePersistentToken(authCfg.password, authCfg.isLoggedIn)).toString())
+        }
+        return dispatchAuthed(method, path, query, rawBody)
+    }
+
     suspend fun handle(method: String, path: String, query: String = "", token: String?, rawBody: String): WebHttpResponse {
         val effectiveToken = token?.takeIf { it.isNotBlank() } ?: WebConsoleHikvisionHandler.parseQuery(query)["token"]
         if (path == "/api/console-login" && method == "POST") return handleConsoleLogin(rawBody)
@@ -51,6 +76,10 @@ internal class WebConsoleApiHandler(
             return jsonOk(body)
         }
         if (!isAuthed) return WebHttpResponse(401, JSON_TYPE, """{"ok":false,"error":"Chưa đăng nhập quản trị"}""")
+        return dispatchAuthed(method, path, query, rawBody)
+    }
+
+    private suspend fun dispatchAuthed(method: String, path: String, query: String, rawBody: String): WebHttpResponse {
         return try {
             if (path.startsWith("/api/screen/") && screenHandler != null) return screenHandler.handle(method, path, query, rawBody)
             fullFeatureHelper?.handle(method, path, query, rawBody)?.let { return it }
@@ -62,8 +91,10 @@ internal class WebConsoleApiHandler(
                     WebConsoleStatusSerializer.buildStatusJson(
                         context, configRepository.getConfig(), attendanceEngine.state.value,
                         appUpdateCoordinator.state.value, attendanceEngine.currentServerTimeMillis(), startedAtMs,
+                        centralClient?.state?.value,
                     ).toString()
                 )
+                path == "/api/central/config" && method == "POST" -> handleUpdateCentralConfig(rawBody)
                 path == "/api/attendance/start" && method == "POST" -> {
                     val ok = attendanceEngine.startAttendance()
                     jsonOk(JSONObject().put("ok", ok).put("message", if (ok) "Đã bật chờ quét 24/7" else "Chưa kết nối được máy chấm công").toString())
@@ -241,6 +272,19 @@ internal class WebConsoleApiHandler(
         if (!res.success) return jsonBad(res.error ?: "Đăng nhập thất bại")
         attendanceEngine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
         return jsonOk(JSONObject().put("ok", true).put("message", "Đã đăng nhập ${res.orgName.ifBlank { user }} & tự kết nối máy").toString())
+    }
+
+    private fun handleUpdateCentralConfig(rawBody: String): WebHttpResponse {
+        val client = centralClient ?: return jsonBad("Mô-đun Server Trung Tâm chưa khởi chạy")
+        val j = runCatching { JSONObject(rawBody) }.getOrDefault(JSONObject())
+        val saved = client.updateCentralSettings(
+            serverUrl = j.optString("serverUrl", ""),
+            boxName = if (j.has("boxName")) j.optString("boxName", "") else null,
+            groupName = if (j.has("groupName")) j.optString("groupName", "") else null,
+            enrollmentKey = if (j.has("enrollmentKey")) j.optString("enrollmentKey", "") else null,
+        )
+        val label = if (saved.serverUrl.isNotBlank()) "Đã lưu Server Trung Tâm (${saved.serverUrl})" else "Đã lưu chế độ tự dò Server Trung Tâm trong LAN"
+        return jsonOk(JSONObject().put("ok", true).put("message", label).put("serverUrl", saved.serverUrl).toString())
     }
 
     private fun jsonOk(body: String) = WebHttpResponse(200, JSON_TYPE, body)
