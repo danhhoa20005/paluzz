@@ -65,6 +65,27 @@ internal class WebConsoleApiHandler(
         return dispatchAuthed(method, path, query, rawBody)
     }
 
+    fun isWebSocketAuthorized(token: String?, query: String = ""): Boolean {
+        val effectiveToken = token?.takeIf { it.isNotBlank() } ?: WebConsoleHikvisionHandler.parseQuery(query)["token"]
+        if (effectiveToken == "central_proxy_trusted") return false // chỉ chấp nhận qua handleTrustedCentralRequest
+        val authCfg = configRepository.getConfig()
+        return auth.isTokenValid(effectiveToken, authCfg.password, authCfg.isLoggedIn)
+    }
+
+    fun buildLiveStatusJson(): JSONObject =
+        WebConsoleStatusSerializer.buildStatusJson(
+            context,
+            configRepository.getConfig(),
+            attendanceEngine.state.value,
+            appUpdateCoordinator.state.value,
+            attendanceEngine.currentServerTimeMillis(),
+            startedAtMs,
+            centralClient?.state?.value,
+        )
+
+    suspend fun handleAuthedWsRpc(method: String, path: String, query: String = "", rawBody: String = ""): WebHttpResponse =
+        dispatchAuthed(method, path, query, rawBody)
+
     suspend fun handle(method: String, path: String, query: String = "", token: String?, rawBody: String): WebHttpResponse {
         val effectiveToken = token?.takeIf { it.isNotBlank() } ?: WebConsoleHikvisionHandler.parseQuery(query)["token"]
         if (path == "/api/console-login" && method == "POST") return handleConsoleLogin(rawBody)

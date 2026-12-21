@@ -729,6 +729,7 @@
 <script>
 let token = localStorage.getItem('cc_console_token') || '';
 let lastStatus = null, loadedUsers = [], loadedIsHik = false, selectedUserIds = new Set();
+let consoleWs = null, consoleWsConnected = false, consoleWsSeq = 1, consoleWsWaiters = {};
 let scheduleDirty = false, techDirty = false, startupDirty = false, centralDirty = false, activeSecTab = 'screen', peoplePane = 'sync';
 let pendingFaceTarget = null, camTimer = null, hikHealthLoadedKey = '', lastWebhookState = null;
 let serverMemNotOn = [], serverMemOn = [], serverClasses = [], memIsHik = false, memTab = 'not', selectedMemKeys = new Set(), logOnlyCheckIns = true;
@@ -777,14 +778,76 @@ function setPeoplePane(mode){
 }
 
 async function api(path, method='GET', body=null){
+  const canUseWs = consoleWs && consoleWsConnected && consoleWs.readyState === 1 &&
+    !path.startsWith('/api/screen/') && !path.startsWith('/api/hikvision/face-upload') &&
+    !path.startsWith('/api/hikvision/quick-enroll') && !path.startsWith('/api/backup/');
+  if(canUseWs && method === 'POST'){
+    const wsReply = await sendConsoleWsRpc(method, path, body);
+    if(wsReply !== undefined){
+      if(wsReply.__statusCode === 401){token='';localStorage.removeItem('cc_console_token');showLogin();throw new Error('Hết phiên quản trị');}
+      return wsReply;
+    }
+  }
   const headers={'X-Console-Token': token};
   if(body) headers['Content-Type']='application/json';
   const res = await fetch(path, {method, headers, body: body ? JSON.stringify(body) : null});
   if(res.status===401){token='';localStorage.removeItem('cc_console_token');showLogin();throw new Error('Hết phiên quản trị');}
   return res.json();
 }
-function showLogin(){stopTvLoop();document.getElementById('loginBox').classList.remove('hide');document.getElementById('appBox').classList.add('hide');}
-function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');setSectionTab(activeSecTab);refresh();}
+function sendConsoleWsRpc(method, path, body){
+  return new Promise(resolve => {
+    if(!consoleWs || consoleWs.readyState !== 1){resolve(undefined);return;}
+    const reqId = 'pz_ws_' + (consoleWsSeq++) + '_' + Date.now();
+    const timer = setTimeout(() => { delete consoleWsWaiters[reqId]; resolve(undefined); }, 6500);
+    consoleWsWaiters[reqId] = { resolve, timer };
+    try{
+      consoleWs.send(JSON.stringify({ type: 'api_req', reqId, method, path, body: body || {} }));
+    }catch(_){
+      clearTimeout(timer); delete consoleWsWaiters[reqId]; resolve(undefined);
+    }
+  });
+}
+function disconnectConsoleWs(){
+  consoleWsConnected = false;
+  if(consoleWs){try{consoleWs.onclose=null;consoleWs.close();}catch(_){} consoleWs=null;}
+}
+function connectConsoleWebSocket(){
+  if(!token || typeof WebSocket === 'undefined') return;
+  disconnectConsoleWs();
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  const wsUrl = proto + location.host + '/ws?token=' + encodeURIComponent(token);
+  try{
+    const ws = new WebSocket(wsUrl);
+    consoleWs = ws;
+    ws.onopen = () => { consoleWsConnected = true; };
+    ws.onmessage = (ev) => {
+      try{
+        const msg = JSON.parse(ev.data);
+        if(msg.type === 'api_res' && msg.reqId && consoleWsWaiters[msg.reqId]){
+          const w = consoleWsWaiters[msg.reqId];
+          clearTimeout(w.timer); delete consoleWsWaiters[msg.reqId];
+          const out = msg.data || {};
+          out.__statusCode = msg.statusCode || 200;
+          w.resolve(out);
+          return;
+        }
+        if(msg.type === 'status' && msg.data){
+          applyStatusSnapshot(msg.data);
+        }
+      }catch(_){}
+    };
+    ws.onclose = () => {
+      consoleWsConnected = false;
+      Object.keys(consoleWsWaiters).forEach(k => { clearTimeout(consoleWsWaiters[k].timer); consoleWsWaiters[k].resolve(undefined); });
+      consoleWsWaiters = {};
+      if(token && !document.getElementById('appBox').classList.contains('hide')){
+        setTimeout(connectConsoleWebSocket, 2600);
+      }
+    };
+  }catch(_){ consoleWsConnected = false; }
+}
+function showLogin(){disconnectConsoleWs();stopTvLoop();document.getElementById('loginBox').classList.remove('hide');document.getElementById('appBox').classList.add('hide');}
+function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');setSectionTab(activeSecTab);connectConsoleWebSocket();refresh();}
 
 async function doConsoleLogin(){
   const pw=document.getElementById('pw').value;document.getElementById('loginErr').textContent='';
@@ -1282,11 +1345,18 @@ function renderLogs(){
   ).join('')||'<div class="sub" style="padding:8px 2px">Chưa có nhật ký nào trong mục này.</div>';
 }
 
-/* === ĐỒNG BỘ TRẠNG THÁI TỔNG (/api/status) === */
+/* === ĐỒNG BỘ TRẠNG THÁI TỔNG (/ws thời gian thực + /api/status dự phòng) === */
 async function refresh(){
   if(!token) return;
   try{
-    const s = await api('/api/status'); lastStatus = s;
+    const s = await api('/api/status');
+    applyStatusSnapshot(s);
+  }catch(_){}
+}
+function applyStatusSnapshot(s){
+  if(!s) return;
+  try{
+    lastStatus = s;
     document.getElementById('orgTitle').textContent = s.orgName || 'Chưa đăng nhập đơn vị';
     document.getElementById('modePill').textContent = s.modeLabel || s.mode || '—';
     const runPill = document.getElementById('runStatePill');
@@ -1306,7 +1376,7 @@ async function refresh(){
     document.getElementById('sPending').textContent = s.pendingCheckInCount ?? 0;
     document.getElementById('sNextPush').textContent = s.nextAutoPushText || '—';
     const upMin = Math.floor((s.uptimeSec||0)/60);
-    document.getElementById('metaLine').textContent = (s.webConsoleUrl||s.lanIp||'')+' • v'+(s.appVersion||'')+' • '+upMin+' phút';
+    document.getElementById('metaLine').textContent = (consoleWsConnected ? '⚡ WS • ' : '')+(s.webConsoleUrl||s.lanIp||'')+' • v'+(s.appVersion||'')+' • '+upMin+' phút';
     document.getElementById('lastPushPill').textContent = s.lastAutoPushText ? ('Gần nhất: ' + s.lastAutoPushText) : '06:00 • 12:00 • 20:00';
     document.getElementById('lastPollLine').textContent = s.lastPollTimeText ? ('Lần quét gần nhất: ' + s.lastPollTimeText) : 'Theo dõi lượt quét mặt/thẻ theo thời gian thực';
     document.getElementById('crashLine').textContent = s.lastCrashSummary ? ('Tự khôi phục gần nhất: ' + s.lastCrashSummary) : '';
@@ -1782,7 +1852,7 @@ function onTvNodeClick(ev, nodeId){
 (async ()=>{
   try{const a = await fetch('/api/auth-check',{headers:{'X-Console-Token':token}}).then(r=>r.json());if(a.authenticated) showApp(); else showLogin();}
   catch(_){showLogin();}
-  setInterval(refresh, 3000);
+  setInterval(()=>{ if(!consoleWsConnected) refresh(); }, 3500);
 })();
 </script>
 </body>

@@ -76,9 +76,12 @@ class AttendanceForegroundService : Service() {
                     webConsole?.refreshPublishedUrl()
                 }
                 prevHadLan = snapshot.hasLanOrWifi
-                val signal = "${cfg.mode.code}|${cfg.username}|${snapshot.isRunning}|${snapshot.connectedCount}|${snapshot.totalCheckInsToday}|${snapshot.internetStatus}"
+                val topEv = snapshot.events.firstOrNull()
+                val evKey = if (topEv != null) "${topEv.timeText}:${topEv.cardId}:${topEv.message}" else ""
+                val signal = "${cfg.mode.code}|${cfg.username}|${snapshot.isRunning}|${snapshot.connectedCount}|${snapshot.totalCheckInsToday}|${snapshot.pendingCheckInCount}|${snapshot.internetStatus}|$evKey"
                 if (signal != prevCentralSignal) {
                     prevCentralSignal = signal
+                    webConsole?.scheduleLiveWsBroadcast()
                     container.centralClient.notifyConfigOrNetworkChanged()
                 }
                 val title = container.configRepository.getBranding().shortAppName
@@ -94,6 +97,11 @@ class AttendanceForegroundService : Service() {
             }
                 .distinctUntilChanged()
                 .collect { (title, text) -> updateNotification(title, text) }
+        }
+        serviceScope.launch {
+            combine(container.appUpdateCoordinator.state, container.centralClient.state) { u, c -> u to c }
+                .distinctUntilChanged()
+                .collect { webConsole?.scheduleLiveWsBroadcast() }
         }
     }
 

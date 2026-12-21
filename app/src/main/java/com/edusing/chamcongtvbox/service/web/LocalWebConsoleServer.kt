@@ -2,19 +2,29 @@ package com.edusing.chamcongtvbox.service.web
 
 import android.content.Context
 import android.util.Log
+import com.edusing.chamcongtvbox.service.central.PaluzzCentralClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.EOFException
+import java.io.InputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Máy chủ HTTP nội bộ siêu nhẹ (thuần Java `ServerSocket`, không cần thư viện ngoài) chạy trên cổng `8080`:
@@ -33,6 +43,12 @@ internal class LocalWebConsoleServer(
     private val mdnsResponder = MdnsHostnameResponder(context, hostProvider = hostProvider)
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
+    private var pingJob: Job? = null
+    private val wsClients: MutableSet<PaluzzWsSession> =
+        Collections.newSetFromMap(ConcurrentHashMap<PaluzzWsSession, Boolean>())
+    private val wsPushScheduled = AtomicBoolean(false)
+    @Volatile
+    private var lastWsStatusSig: String = ""
     @Volatile
     var boundPort: Int = 0
         private set
@@ -52,6 +68,7 @@ internal class LocalWebConsoleServer(
             onPortBound(boundPort)
             mdnsResponder.start(boundPort)
             refreshPublishedUrl()
+            startWsPingLoop()
 
             while (isActive && !socket.isClosed) {
                 val client = try {
@@ -77,6 +94,12 @@ internal class LocalWebConsoleServer(
 
     fun stop() {
         mdnsResponder.stop()
+        pingJob?.cancel()
+        pingJob = null
+        for (ws in wsClients) {
+            ws.closeQuietly()
+        }
+        wsClients.clear()
         acceptJob?.cancel()
         acceptJob = null
         runCatching { serverSocket?.close() }
@@ -101,19 +124,34 @@ internal class LocalWebConsoleServer(
     }
 
     private suspend fun handleClient(client: Socket) {
+        var upgradedToWs = false
         try {
             client.tcpNoDelay = true
             client.soTimeout = CLIENT_TIMEOUT_MS
             val input = BufferedInputStream(client.getInputStream())
             val req = HttpRequestBodyReader.parseRequest(input, client.getOutputStream()) ?: return
+            if (req.method == "GET" && (req.path == "/ws" || req.path == "/api/ws") && !req.wsKey.isNullOrBlank()) {
+                if (!apiHandler.isWebSocketAuthorized(req.token, req.query)) {
+                    writeResponse(client, WebHttpResponse(401, "application/json; charset=utf-8", """{"ok":false,"error":"Unauthorized"}"""))
+                    return
+                }
+                upgradedToWs = true
+                handleWebSocketSession(client, input, req.wsKey)
+                return
+            }
             val response = when {
                 req.path == "/" || req.path == "/index.html" -> WebHttpResponse(200, HTML_TYPE, dashboardHtml)
                 req.path.trimEnd('/') == "/hikvision/event" && req.method == "POST" -> {
                     val remoteIp = client.inetAddress?.hostAddress.orEmpty()
                     onHikvisionWebhook(remoteIp, req.body)
+                    scheduleLiveWsBroadcast()
                     WebHttpResponse(200, "application/json; charset=utf-8", """{"status":"ok"}""")
                 }
-                req.path.startsWith("/api/") -> apiHandler.handle(req.method, req.path, req.query, req.token, req.body)
+                req.path.startsWith("/api/") -> {
+                    val res = apiHandler.handle(req.method, req.path, req.query, req.token, req.body)
+                    if (req.method == "POST") scheduleLiveWsBroadcast()
+                    res
+                }
                 else -> WebHttpResponse(404, "text/plain; charset=utf-8", "Not Found")
             }
             writeResponse(client, response)
@@ -122,7 +160,115 @@ internal class LocalWebConsoleServer(
         } catch (_: Throwable) {
             // Đóng kết nối nhẹ nhàng khi trình duyệt ngắt sớm
         } finally {
-            runCatching { client.close() }
+            if (!upgradedToWs) {
+                runCatching { client.close() }
+            }
+        }
+    }
+
+    fun scheduleLiveWsBroadcast() {
+        if (wsClients.isEmpty()) return
+        if (!wsPushScheduled.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                delay(140L)
+                wsPushScheduled.set(false)
+                broadcastLiveStatusNow()
+            } catch (_: Throwable) {
+                wsPushScheduled.set(false)
+            }
+        }
+    }
+
+    private fun broadcastLiveStatusNow() {
+        if (wsClients.isEmpty()) return
+        runCatching {
+            val statusJson = apiHandler.buildLiveStatusJson()
+            val sig = statusJson.toString()
+            if (sig == lastWsStatusSig) return
+            lastWsStatusSig = sig
+            val msg = JSONObject().put("type", "status").put("data", statusJson)
+            for (ws in wsClients) {
+                if (!ws.sendJson(msg)) {
+                    wsClients.remove(ws)
+                    ws.closeQuietly()
+                }
+            }
+        }
+    }
+
+    private fun startWsPingLoop() {
+        pingJob?.cancel()
+        pingJob = scope.launch {
+            while (isActive) {
+                delay(18_000L)
+                for (ws in wsClients) {
+                    if (!ws.sendPing()) {
+                        wsClients.remove(ws)
+                        ws.closeQuietly()
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun handleWebSocketSession(client: Socket, input: BufferedInputStream, secWsKey: String) {
+        val output = BufferedOutputStream(client.getOutputStream(), 8192)
+        val acceptHash = PaluzzCentralClient.encodeBase64(
+            MessageDigest.getInstance("SHA-1").digest((secWsKey.trim() + WS_GUID).toByteArray(Charsets.US_ASCII))
+        )
+        val handshake = buildString {
+            append("HTTP/1.1 101 Switching Protocols\r\n")
+            append("Upgrade: websocket\r\n")
+            append("Connection: Upgrade\r\n")
+            append("Sec-WebSocket-Accept: $acceptHash\r\n\r\n")
+        }
+        output.write(handshake.toByteArray(Charsets.US_ASCII))
+        output.flush()
+        client.soTimeout = WS_IDLE_TIMEOUT_MS
+
+        val session = PaluzzWsSession(client, output)
+        wsClients.add(session)
+        try {
+            session.sendJson(JSONObject().put("type", "status").put("data", apiHandler.buildLiveStatusJson()))
+            session.readLoop(input) { msg ->
+                when (msg.optString("type", "")) {
+                    "ping" -> {
+                        session.sendJson(JSONObject().put("type", "pong").put("ts", System.currentTimeMillis()))
+                    }
+                    "refresh" -> {
+                        session.sendJson(JSONObject().put("type", "status").put("data", apiHandler.buildLiveStatusJson()))
+                    }
+                    "api_req" -> {
+                        val reqId = msg.optString("reqId", "")
+                        val method = msg.optString("method", "POST").uppercase()
+                        val apiPath = msg.optString("path", "")
+                        val query = msg.optString("query", "")
+                        val bodyStr = when (val b = msg.opt("body")) {
+                            null, JSONObject.NULL -> ""
+                            is JSONObject -> b.toString()
+                            else -> b.toString()
+                        }
+                        scope.launch {
+                            val res = apiHandler.handleAuthedWsRpc(method, apiPath, query, bodyStr)
+                            val parsedJson = runCatching { JSONObject(res.body) }.getOrElse {
+                                JSONObject().put("ok", res.statusCode in 200..299).put("raw", res.body)
+                            }
+                            session.sendJson(
+                                JSONObject()
+                                    .put("type", "api_res")
+                                    .put("reqId", reqId)
+                                    .put("statusCode", res.statusCode)
+                                    .put("data", parsedJson)
+                            )
+                            if (method == "POST") scheduleLiveWsBroadcast()
+                        }
+                    }
+                }
+            }
+        } finally {
+            wsClients.remove(session)
+            session.closeQuietly()
         }
     }
 
@@ -155,6 +301,8 @@ internal class LocalWebConsoleServer(
     companion object {
         private const val TAG = "LocalWebConsole"
         private const val CLIENT_TIMEOUT_MS = 12_000
+        private const val WS_IDLE_TIMEOUT_MS = 45_000
+        private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private const val HTML_TYPE = "text/html; charset=utf-8"
         private val CANDIDATE_PORTS = listOf(8080, 8081, 8082, 8088)
 
@@ -209,5 +357,106 @@ internal class LocalWebConsoleServer(
 
         private fun ipv4ToInt(b: ByteArray): Int =
             ((b[0].toInt() and 0xFF) shl 24) or ((b[1].toInt() and 0xFF) shl 16) or ((b[2].toInt() and 0xFF) shl 8) or (b[3].toInt() and 0xFF)
+    }
+
+    private class PaluzzWsSession(
+        private val socket: Socket,
+        private val output: BufferedOutputStream,
+    ) {
+        private val closed = AtomicBoolean(false)
+        private val writeLock = Any()
+
+        fun sendJson(json: JSONObject): Boolean =
+            sendFrame(0x01, json.toString().toByteArray(Charsets.UTF_8))
+
+        fun sendPing(): Boolean =
+            sendFrame(0x09, ByteArray(0))
+
+        private fun sendFrame(opcode: Int, payload: ByteArray): Boolean {
+            if (closed.get()) return false
+            return try {
+                synchronized(writeLock) {
+                    output.write(0x80 or (opcode and 0x0F))
+                    val len = payload.size
+                    when {
+                        len <= 125 -> output.write(len)
+                        len <= 65535 -> {
+                            output.write(126)
+                            output.write((len ushr 8) and 0xFF)
+                            output.write(len and 0xFF)
+                        }
+                        else -> {
+                            output.write(127)
+                            val l = len.toLong()
+                            for (shift in 56 downTo 0 step 8) {
+                                output.write(((l ushr shift) and 0xFFL).toInt())
+                            }
+                        }
+                    }
+                    if (len > 0) output.write(payload)
+                    output.flush()
+                }
+                true
+            } catch (_: Throwable) {
+                closeQuietly()
+                false
+            }
+        }
+
+        fun readLoop(input: BufferedInputStream, onJsonMessage: (JSONObject) -> Unit) {
+            try {
+                while (!closed.get() && !socket.isClosed) {
+                    val b0 = input.read()
+                    if (b0 == -1) break
+                    val b1 = input.read()
+                    if (b1 == -1) break
+                    val opcode = b0 and 0x0F
+                    val isMasked = (b1 and 0x80) != 0
+                    var payloadLen = (b1 and 0x7F).toLong()
+                    if (payloadLen == 126L) {
+                        val ext = readExact(input, 2)
+                        payloadLen = (((ext[0].toInt() and 0xFF) shl 8) or (ext[1].toInt() and 0xFF)).toLong()
+                    } else if (payloadLen == 127L) {
+                        val ext = readExact(input, 8)
+                        var v = 0L
+                        for (i in 0 until 8) v = (v shl 8) or (ext[i].toLong() and 0xFFL)
+                        payloadLen = v
+                    }
+                    if (payloadLen < 0L || payloadLen > 1024 * 1024L) break
+                    val maskKey = if (isMasked) readExact(input, 4) else null
+                    val payload = readExact(input, payloadLen.toInt())
+                    if (isMasked && maskKey != null) {
+                        for (i in payload.indices) {
+                            payload[i] = (payload[i].toInt() xor maskKey[i and 3].toInt()).toByte()
+                        }
+                    }
+                    when (opcode) {
+                        0x08 -> break
+                        0x09 -> sendFrame(0x0A, payload)
+                        0x01 -> runCatching { onJsonMessage(JSONObject(String(payload, Charsets.UTF_8))) }
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                closeQuietly()
+            }
+        }
+
+        private fun readExact(stream: InputStream, count: Int): ByteArray {
+            if (count == 0) return ByteArray(0)
+            val buf = ByteArray(count)
+            var off = 0
+            while (off < count) {
+                val r = stream.read(buf, off, count - off)
+                if (r == -1) throw EOFException()
+                off += r
+            }
+            return buf
+        }
+
+        fun closeQuietly() {
+            if (closed.getAndSet(true)) return
+            runCatching { socket.close() }
+        }
     }
 }
