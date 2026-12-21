@@ -1065,7 +1065,8 @@ internal class PaluzzCentralClient(
                         val sanitized = AppConfig.sanitizeRepoSlug(repoOverride)
                         if (sanitized != cur.updateRepoSlug) configRepository.saveConfig(cur.copy(updateRepoSlug = sanitized))
                     }
-                    val s = appUpdateCoordinator.checkNow()
+                    val autoInstall = payload.optBoolean("autoInstall", configRepository.getConfig().autoUpdateEnabled)
+                    val s = appUpdateCoordinator.checkNow(autoInstallIfAvailable = autoInstall)
                     (s.errorMessage == null) to (s.errorMessage ?: s.statusMessage.ifBlank { "Đã kiểm tra cập nhật OTA." })
                 }
 

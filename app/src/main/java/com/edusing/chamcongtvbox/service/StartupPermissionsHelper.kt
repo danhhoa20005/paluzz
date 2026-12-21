@@ -16,6 +16,7 @@ import com.edusing.chamcongtvbox.domain.model.StartupPermissionItem
 import com.edusing.chamcongtvbox.domain.model.StartupPermissionType
 import com.edusing.chamcongtvbox.domain.model.StartupPermissionsSnapshot
 import com.edusing.chamcongtvbox.presentation.theme.detectIsTvDevice
+import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import java.util.Locale
 
 /**
@@ -43,6 +44,8 @@ object StartupPermissionsHelper {
         val installGranted = if (sdk >= Build.VERSION_CODES.O) {
             runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
         } else true
+        val a11yGranted = TvRemoteAccessibilityService.isEnabled(context)
+        val canResolveA11y = canResolve(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 
         return evaluateForCapabilities(
             sdkInt = sdk,
@@ -56,6 +59,8 @@ object StartupPermissionsHelper {
             notifGranted = notifGranted,
             installGranted = installGranted,
             canResolveInstall = sdk >= Build.VERSION_CODES.O && canResolveInstallSources(context),
+            a11yGranted = a11yGranted,
+            canResolveA11y = canResolveA11y,
         )
     }
 
@@ -71,6 +76,8 @@ object StartupPermissionsHelper {
         notifGranted: Boolean,
         installGranted: Boolean,
         canResolveInstall: Boolean,
+        a11yGranted: Boolean = true,
+        canResolveA11y: Boolean = false,
     ): StartupPermissionsSnapshot {
         val items = mutableListOf<StartupPermissionItem>()
         // 1. Quyền tự động bật app khi mất điện có lại / mở máy (luôn đặt trên cùng)
@@ -124,12 +131,37 @@ object StartupPermissionsHelper {
             )
         }
 
+        // 5. Trợ năng điều khiển màn hình từ xa & tự xác nhận cập nhật OTA không chạm (khuyên bật 1 lần trên TV Box)
+        if (canResolveA11y || a11yGranted) {
+            items += StartupPermissionItem(
+                type = StartupPermissionType.REMOTE_ACCESSIBILITY,
+                title = "Trợ năng Điều khiển & Tự cài OTA từ xa",
+                description = "Bật 1 lần để điều khiển toàn bộ màn hình TV Box từ xa qua Web Tổng và tự bấm xác nhận cập nhật OTA không cần Remote.",
+                actionLabel = "Bật Trợ năng TV Box",
+                granted = a11yGranted,
+                required = false,
+            )
+        }
+
         return StartupPermissionsSnapshot(
             isTvDevice = isTvDevice,
             isDefaultHomeLauncher = isDefaultHomeLauncher,
             canSetHomeLauncher = canResolveHome,
             items = items,
         )
+    }
+
+    private const val SETUP_PREFS = "chamcong_startup_gate"
+    private const val KEY_BYPASSED = "rom_missing_perm_bypassed"
+
+    fun isSetupBypassed(context: Context): Boolean = runCatching {
+        context.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_BYPASSED, false)
+    }.getOrDefault(false)
+
+    fun markSetupBypassed(context: Context) {
+        runCatching {
+            context.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_BYPASSED, true).apply()
+        }
     }
 
     /** Mở màn hình bỏ giới hạn pin (hỗ trợ Oppo/Realme/OnePlus và mọi máy Android 6–15). */

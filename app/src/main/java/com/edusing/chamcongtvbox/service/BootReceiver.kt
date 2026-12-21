@@ -3,7 +3,11 @@ package com.edusing.chamcongtvbox.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
 import com.edusing.chamcongtvbox.AttendanceTvApp
+import com.edusing.chamcongtvbox.data.local.AndroidApkInstaller
+import com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer
 
 /**
  * Tự động khởi chạy dịch vụ nền 24/7 và mở thẳng giao diện chấm công trên TV Box sau khi mất điện có lại:
@@ -14,6 +18,10 @@ import com.edusing.chamcongtvbox.AttendanceTvApp
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
+        if (action == AndroidApkInstaller.ACTION_PACKAGE_INSTALL_STATUS) {
+            handlePackageInstallStatus(context.applicationContext, intent)
+            return
+        }
         if (!isBootAction(action)) return
 
         val appCtx = context.applicationContext
@@ -22,11 +30,33 @@ class BootReceiver : BroadcastReceiver() {
         val app = appCtx as? AttendanceTvApp ?: return
         val cfg = app.container.configRepository.getConfig()
         val isPackageReplaced = action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (isPackageReplaced) {
+            SelfOtaAutoConfirmer.disarm()
+        }
         if (cfg.autoStartOnBoot || isPackageReplaced) {
-            AttendanceForegroundService.start(appCtx, fromBoot = !isPackageReplaced)
-            if (cfg.autoStartOnBoot) {
+            // Truyền fromBoot = true cho cả sự kiện tự cập nhật gói để TV Box không màn hình vẫn tự dò & bật chấm công 24/7 ngay
+            AttendanceForegroundService.start(appCtx, fromBoot = true)
+            if (cfg.autoStartOnBoot || isPackageReplaced) {
                 TvAutoBootHelper.launchMainActivitySafe(appCtx)
             }
+        }
+    }
+
+    private fun handlePackageInstallStatus(appCtx: Context, intent: Intent) {
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                } ?: return
+                SelfOtaAutoConfirmer.arm(appCtx, durationMs = 90_000L)
+                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { appCtx.startActivity(confirmIntent) }
+            }
+            PackageInstaller.STATUS_SUCCESS -> SelfOtaAutoConfirmer.disarm()
+            else -> SelfOtaAutoConfirmer.disarm()
         }
     }
 

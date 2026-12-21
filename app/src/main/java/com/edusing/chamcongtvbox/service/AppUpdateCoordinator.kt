@@ -104,8 +104,8 @@ class AppUpdateCoordinator(
         _state.update { it.copy(dismissedVersionCode = versionCode, autoPromptedVersionCode = versionCode) }
     }
 
-    suspend fun checkNow(): UpdateStateSnapshot {
-        checkAndPrepareUpdate(triggerSilentInstall = false, isManual = true)
+    suspend fun checkNow(autoInstallIfAvailable: Boolean = false): UpdateStateSnapshot {
+        checkAndPrepareUpdate(triggerSilentInstall = autoInstallIfAvailable, isManual = true)
         return _state.value
     }
 

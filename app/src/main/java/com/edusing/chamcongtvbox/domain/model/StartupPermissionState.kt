@@ -10,6 +10,8 @@ enum class StartupPermissionType {
     NOTIFICATIONS,
     /** Cho phép tự cài đặt bản cập nhật OTA mới nhất (Android 8+). */
     INSTALL_UPDATES,
+    /** Trợ năng điều khiển màn hình từ xa & tự bấm xác nhận cập nhật OTA không chạm trên Box không Root. */
+    REMOTE_ACCESSIBILITY,
 }
 
 /** Trạng thái chi tiết của một quyền hệ thống trong cổng cấp quyền bắt buộc lúc khởi động. */

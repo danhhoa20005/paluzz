@@ -4,6 +4,8 @@ package com.edusing.chamcongtvbox.domain.model
 enum class UpdateInstallMode(val label: String, val isSilentCapable: Boolean) {
     SILENT_DEVICE_OWNER("Tự cài âm thầm (Device Owner)", true),
     SILENT_ROOT("Tự cài âm thầm (Root)", true),
+    SILENT_ANDROID12_SELF("Tự cài âm thầm (Android 12+)", true),
+    SILENT_ACCESSIBILITY("Tự cài không chạm (Trợ năng)", true),
     PROMPT_USER("Tự tải • Bấm Cài 1 chạm", false),
 }
 

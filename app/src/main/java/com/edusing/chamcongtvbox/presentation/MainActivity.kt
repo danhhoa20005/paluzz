@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.edusing.chamcongtvbox.AttendanceTvApp
+import com.edusing.chamcongtvbox.data.local.AndroidApkInstaller
 import com.edusing.chamcongtvbox.di.AppContainer
 import com.edusing.chamcongtvbox.di.AppViewModelFactory
 import com.edusing.chamcongtvbox.domain.model.StartupPermissionType
@@ -50,6 +51,7 @@ import com.edusing.chamcongtvbox.service.AttendanceForegroundService
 import com.edusing.chamcongtvbox.service.StartupPermissionsHelper
 import com.edusing.chamcongtvbox.service.TvAutoBootHelper
 import com.edusing.chamcongtvbox.service.remote.InAppWindowBridge
+import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import com.edusing.chamcongtvbox.service.remote.TvScreenMirrorService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -98,14 +100,24 @@ class MainActivity : ComponentActivity() {
                 LiquidGlassBackdrop {
                     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding()) {
                         val snap = perms ?: StartupPermissionsHelper.evaluate(this@MainActivity)
-                        if (!snap.allMandatoryGranted) {
+                        val cfgNow = container.configRepository.getConfig()
+                        // Box đã cấu hình tài khoản, Device Owner hoặc đã xác nhận bỏ qua mục ROM thiếu sẽ vào thẳng trực 24/7 không bao giờ bị chặn sau khởi động lại / OTA
+                        val skipGate = cfgNow.isLoggedIn ||
+                            (cfgNow.rememberAccount && cfgNow.username.isNotBlank()) ||
+                            StartupPermissionsHelper.isSetupBypassed(this@MainActivity) ||
+                            remember { AndroidApkInstaller(this@MainActivity).isDeviceOwner() }
+                        if (!snap.allMandatoryGranted && !skipGate) {
                             StartupPermissionsScreen(
                                 snapshot = snap,
                                 webConsoleUrl = eng.webConsoleUrl,
-                                showDefaultPinHint = !container.configRepository.getConfig().isLoggedIn,
+                                showDefaultPinHint = !cfgNow.isLoggedIn,
                                 onRequestPermission = ::requestMandatoryPermission,
                                 onEnableTvHomeLauncher = { TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this@MainActivity) },
                                 onRecheckNow = ::refreshStartupPermissions,
+                                onSkipRomUnsupported = {
+                                    StartupPermissionsHelper.markSetupBypassed(this@MainActivity)
+                                    refreshStartupPermissions()
+                                },
                             )
                         } else {
                             AttendanceTvRoot(container) {
@@ -143,6 +155,7 @@ class MainActivity : ComponentActivity() {
             StartupPermissionType.AUTO_LAUNCH_ON_BOOT -> StartupPermissionsHelper.openAutoLaunchSettings(this)
             StartupPermissionType.BATTERY_UNRESTRICTED -> StartupPermissionsHelper.openBatteryOptimizationSettings(this)
             StartupPermissionType.INSTALL_UPDATES -> StartupPermissionsHelper.openInstallUnknownAppsSettings(this)
+            StartupPermissionType.REMOTE_ACCESSIBILITY -> TvRemoteAccessibilityService.openSettings(this)
             StartupPermissionType.NOTIFICATIONS -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     if (StartupPermissionsHelper.shouldOpenNotificationSettingsDirectly(this, notificationRequestedOnce)) {

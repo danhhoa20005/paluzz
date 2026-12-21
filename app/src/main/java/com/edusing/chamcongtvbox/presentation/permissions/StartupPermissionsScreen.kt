@@ -60,6 +60,7 @@ fun StartupPermissionsScreen(
     onRequestPermission: (StartupPermissionType) -> Unit,
     onEnableTvHomeLauncher: () -> Unit,
     onRecheckNow: () -> Unit,
+    onSkipRomUnsupported: (() -> Unit)? = null,
 ) {
     // Bắt buộc cấp đủ quyền trước khi vào app — chặn phím Back lách qua
     BackHandler(enabled = !snapshot.allMandatoryGranted) { onRecheckNow() }
@@ -107,6 +108,16 @@ fun StartupPermissionsScreen(
                         )
                     }
                     TammiOutlinedButton("Kiểm tra lại", onRecheckNow, contentColor = AppColors.Primary)
+                }
+                if (onSkipRomUnsupported != null) {
+                    Spacer(Modifier.height(TammiSpacing.sm))
+                    TammiOutlinedButton(
+                        text = "ROM TV Box không có mục này → Bỏ qua & Vào ứng dụng",
+                        onClick = onSkipRomUnsupported,
+                        modifier = Modifier.fillMaxWidth(),
+                        compact = true,
+                        contentColor = AppColors.TextSecondary,
+                    )
                 }
                 Spacer(Modifier.height(TammiSpacing.xs))
                 Text(

@@ -42,6 +42,7 @@ class TvRemoteAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString().orEmpty()
         if (pkg.isNotBlank()) lastActivePackage = pkg
+        SelfOtaAutoConfirmer.tryAutoConfirmIfArmed(this, pkg)
     }
     override fun onInterrupt() = Unit
     override fun onDestroy() {

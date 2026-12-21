@@ -13,6 +13,8 @@ import androidx.core.content.FileProvider
 import com.edusing.chamcongtvbox.domain.model.UpdateInstallMode
 import com.edusing.chamcongtvbox.domain.repository.ApkInstallOutcome
 import com.edusing.chamcongtvbox.service.BootReceiver
+import com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer
+import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,6 +34,8 @@ class AndroidApkInstaller(
     fun detectInstallMode(): UpdateInstallMode = when {
         isDeviceOwner() -> UpdateInstallMode.SILENT_DEVICE_OWNER
         hasRootSuBinary() -> UpdateInstallMode.SILENT_ROOT
+        isAndroid12UnattendedSelfUpdater() -> UpdateInstallMode.SILENT_ANDROID12_SELF
+        isAccessibilityAutoConfirmReady() -> UpdateInstallMode.SILENT_ACCESSIBILITY
         else -> UpdateInstallMode.PROMPT_USER
     }
 
@@ -39,6 +43,22 @@ class AndroidApkInstaller(
         val dpm = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
         dpm?.isDeviceOwnerApp(appContext.packageName) == true
     }.getOrDefault(false)
+
+    private fun isAndroid12UnattendedSelfUpdater(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !canInstallUnknownSources()) return false
+        val installerPkg = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                appContext.packageManager.getInstallSourceInfo(appContext.packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                appContext.packageManager.getInstallerPackageName(appContext.packageName)
+            }
+        }.getOrNull()
+        return installerPkg == appContext.packageName
+    }
+
+    private fun isAccessibilityAutoConfirmReady(): Boolean =
+        canInstallUnknownSources() && TvRemoteAccessibilityService.isEnabled(appContext)
 
     suspend fun installVerifiedApk(apkFile: File, allowInteractiveFallback: Boolean): ApkInstallOutcome = withContext(Dispatchers.IO) {
         if (!apkFile.exists() || apkFile.length() < 100_000L) {
@@ -59,14 +79,27 @@ class AndroidApkInstaller(
             if (rootOk) return@withContext ApkInstallOutcome(true, "Đã cài đè âm thầm thành công (Root) — ứng dụng sẽ tự mở lại.", silentStarted = true)
         }
 
+        // Tầng 3: Android 12+ Unattended Self-Update hoặc Tầng 4: Tự xác nhận qua Trợ năng (AccessibilityService)
+        if (canInstallUnknownSources() && (isAndroid12UnattendedSelfUpdater() || TvRemoteAccessibilityService.isEnabled(appContext))) {
+            SelfOtaAutoConfirmer.arm(appContext, durationMs = 90_000L)
+            val sessionOk = installViaPackageInstallerSession(apkFile)
+            if (sessionOk) {
+                return@withContext ApkInstallOutcome(
+                    true,
+                    "Đang tự động cài đặt bản cập nhật không chạm — ứng dụng sẽ tự mở lại sau ít giây.",
+                    silentStarted = true,
+                )
+            }
+        }
+
         if (!allowInteractiveFallback) {
             return@withContext ApkInstallOutcome(
                 false,
-                "Đã tải sẵn bản mới — cần bấm Cài đặt trên máy hoặc cấp quyền Device Owner để tự cài âm thầm.",
+                "Đã tải sẵn bản mới — cần bật Trợ năng điều khiển từ xa 1 lần hoặc bấm Cài đặt để tự cài không chạm.",
             )
         }
 
-        // Tầng 3: Mở hộp thoại cài đặt chuẩn qua FileProvider (tự dẫn sang màn cấp quyền nguồn lạ nếu Android 8+ chưa bật)
+        // Tầng dự phòng: Mở trình cài đặt hệ thống (vẫn bật sẵn SelfOtaAutoConfirmer nếu Trợ năng vừa được kích hoạt)
         if (!canInstallUnknownSources()) {
             openUnknownSourcesSettings()
             return@withContext ApkInstallOutcome(
@@ -74,10 +107,12 @@ class AndroidApkInstaller(
                 "Hãy bật 'Cho phép từ nguồn này' 1 lần rồi quay lại — App sẽ tự cài bản mới ngay!",
             )
         }
-        val launched = launchInteractiveInstallIntent(apkFile)
+        SelfOtaAutoConfirmer.arm(appContext, durationMs = 90_000L)
+        val launched = installViaPackageInstallerSession(apkFile) || launchInteractiveInstallIntent(apkFile)
         if (launched) {
-            ApkInstallOutcome(true, "Đã mở trình cài đặt bản mới — bấm 'Cài đặt' để hoàn tất.")
+            ApkInstallOutcome(true, "Đã kích hoạt trình cài đặt bản mới.")
         } else {
+            SelfOtaAutoConfirmer.disarm()
             ApkInstallOutcome(false, "Không mở được trình cài đặt APK (hãy cấp quyền cài ứng dụng từ nguồn này).")
         }
     }
@@ -110,6 +145,9 @@ class AndroidApkInstaller(
         val installer = appContext.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(appContext.packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
         }
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
@@ -120,6 +158,7 @@ class AndroidApkInstaller(
                 }
             }
             val callbackIntent = Intent(appContext, BootReceiver::class.java).apply {
+                setPackage(appContext.packageName)
                 action = ACTION_PACKAGE_INSTALL_STATUS
             }
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
