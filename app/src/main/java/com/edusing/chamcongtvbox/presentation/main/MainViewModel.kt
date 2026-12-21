@@ -105,6 +105,10 @@ class MainViewModel(
     }
 
     fun onStartOrStopClicked() {
+        if (uiState.value.isDiscovering) {
+            attendanceEngine.stopDiscovery()
+            return
+        }
         if (uiState.value.isBusy) return
         if (uiState.value.isRunning) {
             dialogs.value = dialogs.value.copy(showStopConfirm = true)
@@ -121,8 +125,16 @@ class MainViewModel(
     fun dismissStopDialog() { dialogs.value = dialogs.value.copy(showStopConfirm = false) }
 
     fun onDiscoverDevicesClicked() {
+        if (uiState.value.isDiscovering) {
+            attendanceEngine.stopDiscovery()
+            return
+        }
         if (uiState.value.isRunning || uiState.value.isBusy) return
         viewModelScope.launch { attendanceEngine.discoverDevicesInLan(autoResumeIfConfigured = true) }
+    }
+
+    fun onStopDiscoveryClicked() {
+        attendanceEngine.stopDiscovery()
     }
 
     fun onConnectAllClicked() { viewModelScope.launch { attendanceEngine.connectAllDevices(autoResumeIfConfigured = true) } }

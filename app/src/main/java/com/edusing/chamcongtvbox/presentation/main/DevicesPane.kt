@@ -71,27 +71,37 @@ internal fun DevicesPane(
             )
             if (showQuickToolbar && !isRunning) {
                 Row(horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    TammiOutlinedButton(
-                        text = if (isDiscovering) "Đang dò..." else "Dò LAN",
-                        enabled = !isBusy,
-                        compact = true,
-                        contentColor = AppColors.Primary,
-                        onClick = onDiscover,
-                    )
+                    if (isDiscovering) {
+                        TvActionButton(
+                            text = "Dừng quét",
+                            containerColor = AppColors.Red,
+                            enabled = true,
+                            compact = true,
+                            onClick = onDiscover,
+                        )
+                    } else {
+                        TammiOutlinedButton(
+                            text = "Dò LAN",
+                            enabled = !isBusy,
+                            compact = true,
+                            contentColor = AppColors.Primary,
+                            onClick = onDiscover,
+                        )
+                    }
                     if (onAddDevice != null) {
                         TvActionButton(
                             text = "+ Thêm",
                             containerColor = AppColors.Primary,
-                            enabled = !isBusy,
+                            enabled = !isBusy || isDiscovering,
                             compact = true,
                             onClick = onAddDevice,
                         )
                     }
-                    if (isTv && devices.size > 1) {
+                    if (isTv && devices.size > 1 && !isDiscovering) {
                         TammiOutlinedButton(text = "Nối hết", enabled = !isBusy, compact = true, onClick = onReconnectAll)
                     }
                 }
-            } else if (devices.size > 1 && !isRunning) {
+            } else if (devices.size > 1 && !isRunning && !isDiscovering) {
                 TammiOutlinedButton(text = "Nối lại hết", enabled = !isBusy, compact = true, onClick = onReconnectAll)
             }
         }
@@ -100,10 +110,14 @@ internal fun DevicesPane(
             TammiGlassPanel(modifier = Modifier.fillMaxWidth()) {
                 TammiEmptyStateView(
                     accentColor = AppColors.OrbTeal,
-                    title = "Chưa có máy chấm công",
-                    subtitle = "Bấm Tìm & Nhận máy để tự quét Hikvision & FK trong LAN rồi chạm 1 lần để nhận.",
-                    actionLabel = if (isDiscovering) null else "Tìm & Nhận máy",
-                    onAction = if (isDiscovering) null else (onAddDevice ?: onDiscover),
+                    title = if (isDiscovering) "Đang dò máy chấm công trong LAN..." else "Chưa có máy chấm công",
+                    subtitle = if (isDiscovering) {
+                        "Bạn có thể đợi vài giây hoặc bấm Dừng quét / + Thêm để nhập thẳng địa chỉ IP máy chấm công."
+                    } else {
+                        "Bấm Tìm & Nhận máy để tự quét Hikvision & FK trong LAN rồi chạm 1 lần để nhận."
+                    },
+                    actionLabel = if (isDiscovering) "Dừng quét ngay" else "Tìm & Nhận máy",
+                    onAction = if (isDiscovering) onDiscover else (onAddDevice ?: onDiscover),
                 )
             }
         } else {

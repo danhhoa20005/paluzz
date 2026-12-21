@@ -172,8 +172,18 @@ internal class WebConsoleApiHandler(
                     jsonOk("""{"ok":true,"message":"Đã tạm dừng chấm công"}""")
                 }
                 path == "/api/devices/discover" && method == "POST" -> {
-                    attendanceEngine.discoverDevicesInLan(autoResumeIfConfigured = true)
-                    jsonOk("""{"ok":true,"message":"Đã hoàn tất quét máy chấm công trong mạng LAN"}""")
+                    val stopReq = runCatching { JSONObject(rawBody).optBoolean("stop", false) }.getOrDefault(false)
+                    if (stopReq || attendanceEngine.state.value.isDiscovering) {
+                        attendanceEngine.stopDiscovery()
+                        jsonOk("""{"ok":true,"message":"Đã dừng quét máy chấm công trong mạng LAN"}""")
+                    } else {
+                        attendanceEngine.discoverDevicesInLan(autoResumeIfConfigured = true)
+                        jsonOk("""{"ok":true,"message":"Đã hoàn tất quét máy chấm công trong mạng LAN"}""")
+                    }
+                }
+                path == "/api/devices/stop-discover" && method == "POST" -> {
+                    attendanceEngine.stopDiscovery()
+                    jsonOk("""{"ok":true,"message":"Đã dừng quét máy chấm công ngay lập tức"}""")
                 }
                 path == "/api/devices/connect-all" && method == "POST" -> {
                     attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)

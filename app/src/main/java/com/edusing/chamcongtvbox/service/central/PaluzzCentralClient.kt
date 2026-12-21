@@ -1117,11 +1117,23 @@ internal class PaluzzCentralClient(
             }
 
             "scan_lan", "discover_lan" -> {
-                asyncScope.launch {
-                    attendanceEngine.discoverDevicesInLan(autoResumeIfConfigured = true)
+                if (attendanceEngine.state.value.isDiscovering) {
+                    attendanceEngine.stopDiscovery()
                     pushImmediateStatusIfConnected()
+                    true to "Đã dừng quét mạng LAN trên TV Box."
+                } else {
+                    asyncScope.launch {
+                        attendanceEngine.discoverDevicesInLan(autoResumeIfConfigured = true)
+                        pushImmediateStatusIfConnected()
+                    }
+                    true to "Đang quét nhanh mạng LAN tìm máy Hikvision & FK..."
                 }
-                true to "Đang quét mạng LAN tìm máy Hikvision & FK..."
+            }
+
+            "stop_scan_lan", "stop_discover" -> {
+                attendanceEngine.stopDiscovery()
+                pushImmediateStatusIfConnected()
+                true to "Đã dừng quét mạng LAN ngay lập tức."
             }
 
             "reconnect_all", "reload" -> {

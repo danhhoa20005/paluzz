@@ -4,6 +4,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import java.io.FileDescriptor
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -23,19 +24,43 @@ object IcmpPinger {
     @Volatile
     private var nativeIcmpAvailable: Boolean? = null
 
-    /** Kiểm tra 1 địa chỉ IP có đang sống trong mạng LAN bằng Ping ICMP an toàn hay không. */
-    fun ping(ip: String, timeoutMs: Int = 450): Boolean {
+    /**
+     * Kiểm tra 1 địa chỉ IP có đang sống trong mạng LAN mà TUYỆT ĐỐI KHÔNG fork 254 tiến trình `/system/bin/ping` gây đơ TV Box:
+     * 1. Ưu tiên Native ICMP DGRAM socket của nhân Linux (~0.1ms, 0 tiến trình con).
+     * 2. Nếu ROM chặn ICMP socket (`EACCES`), dùng TCP SYN/RST nhanh (~180ms): cả kết nối mở lẫn `Connection refused` (TCP RST)
+     *    đều chứng minh thiết bị đang sống tức thì trong 2ms mà không tốn tài nguyên hệ thống.
+     */
+    fun ping(ip: String, timeoutMs: Int = 260): Boolean {
         if (nativeIcmpAvailable != false) {
-            val nativeRes = tryNativeIcmpPing(ip, timeoutMs)
+            val nativeRes = tryNativeIcmpPing(ip, timeoutMs.coerceIn(140, 320))
             if (nativeRes != null) {
                 nativeIcmpAvailable = true
                 return nativeRes
             }
             nativeIcmpAvailable = false
         }
-        val shellRes = trySystemPing(ip, timeoutMs)
-        if (shellRes != null) return shellRes
-        return runCatching { InetAddress.getByName(ip).isReachable(timeoutMs) }.getOrDefault(false)
+        return tryFastTcpLivenessProbe(ip, timeoutMs.coerceIn(120, 220))
+    }
+
+    /** Dò sống siêu nhẹ bằng TCP SYN/RST (0 fork tiến trình): mở được cổng hoặc nhận TCP RST đều là host đang online. */
+    private fun tryFastTcpLivenessProbe(ip: String, timeoutMs: Int): Boolean {
+        for (port in intArrayOf(5005, 80)) {
+            try {
+                Socket().use { sock ->
+                    sock.connect(InetSocketAddress(ip, port), timeoutMs)
+                    return true
+                }
+            } catch (ce: ConnectException) {
+                val msg = ce.message?.lowercase().orEmpty()
+                if (msg.contains("refused") || msg.contains("econnrefused")) {
+                    return true
+                }
+            } catch (_: Exception) {
+                // Hết thời gian chờ ARP/SYN ở cổng đầu tiên -> host không phản hồi trên LAN, dừng ngay không thử cổng thứ 2
+                return false
+            }
+        }
+        return false
     }
 
     /** Cho biết thiết bị có hỗ trợ socket ICMP trực tiếp (cho phép tăng đồng thời quét LAN). */

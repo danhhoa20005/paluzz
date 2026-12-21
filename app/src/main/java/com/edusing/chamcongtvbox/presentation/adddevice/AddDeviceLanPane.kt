@@ -72,9 +72,9 @@ internal fun AddDeviceLanPane(
                     }
                 }
                 TvActionButton(
-                    text = if (state.isScanning) "Đang quét" else "Quét lại",
-                    containerColor = AppColors.Primary,
-                    enabled = !state.isScanning,
+                    text = if (state.isScanning) "Dừng quét" else "Quét lại",
+                    containerColor = if (state.isScanning) AppColors.Red else AppColors.Primary,
+                    enabled = true,
                     compact = true,
                     onClick = onStartScan,
                 )

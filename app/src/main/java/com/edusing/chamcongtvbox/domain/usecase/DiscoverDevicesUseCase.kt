@@ -10,9 +10,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.coroutineContext
 
 /** Tiến độ phát hiện máy chấm công trong mạng LAN. */
 data class DiscoveryProgress(
@@ -66,15 +68,16 @@ class DiscoverDevicesUseCase(
         var totalPingAlive = 0
         var usedDirectFallback = false
 
-        // 1. Thử nối thẳng các máy đã lưu trước (hỗ trợ cả máy FK cổng 5005 và Hikvision ISAPI cổng 80/443)
+        // 1. Thử nối nhanh 1 lần các máy đã lưu trước (timeout ngắn 900–1200ms để không treo khi máy đang tắt điện)
         for (known in knownDevices) {
+            coroutineContext.ensureActive()
             val ip = known.ip.trim()
             if (ip.isEmpty() || !checkedIps.add(ip)) continue
             onProgress(DiscoveryProgress("Đang kiểm tra máy đã lưu $ip..."))
             val ok = if (known.isHikvision) {
-                verifySavedDevice(known, tries = 1, timeoutMs = 2_500)
+                verifySavedDevice(known, tries = 1, timeoutMs = 1_200)
             } else {
-                verifyFkTerminal(ip, known.port, known.machineNo, known.password, known.license, known.useUdp, tries = 3, timeoutMs = 2_000)
+                verifyFkTerminal(ip, known.port, known.machineNo, known.password, known.license, known.useUdp, tries = 1, timeoutMs = 900)
             }
             if (ok) foundIps.add(ip) else if (known.isHikvision && known.serialNumber.isNotBlank()) missingHikDevices.add(known)
         }
@@ -114,17 +117,18 @@ class DiscoverDevicesUseCase(
             }
         }
 
-        // 4. Dự phòng an toàn nếu mọi bước Ping đều chưa thấy máy trên LAN (máy chặn ICMP hoặc Android chặn Ping)
+        // 4. Dự phòng nhanh trên dải LAN chính nếu máy chặn Ping (timeout ngắn 260ms, hoàn tất trong ~2.2 giây không gây treo)
         if (foundInLocalSubnets == 0 && foundInExtraSubnets == 0 && (foundIps.isEmpty() || totalPingAlive == 0)) {
-            val orderedTargets = targets.sortedBy { if (it.prefix.startsWith("10.0.2")) 1 else 0 }
-            for (t in orderedTargets) {
+            val primaryTargets = targets.filter { it.localIp != null }.ifEmpty { targets }.take(1)
+            for (t in primaryTargets) {
+                coroutineContext.ensureActive()
                 val remaining = (1..254).map { "${t.prefix}.$it" }.filter { it != t.localIp && it !in checkedIps }
                 if (remaining.isEmpty()) continue
                 usedDirectFallback = true
                 val direct = verifyBatchParallel(
-                    ips = remaining, concurrency = 28, port = port, machineNo = machineNo,
-                    password = password, license = license, useUdp = useUdp, timeoutMs = 1_400,
-                    stagePrefix = "Dò trực tiếp cổng $port trên ${t.label}", onProgress = onProgress,
+                    ips = remaining, concurrency = 24, port = port, machineNo = machineNo,
+                    password = password, license = license, useUdp = useUdp, timeoutMs = 260,
+                    stagePrefix = "Dò nhanh cổng $port trên ${t.label}", onProgress = onProgress,
                 )
                 checkedIps.addAll(remaining)
                 foundIps.addAll(direct)

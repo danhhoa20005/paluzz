@@ -1,5 +1,6 @@
 package com.edusing.chamcongtvbox.presentation.adddevice
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,14 +36,22 @@ fun AddDeviceScreen(
     var compactTab by rememberSaveable { mutableIntStateOf(0) }
     val terminalCount = state.detectedTerminals.size
 
+    BackHandler {
+        viewModel.cancelAllAndPrepareExit()
+        onBack()
+    }
+
     LaunchedEffect(Unit) { viewModel.savedEvent.collect { onBack() } }
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         TvSubScreenHeader(
             title = "Thêm & Nhận máy",
             subtitle = "Tự tìm máy trong mạng — chạm 1 lần để nhận",
-            onBack = onBack,
-            backEnabled = !state.isSaving,
+            onBack = {
+                viewModel.cancelAllAndPrepareExit()
+                onBack()
+            },
+            backEnabled = true,
         )
 
         if (ui.isTwoPane) {

@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.edusing.chamcongtvbox.domain.model.DeviceConfig
 import com.edusing.chamcongtvbox.domain.model.DeviceProtocol
+import com.edusing.chamcongtvbox.domain.model.IpSuggestion
 import com.edusing.chamcongtvbox.domain.model.LanHostInfo
+import com.edusing.chamcongtvbox.domain.model.SubnetInfo
 import com.edusing.chamcongtvbox.domain.repository.ConfigRepository
 import com.edusing.chamcongtvbox.domain.usecase.ScanLanDevicesUseCase
 import com.edusing.chamcongtvbox.domain.usecase.SuggestFreeIpUseCase
 import com.edusing.chamcongtvbox.service.AttendanceEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * ViewModel màn hình Thêm & Nhận máy:
@@ -40,6 +44,7 @@ class AddDeviceViewModel(
 
     private val suggestedHistory = LinkedHashSet<String>()
     private var scanJob: Job? = null
+    private var saveJob: Job? = null
 
     init {
         prepareSubnetsAndAutoScan()
@@ -76,7 +81,6 @@ class AddDeviceViewModel(
                 )
             }
             startLanScan()
-            suggestNextFreeIp()
         }
     }
 
@@ -170,58 +174,115 @@ class AddDeviceViewModel(
     }
 
     private fun connectAndAcceptHost(host: LanHostInfo, device: DeviceConfig, fromDialog: Boolean) {
-        viewModelScope.launch {
+        stopLanScan()
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingHostIp = host.ip, isSaving = true, errorMessage = null, quickAcceptError = null) }
-            val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
-            if (!ok) {
-                _uiState.update {
-                    if (host.isHikvisionTerminal) {
-                        it.copy(
-                            savingHostIp = null, isSaving = false, quickAcceptHost = host, quickAcceptUsername = device.username,
-                            quickAcceptPassword = if (fromDialog) it.quickAcceptPassword else "",
-                            quickAcceptError = "Không nối được ($msg). Kiểm tra lại mật khẩu thiết bị.",
-                        )
-                    } else it.copy(savingHostIp = null, isSaving = false, errorMessage = "Chưa nối được ${host.ip} ($msg).")
+            try {
+                val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
+                if (!ok) {
+                    _uiState.update {
+                        if (host.isHikvisionTerminal) {
+                            it.copy(
+                                savingHostIp = null, isSaving = false, quickAcceptHost = host, quickAcceptUsername = device.username,
+                                quickAcceptPassword = if (fromDialog) it.quickAcceptPassword else "",
+                                quickAcceptError = "Không nối được ($msg). Kiểm tra lại mật khẩu thiết bị.",
+                            )
+                        } else it.copy(savingHostIp = null, isSaving = false, errorMessage = "Chưa nối được ${host.ip} ($msg).")
+                    }
+                    return@launch
                 }
-                return@launch
+                _uiState.update {
+                    it.copy(
+                        savingHostIp = null, isSaving = false, quickAcceptHost = null,
+                        hikPassword = if (device.isHikvision) device.accessPassword else it.hikPassword,
+                        hasSavedHikPassword = it.hasSavedHikPassword || (device.isHikvision && device.accessPassword.isNotBlank()),
+                        errorMessage = null,
+                    )
+                }
+                _savedEvent.tryEmit(Unit)
+            } finally {
+                _uiState.update { if (it.isSaving) it.copy(savingHostIp = null, isSaving = false) else it }
             }
-            _uiState.update {
-                it.copy(
-                    savingHostIp = null, isSaving = false, quickAcceptHost = null,
-                    hikPassword = if (device.isHikvision) device.accessPassword else it.hikPassword,
-                    hasSavedHikPassword = it.hasSavedHikPassword || (device.isHikvision && device.accessPassword.isNotBlank()),
-                    errorMessage = null,
-                )
-            }
-            _savedEvent.tryEmit(Unit)
         }
     }
 
-    fun startLanScan(overridePrefix: String? = null) {
-        if (_uiState.value.isScanning) return
+    /** Dừng quét mạng LAN ngay lập tức (0ms mở khoá nút bấm & thanh tiến trình). */
+    fun stopLanScan() {
         scanJob?.cancel()
-        scanJob = viewModelScope.launch(Dispatchers.IO) {
+        scanJob = null
+        _uiState.update { it.copy(isScanning = false) }
+    }
+
+    /** Huỷ mọi tác vụ quét/lưu đang chạy để người dùng luôn bấm Quay lại được ngay lập tức. */
+    fun cancelAllAndPrepareExit() {
+        stopLanScan()
+        saveJob?.cancel()
+        saveJob = null
+        _uiState.update { it.copy(isScanning = false, isSaving = false, savingHostIp = null) }
+    }
+
+    fun startLanScan(overridePrefix: String? = null) {
+        if (_uiState.value.isScanning && overridePrefix == null) {
+            stopLanScan()
+            return
+        }
+        scanJob?.cancel()
+        val myJob = viewModelScope.launch(Dispatchers.IO) {
             val cfg = configRepository.getConfig()
             val configuredIps = cfg.devices.map { it.ip }.toSet()
             val targetPrefix = (overridePrefix ?: _uiState.value.scanPrefix).trim().ifBlank { null }
             if (overridePrefix != null) _uiState.update { it.copy(scanPrefix = overridePrefix.trim()) }
             _uiState.update { it.copy(isScanning = true, scanCompleted = 0, scanTotal = 254, errorMessage = null) }
-            val hosts = scanLanDevicesUseCase(
-                configuredIps = configuredIps, port = cfg.defaultPort, customPrefix = targetPrefix,
-                machineNo = cfg.defaultMachineNo, password = cfg.defaultPassword, license = cfg.defaultLicense,
-                useUdp = cfg.udpMode, hikvisionPort = DeviceConfig.DEFAULT_HIK_PORT,
-                onQuickResults = { quick ->
+            try {
+                val hosts = withTimeoutOrNull(10_000L) {
+                    scanLanDevicesUseCase(
+                        configuredIps = configuredIps, port = cfg.defaultPort, customPrefix = targetPrefix,
+                        machineNo = cfg.defaultMachineNo, password = cfg.defaultPassword, license = cfg.defaultLicense,
+                        useUdp = cfg.udpMode, hikvisionPort = DeviceConfig.DEFAULT_HIK_PORT,
+                        onQuickResults = { quick ->
+                            _uiState.update { cur ->
+                                val merged = LinkedHashMap<String, LanHostInfo>()
+                                cur.discoveredHosts.forEach { merged[it.ip] = it }
+                                quick.forEach { q -> if (!merged.containsKey(q.ip) || q.serialHint.isNotBlank()) merged[q.ip] = q }
+                                cur.copy(discoveredHosts = merged.values.toList())
+                            }
+                        },
+                        onProgress = { done, total -> _uiState.update { it.copy(scanCompleted = done, scanTotal = total) } },
+                    )
+                }
+                if (hosts != null) {
                     _uiState.update { cur ->
-                        val merged = LinkedHashMap<String, LanHostInfo>()
-                        cur.discoveredHosts.forEach { merged[it.ip] = it }
-                        quick.forEach { q -> if (!merged.containsKey(q.ip) || q.serialHint.isNotBlank()) merged[q.ip] = q }
-                        cur.copy(discoveredHosts = merged.values.toList())
+                        val localSuggestion = deriveQuickFreeIp(cur.subnetInfo, hosts, configuredIps, cur.port)
+                        cur.copy(
+                            discoveredHosts = hosts,
+                            ipSuggestion = cur.ipSuggestion ?: localSuggestion,
+                            ip = cur.ip.ifBlank { localSuggestion?.suggestedIp.orEmpty() },
+                        )
                     }
-                },
-                onProgress = { done, total -> _uiState.update { it.copy(scanCompleted = done, scanTotal = total) } },
-            )
-            _uiState.update { it.copy(isScanning = false, discoveredHosts = hosts) }
+                }
+            } catch (_: CancellationException) {
+                // Đã bấm Dừng quét
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(errorMessage = "Quét mạng LAN gặp lỗi: ${t.message ?: "hãy nhập IP thủ công"}") }
+            } finally {
+                _uiState.update { it.copy(isScanning = false) }
+            }
         }
+        scanJob = myJob
+    }
+
+    private fun deriveQuickFreeIp(
+        subnet: SubnetInfo?,
+        hosts: List<LanHostInfo>,
+        configuredIps: Set<String>,
+        portText: String,
+    ): IpSuggestion? {
+        val sub = subnet ?: return null
+        val used = hosts.map { it.ip }.toSet() + configuredIps + sub.localIp + sub.gatewayGuess
+        val port = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: DeviceConfig.DEFAULT_PORT
+        val freeIp = (240 downTo 201).map { "${sub.prefix}.$it" }.firstOrNull { it !in used } ?: "${sub.prefix}.201"
+        return IpSuggestion(freeIp, sub.subnetMask, sub.gatewayGuess, sub.localIp, port)
     }
 
     fun saveDevice(verifyFirst: Boolean) {
@@ -229,23 +290,29 @@ class AddDeviceViewModel(
         if (s.isSaving) return
         val (device, err) = AddDeviceFormValidator.validateForm(s, configRepository.getConfig())
         if (device == null) { _uiState.update { it.copy(errorMessage = err) }; return }
-        viewModelScope.launch {
+        stopLanScan()
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, infoMessage = "Đang kết nối tới ${device.ip}:${device.port}...") }
-            if (verifyFirst) {
-                val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
-                if (!ok) {
-                    _uiState.update { it.copy(isSaving = false, errorMessage = "Chưa nối được ($msg). Kiểm tra IP, mật khẩu hoặc bấm \"Lưu luôn\".", infoMessage = null) }
+            try {
+                if (verifyFirst) {
+                    val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
+                    if (!ok) {
+                        _uiState.update { it.copy(isSaving = false, errorMessage = "Chưa nối được ($msg). Kiểm tra IP, mật khẩu hoặc bấm \"Lưu luôn\".", infoMessage = null) }
+                        return@launch
+                    }
+                    _uiState.update { it.copy(isSaving = false, errorMessage = null, infoMessage = null) }
+                    _savedEvent.tryEmit(Unit)
                     return@launch
                 }
-                _uiState.update { it.copy(isSaving = false, errorMessage = null, infoMessage = null) }
-                _savedEvent.tryEmit(Unit)
-                return@launch
+                val added = attendanceEngine.addAndConnectDevice(device)
+                _uiState.update { it.copy(isSaving = false, errorMessage = if (!added) "Máy ${device.ip}:${device.port} đã tồn tại." else null) }
+                if (added) _savedEvent.tryEmit(Unit)
+            } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false, infoMessage = null) else it }
             }
-            val added = attendanceEngine.addAndConnectDevice(device)
-            _uiState.update { it.copy(isSaving = false, errorMessage = if (!added) "Máy ${device.ip}:${device.port} đã tồn tại." else null) }
-            if (added) _savedEvent.tryEmit(Unit)
         }
     }
 
-    override fun onCleared() { scanJob?.cancel(); super.onCleared() }
+    override fun onCleared() { scanJob?.cancel(); saveJob?.cancel(); super.onCleared() }
 }

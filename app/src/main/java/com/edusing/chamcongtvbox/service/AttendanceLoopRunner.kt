@@ -56,11 +56,16 @@ internal class AttendanceLoopRunner(
     private var idleCleanJob: Job? = null
     private var authMonitorJob: Job? = null
     private var zeroDeviceCycles = 0
+    private var autoRediscoverCount = 0
     private var runningOfflineCycles = 0
     private val lastPollHeartbeatMs = AtomicLong(0L); private val offlineBackoffByKey = mutableMapOf<String, Int>()
     private val pollWakeChannel = Channel<Unit>(Channel.CONFLATED)
 
-    fun resetOfflineBackoff() = synchronized(offlineBackoffByKey) { offlineBackoffByKey.clear() }
+    fun resetOfflineBackoff() {
+        synchronized(offlineBackoffByKey) { offlineBackoffByKey.clear() }
+        zeroDeviceCycles = 0
+        autoRediscoverCount = 0
+    }
     fun wakePollNow() { pollWakeChannel.trySend(Unit) }
 
     suspend fun flushPendingQueueNow() {
@@ -161,14 +166,22 @@ internal class AttendanceLoopRunner(
                 if (reconnectOfflineDevice(device, 1, true)) anyReconnected = true
             }
             if (anyReconnected) {
-                zeroDeviceCycles = 0; sendHeartbeatNow()
+                zeroDeviceCycles = 0; autoRediscoverCount = 0; sendHeartbeatNow()
                 if (autoResume && !stateStore.current.isRunning && stateStore.current.connectedCount > 0) onAutoResumeNeeded()
                 return
             }
         }
+        // Không tự quét lặp toàn mạng LAN khi chưa thêm máy nào (tránh khoá màn hình & lặp vô tận khi chưa cắm máy quét);
+        // khi đã có máy lưu sẵn nhưng mất kết nối kéo dài (đổi IP DHCP), chỉ dò lại tối đa 2 lần cách nhau ~2 phút rồi dừng chờ.
         val snap = stateStore.current
-        if (autoResume && snap.isInternetOnline && snap.hasLanOrWifi && snap.connectedCount == 0) {
-            if (++zeroDeviceCycles >= 2) { zeroDeviceCycles = 0; onAutoDiscoverNeeded() }
+        if (devices.isNotEmpty() && autoResume && snap.isInternetOnline && snap.hasLanOrWifi &&
+            snap.connectedCount == 0 && autoRediscoverCount < MAX_BG_AUTO_REDISCOVER
+        ) {
+            if (++zeroDeviceCycles >= BG_REDISCOVER_CYCLES) {
+                zeroDeviceCycles = 0
+                autoRediscoverCount++
+                onAutoDiscoverNeeded()
+            }
         } else {
             zeroDeviceCycles = 0
         }
@@ -245,5 +258,7 @@ internal class AttendanceLoopRunner(
     companion object {
         private const val AUTO_RECONNECT_INTERVAL_MS = 8_000L; private const val AUTH_MONITOR_INTERVAL_MS = 5 * 60_000L
         private const val POLL_FREEZE_THRESHOLD_MS = 180_000L; private const val OFFLINE_BACKOFF_CYCLES = 4
+        private const val BG_REDISCOVER_CYCLES = 15 // ~2 phút mới dò lại DHCP 1 lần
+        private const val MAX_BG_AUTO_REDISCOVER = 2
     }
 }

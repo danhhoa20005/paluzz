@@ -6,9 +6,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -34,18 +36,25 @@ internal class HikvisionLanTcpSweeper(
         coroutineScope {
             (1..254).map { host ->
                 async(Dispatchers.IO) {
+                    ensureActive()
                     val ip = "$clean.$host"
                     if (ip == localIp || ip in excludeIps) return@async null
-                    semaphore.withPermit { probeSingleIp(ip) }
+                    semaphore.withPermit {
+                        ensureActive()
+                        probeSingleIp(ip)
+                    }
                 }
             }.awaitAll().filterNotNull().sortedBy { it.ip.substringAfterLast('.').toIntOrNull() ?: 999 }
         }
     }
 
     private fun probeSingleIp(ip: String): HikvisionSadpDevice? {
+        val port80 = checkTcpPortFast(ip, DeviceConfig.DEFAULT_HIK_PORT)
         val openPort = when {
-            isTcpPortOpen(ip, DeviceConfig.DEFAULT_HIK_PORT) -> DeviceConfig.DEFAULT_HIK_PORT
-            isTcpPortOpen(ip, DeviceConfig.DEFAULT_HIK_HTTPS_PORT) -> DeviceConfig.DEFAULT_HIK_HTTPS_PORT
+            port80 == PortProbeState.OPEN -> DeviceConfig.DEFAULT_HIK_PORT
+            // Chỉ thử thêm cổng 443 nếu IP phản hồi RST ở cổng 80 (tức là thiết bị đang sống trên LAN); nếu timeout ARP thì bỏ qua ngay!
+            port80 == PortProbeState.REFUSED_ALIVE && checkTcpPortFast(ip, DeviceConfig.DEFAULT_HIK_HTTPS_PORT) == PortProbeState.OPEN ->
+                DeviceConfig.DEFAULT_HIK_HTTPS_PORT
             else -> return null
         }
         val label = client.probeIsapiHost(ip, openPort, timeoutMs = ISAPI_PROBE_TIMEOUT_MS) ?: return null
@@ -60,16 +69,23 @@ internal class HikvisionLanTcpSweeper(
         )
     }
 
-    private fun isTcpPortOpen(ip: String, port: Int): Boolean = runCatching {
+    private enum class PortProbeState { OPEN, REFUSED_ALIVE, UNREACHABLE }
+
+    private fun checkTcpPortFast(ip: String, port: Int): PortProbeState = try {
         Socket().use { s ->
             s.connect(InetSocketAddress(ip, port), TCP_CONNECT_TIMEOUT_MS)
-            true
+            PortProbeState.OPEN
         }
-    }.getOrDefault(false)
+    } catch (ce: ConnectException) {
+        val msg = ce.message?.lowercase().orEmpty()
+        if (msg.contains("refused") || msg.contains("econnrefused")) PortProbeState.REFUSED_ALIVE else PortProbeState.UNREACHABLE
+    } catch (_: Throwable) {
+        PortProbeState.UNREACHABLE
+    }
 
     companion object {
-        private const val TCP_CONCURRENCY = 48
-        private const val TCP_CONNECT_TIMEOUT_MS = 260
-        private const val ISAPI_PROBE_TIMEOUT_MS = 900
+        private const val TCP_CONCURRENCY = 20
+        private const val TCP_CONNECT_TIMEOUT_MS = 180
+        private const val ISAPI_PROBE_TIMEOUT_MS = 650
     }
 }

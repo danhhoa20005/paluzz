@@ -239,7 +239,10 @@ private fun AttendanceTvRoot(container: AppContainer, onMoveToBackground: () -> 
         AppScreen.Shell -> AppShellScaffold(
             container = container,
             factory = factory,
-            onOpenAddDevice = { screen = AppScreen.AddDevice(++subScreenCounter) },
+            onOpenAddDevice = {
+                container.attendanceEngine.stopDiscovery()
+                screen = AppScreen.AddDevice(++subScreenCounter)
+            },
             onLoggedOut = { suppressAutoLogin = true; screen = AppScreen.Login() },
         )
         is AppScreen.AddDevice -> {

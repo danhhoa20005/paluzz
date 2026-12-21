@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -99,16 +100,18 @@ class LanScannerImpl(
         val cleanPrefix = normalizePrefix(prefix) ?: return@withContext emptyList()
         val total = 254
         val scanned = AtomicInteger(0)
-        // Native ICMP socket không tốn fork/exec nên chạy 48 luồng; fallback /system/bin/ping giới hạn 16 luồng
-        val concurrency = if (IcmpPinger.supportsFastNativeIcmp()) 48 else 16
+        // Giới hạn tối đa 24 luồng để tuyệt đối không bao giờ làm nghẽn pool 64 luồng của Dispatchers.IO
+        val concurrency = if (IcmpPinger.supportsFastNativeIcmp()) 24 else 20
         val semaphore = Semaphore(concurrency)
 
         coroutineScope {
             (1..total).map { host ->
                 async(ioDispatcher) {
+                    ensureActive()
                     val ip = "$cleanPrefix.$host"
                     val alive = semaphore.withPermit {
-                        if (ip == localIp) false else pinger(ip, 450)
+                        ensureActive()
+                        if (ip == localIp) false else pinger(ip, 240)
                     }
                     val done = scanned.incrementAndGet()
                     if (done % 16 == 0 || done == total) onProgress(done, total)
@@ -156,11 +159,12 @@ class LanScannerImpl(
     suspend fun suggestFreeIp(port: Int, excludeIps: Set<String> = emptySet()): IpSuggestion? = withContext(ioDispatcher) {
         val subnet = detectActiveSubnet() ?: return@withContext null
         val excluded = excludeIps + subnet.localIp + subnet.gatewayGuess
-        val order = (240 downTo 200) + (199 downTo 100) + (99 downTo 2)
-        for (last in order) {
+        val candidates = (240 downTo 225) + listOf(220, 215, 210, 205, 201)
+        for (last in candidates) {
+            coroutineContext.ensureActive()
             val candidate = "${subnet.prefix}.$last"
             if (candidate in excluded) continue
-            if (!pinger(candidate, 300)) {
+            if (!pinger(candidate, 180)) {
                 return@withContext IpSuggestion(candidate, subnet.subnetMask, subnet.gatewayGuess, subnet.localIp, port)
             }
         }

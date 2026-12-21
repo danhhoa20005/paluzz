@@ -542,6 +542,51 @@ class AttendanceEngineRecoveryTest {
         }
     }
 
+    @Test
+    fun stuckLanDiscovery_canBeStoppedImmediatelyAndDoesNotLoopForeverWhenNoDeviceFound() = runBlocking {
+        val gateway = FakeGateway()
+        val cfgRepo = FakeConfigRepo(
+            AppConfig(
+                apiDomain = "https://api.paluzz.com",
+                accountId = "11366",
+                username = "admin",
+                password = "pw",
+                devices = emptyList(),
+                autoStartRunning = true,
+                pollIntervalMs = 60_000L,
+            )
+        )
+        val slowEmptyLanRepo = object : LanDiscoveryRepository {
+            override suspend fun detectActiveSubnets(preferredIps: Set<String>) =
+                listOf(SubnetInfo("192.168.1.10", "192.168.1", "255.255.255.0", "192.168.1.1", "eth0"))
+            override suspend fun detectActiveSubnet(): SubnetInfo? = detectActiveSubnets(emptySet()).firstOrNull()
+            override suspend fun detectRoutableExtraPrefixes(localSubnets: List<SubnetInfo>, knownIps: Set<String>) = emptyList<String>()
+            override suspend fun scanSubnetByPing(prefix: String, localIp: String?, configuredIps: Set<String>, port: Int, onProgress: (Int, Int) -> Unit): List<LanHostInfo> {
+                delay(4_000L)
+                return emptyList()
+            }
+            override suspend fun scanLanHosts(configuredIps: Set<String>, port: Int, customPrefix: String?, onProgress: (Int, Int) -> Unit) = emptyList<LanHostInfo>()
+            override suspend fun suggestFreeIp(port: Int, excludeIps: Set<String>): IpSuggestion? = null
+        }
+        val engine = buildEngine(cfgRepo, gateway, lanRepoOverride = slowEmptyLanRepo)
+        try {
+            val scanDeferred = async { engine.discoverDevicesInLan(autoResumeIfConfigured = true) }
+            repeat(30) {
+                if (engine.state.value.isDiscovering) return@repeat
+                delay(20L)
+            }
+            assertTrue("Phải đang ở trạng thái dò LAN", engine.state.value.isDiscovering)
+
+            // Bấm Dừng quét -> phải mở khoá isDiscovering & isBusy ngay lập tức, không bị treo
+            engine.stopDiscovery()
+            assertFalse("Bấm Dừng quét phải tắt isDiscovering ngay lập tức", engine.state.value.isDiscovering)
+            assertFalse("Bấm Dừng quét phải mở khoá isBusy ngay lập tức", engine.state.value.isBusy)
+            scanDeferred.cancel()
+        } finally {
+            engine.disconnectAllAndStop()
+        }
+    }
+
     private fun buildEngine(
         cfgRepo: FakeConfigRepo,
         gateway: FakeGateway,

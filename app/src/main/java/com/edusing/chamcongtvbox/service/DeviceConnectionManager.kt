@@ -92,11 +92,11 @@ internal class DeviceConnectionManager(
      */
     suspend fun connectVerifiedAndKeepOpen(
         device: DeviceConfig,
-        maxAttempts: Int = 2,
+        maxAttempts: Int = 1,
     ): Triple<Boolean, String, DeviceConfig> = connectMutex.withLock {
         authLockedKeys.remove(device.key)
         handlesByKey.remove(device.key)?.let { runCatching { deviceGateway.disconnect(it) } }
-        val timeout = configRepository.getConfig().connectTimeoutMs
+        val timeout = configRepository.getConfig().connectTimeoutMs.coerceAtMost(3_200)
         val res = runCatching {
             connectDeviceUseCase(device, timeoutMs = timeout, maxAttempts = maxAttempts, clearStaleLogsOnConnect = true)
         }.getOrElse { err -> FkResult.fail(FkErrorCode.ERR_COMM, err.message) }

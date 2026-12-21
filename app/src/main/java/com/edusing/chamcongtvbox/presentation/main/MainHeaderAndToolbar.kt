@@ -126,15 +126,18 @@ internal fun GatewayHeroPanel(
     }
     val ctaText = when {
         isWifiOff -> "Bật Wi-Fi ngay"
+        state.isDiscovering -> "Dừng quét"
         state.isRunning -> "Dừng chấm công"
         else -> "Bắt đầu chấm công"
     }
     val ctaBgColor = when {
         isWifiOff -> AppColors.Amber
+        state.isDiscovering -> AppColors.Red
         state.isRunning -> AppColors.Red
         else -> AppColors.Primary
     }
     val ctaAction: () -> Unit = if (isWifiOff) ({ openWifiQuickPanel(context) }) else onStartStop
+    val ctaEnabled = isWifiOff || state.isDiscovering || !state.isBusy
     val vis = when {
         isWifiOff || isLanLost || isNetOffline -> HeroVisual(AppColors.AmberBright, AppColors.AmberBright, "Cảnh báo", TammiBadgeTone.WARNING)
         state.isRunning -> HeroVisual(AppColors.GreenBright, AppColors.GreenBright, "Đang trực", TammiBadgeTone.SUCCESS)
@@ -167,7 +170,7 @@ internal fun GatewayHeroPanel(
                         }
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = if (ui.isTvDevice) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    TvActionButton(ctaText, ctaBgColor, ctaAction, enabled = !state.isBusy || isWifiOff)
+                    TvActionButton(ctaText, ctaBgColor, ctaAction, enabled = ctaEnabled)
                     TammiOutlinedButton("Kiosk 24/7", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
                 }
             } else {
@@ -181,7 +184,7 @@ internal fun GatewayHeroPanel(
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        TvActionButton(ctaText, ctaBgColor, ctaAction, Modifier.weight(1f), enabled = !state.isBusy || isWifiOff)
+                        TvActionButton(ctaText, ctaBgColor, ctaAction, Modifier.weight(1f), enabled = ctaEnabled)
                         TammiOutlinedButton("Kiosk", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
                     }
                 }

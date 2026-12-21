@@ -186,7 +186,7 @@
         </div>
         <div class="row">
           <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu trực 24/7</button>
-          <button class="soft" type="button" onclick="postAction('/api/devices/discover')">Quét &amp; Nối LAN</button>
+          <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Quét &amp; Nối LAN</button>
           <button class="ghost" type="button" onclick="postAction('/api/autopush/run')">Đồng bộ ngay</button>
           <button class="ghost" type="button" onclick="refresh()">Làm mới</button>
         </div>
@@ -1518,6 +1518,11 @@ function applyStatusSnapshot(s){
     const startBtn = document.getElementById('btnStartStop');
     startBtn.textContent = s.isRunning ? 'Tạm dừng' : 'Bắt đầu trực 24/7';
     startBtn.className = s.isRunning ? 'ghost' : '';
+    const discBtn = document.getElementById('btnDiscoverLan');
+    if (discBtn) {
+      discBtn.textContent = s.isDiscovering ? '⏹ Dừng quét LAN' : 'Quét & Nối LAN';
+      discBtn.className = s.isDiscovering ? 'err' : 'soft';
+    }
     document.getElementById('sToday').textContent = s.totalCheckInsToday ?? 0;
     document.getElementById('sDev').textContent = (s.connectedCount ?? 0) + '/' + (s.totalDeviceCount ?? 0);
     document.getElementById('sPending').textContent = s.pendingCheckInCount ?? 0;

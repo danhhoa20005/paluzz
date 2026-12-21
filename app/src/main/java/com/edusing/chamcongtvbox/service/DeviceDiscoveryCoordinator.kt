@@ -9,6 +9,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Bộ điều phối tự động dò máy chấm công / quét mặt trong mạng LAN và phục hồi không chạm sau khi mất Wi-Fi/Internet:
@@ -29,6 +32,22 @@ internal class DeviceDiscoveryCoordinator(
     private val dhcpSettleDelayMs: Long = DEFAULT_DHCP_SETTLE_MS,
 ) {
     private val recoveryMutex = Mutex()
+    private val discoveryGeneration = AtomicInteger(0)
+    private val suppressAutoDiscoverUntilManual = AtomicBoolean(false)
+
+    /** Dừng ngay lập tức tiến trình quét mạng LAN (0ms mở khoá giao diện, vô hiệu hoá kết quả trễ của lượt quét cũ). */
+    fun cancelActiveDiscovery() {
+        discoveryGeneration.incrementAndGet()
+        suppressAutoDiscoverUntilManual.set(true)
+        val wasDiscovering = stateStore.current.isDiscovering
+        stateStore.update { it.copy(isDiscovering = false, isBusy = false, statusHint = "") }
+        if (wasDiscovering) {
+            stateStore.appendSystemEvent("Mạng LAN", "-", "Đã dừng quét máy chấm công theo yêu cầu.", EventSeverity.INFO)
+        }
+    }
+
+    fun isAutoDiscoverSuppressed(): Boolean = suppressAutoDiscoverUntilManual.get()
+    fun clearAutoDiscoverSuppression() { suppressAutoDiscoverUntilManual.set(false) }
 
     suspend fun autoDiscoverConnectAndReady(fromInternetRecovery: Boolean = false) {
         recoveryMutex.withLock {
@@ -49,9 +68,11 @@ internal class DeviceDiscoveryCoordinator(
             }
 
             val latestDevices = configRepository.getConfig().devices
-            val needLanScan = latestDevices.isEmpty() ||
-                stateStore.current.connectedCount == 0 ||
-                (fromInternetRecovery && stateStore.current.connectedCount < latestDevices.size)
+            val needLanScan = !suppressAutoDiscoverUntilManual.get() && (
+                latestDevices.isEmpty() ||
+                    stateStore.current.connectedCount == 0 ||
+                    (fromInternetRecovery && stateStore.current.connectedCount < latestDevices.size)
+                )
 
             if (needLanScan) {
                 if (stateStore.current.isRunning) onPausePollingForRecovery()
@@ -78,26 +99,45 @@ internal class DeviceDiscoveryCoordinator(
         if (dhcpSettleDelayMs > 0L) delay(dhcpSettleDelayMs)
     }
 
-    /** Dò máy chấm công trong mạng LAN bằng Ping an toàn + bắt tay FK thật rồi tự thêm & kết nối. */
+    /** Dò máy chấm công trong mạng LAN có trần thời gian cứng 10 giây + hỗ trợ bấm Dừng quét tức thì 0ms. */
     suspend fun discoverDevicesInLan(autoResumeIfConfigured: Boolean = false) {
         if (stateStore.current.isRunning || stateStore.current.isDiscovering) return
+        if (autoResumeIfConfigured) suppressAutoDiscoverUntilManual.set(false)
+        val myGen = discoveryGeneration.incrementAndGet()
         val cfg = configRepository.getConfig()
-        stateStore.update { it.copy(isDiscovering = true, isBusy = true, statusHint = "Đang tự dò máy chấm công trong LAN...") }
-        stateStore.appendSystemEvent("Mạng LAN", "-", "Bắt đầu tự động quét máy chấm công trong mạng nội bộ...", EventSeverity.INFO)
+        stateStore.update { it.copy(isDiscovering = true, isBusy = true, statusHint = "Đang dò nhanh máy chấm công trong LAN...") }
+        stateStore.appendSystemEvent("Mạng LAN", "-", "Bắt đầu quét nhanh máy chấm công trong mạng nội bộ...", EventSeverity.INFO)
         try {
             connManager.disconnectAll()
-            delay(600L)
-            val report = discoverDevicesUseCase(
-                knownDevices = cfg.devices,
-                port = cfg.defaultPort,
-                machineNo = cfg.defaultMachineNo,
-                password = cfg.defaultPassword,
-                license = cfg.defaultLicense,
-                useUdp = cfg.udpMode,
-                hikUsername = cfg.resolvedHikUsername,
-                hikPassword = cfg.resolvedHikPassword,
-                onProgress = { prog -> stateStore.update { it.copy(statusHint = prog.stageText) } },
-            )
+            delay(250L)
+            if (myGen != discoveryGeneration.get()) return
+            val report = withTimeoutOrNull(MAX_DISCOVERY_DURATION_MS) {
+                discoverDevicesUseCase(
+                    knownDevices = cfg.devices,
+                    port = cfg.defaultPort,
+                    machineNo = cfg.defaultMachineNo,
+                    password = cfg.defaultPassword,
+                    license = cfg.defaultLicense,
+                    useUdp = cfg.udpMode,
+                    hikUsername = cfg.resolvedHikUsername,
+                    hikPassword = cfg.resolvedHikPassword,
+                    onProgress = { prog ->
+                        if (myGen == discoveryGeneration.get()) {
+                            stateStore.update { it.copy(statusHint = prog.stageText) }
+                        }
+                    },
+                )
+            }
+            if (myGen != discoveryGeneration.get()) return
+            if (report == null) {
+                stateStore.appendSystemEvent(
+                    "Mạng LAN",
+                    "-",
+                    "Đã kết thúc lượt quét nhanh (chưa thấy máy phản hồi trong mạng LAN — kiểm tra nguồn/dây mạng máy chấm công hoặc bấm + Thêm nhập IP).",
+                    EventSeverity.WARNING,
+                )
+                return
+            }
             val existing = configRepository.getConfig().devices
             val relocatedBySerial = report.relocatedDevices.associateBy { it.serialNumber }
             val updatedExisting = existing.map { dev ->
@@ -137,16 +177,20 @@ internal class DeviceDiscoveryCoordinator(
                 unpaired.isNotEmpty() ->
                     "Tìm thấy ${unpaired.size} máy Hikvision (${unpaired.joinToString { it.ip }}) — nhập mật khẩu thiết bị 1 lần trên Trạm trực để tự nối!" to EventSeverity.SUCCESS
                 else ->
-                    "Chưa thấy máy ở [$scanned] (${report.pingAliveCount} máy đáp Ping). Hệ thống sẽ tự dò lại." to EventSeverity.WARNING
+                    "Chưa thấy máy chấm công ở [$scanned]. Bạn có thể bấm + Thêm để nhập IP hoặc kiểm tra nguồn máy rồi bấm Dò LAN." to EventSeverity.WARNING
             }
             stateStore.appendSystemEvent("Mạng LAN", "-", msg, sev)
-        } catch (ce: CancellationException) {
-            throw ce
+        } catch (_: CancellationException) {
+            // Đã bấm Dừng quét -> thoát êm, mở khoá UI ngay ở finally
+            return
         } catch (t: Throwable) {
             stateStore.appendSystemEvent("Mạng LAN", "-", "Lỗi khi dò máy: ${t.message ?: t.javaClass.simpleName}", EventSeverity.ERROR)
         } finally {
-            stateStore.update { it.copy(isDiscovering = false, isBusy = false, statusHint = "") }
+            if (myGen == discoveryGeneration.get()) {
+                stateStore.update { it.copy(isDiscovering = false, isBusy = false, statusHint = "") }
+            }
         }
+        if (myGen != discoveryGeneration.get()) return
         val currentDevices = configRepository.getConfig().devices
         if (currentDevices.isNotEmpty()) {
             stateStore.syncConfiguredDevices(currentDevices)
@@ -161,6 +205,7 @@ internal class DeviceDiscoveryCoordinator(
     companion object {
         private const val MAX_DHCP_WAIT_MS = 4_000L
         private const val DHCP_POLL_STEP_MS = 400L
+        private const val MAX_DISCOVERY_DURATION_MS = 10_000L
         const val DEFAULT_DHCP_SETTLE_MS = 900L
     }
 }

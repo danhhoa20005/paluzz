@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,6 +65,8 @@ class AttendanceEngine(
     private val connManager = DeviceConnectionManager(configRepository, deviceGateway, connectDeviceUseCase, clearDeviceLogsUseCase, stateStore)
     private val startMutex = Mutex()
     private val deviceIoMutex = Mutex()
+    @Volatile
+    private var activeDiscoveryJob: Job? = null
 
     val state: StateFlow<EngineSnapshot> = stateStore.state
     private val _forceRelogin = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -143,12 +146,26 @@ class AttendanceEngine(
         connManager.connectAll { loopRunner.triggerHeartbeatAsync() }
         if (autoResumeIfConfigured) autoStartOnScannerConnected(enableAutoStartFlag = true)
     }
-    suspend fun autoDiscoverConnectAndReady(fromInternetRecovery: Boolean = false): Unit = withContext(Dispatchers.IO) { discoveryCoordinator.autoDiscoverConnectAndReady(fromInternetRecovery) }
+    suspend fun autoDiscoverConnectAndReady(fromInternetRecovery: Boolean = false): Unit = withContext(Dispatchers.IO) {
+        if (fromInternetRecovery) discoveryCoordinator.clearAutoDiscoverSuppression()
+        val job = scope.launch { discoveryCoordinator.autoDiscoverConnectAndReady(fromInternetRecovery) }
+        activeDiscoveryJob = job
+        job.join()
+    }
     suspend fun discoverDevicesInLan(autoResumeIfConfigured: Boolean = false): Unit = withContext(Dispatchers.IO) {
         if (autoResumeIfConfigured && !configRepository.getConfig().autoStartRunning) {
             configRepository.setAutoStartRunning(true)
         }
-        discoveryCoordinator.discoverDevicesInLan(autoResumeIfConfigured)
+        val job = scope.launch { discoveryCoordinator.discoverDevicesInLan(autoResumeIfConfigured) }
+        activeDiscoveryJob = job
+        job.join()
+    }
+
+    /** Dừng ngay lập tức tiến trình quét máy chấm công trong mạng LAN (0ms mở khoá toàn bộ nút bấm). */
+    fun stopDiscovery() {
+        discoveryCoordinator.cancelActiveDiscovery()
+        activeDiscoveryJob?.cancel()
+        activeDiscoveryJob = null
     }
 
     suspend fun switchAppMode(targetMode: AppMode): AppConfig = withContext(Dispatchers.IO) {

@@ -1,7 +1,7 @@
 {
-  "versionCode": 35,
-  "versionName": "2.19.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.19.0/ChamCong_DiemDanh_v2.19.0.apk",
-  "sha256": "d9f2e6c169be6479ea74cfbbb39d3ae02270835a12df35ce52908c48177e7951",
-  "notes": "Nâng cấp vận hành cố định 100% không chạm v2.19.0: Tự động cài đặt bản cập nhật OTA 4 tầng (Device Owner / Root / Android 12+ Unattended / Trợ năng tự xác nhận) mà không cần cầm Remote bấm tay, tự khởi động lại dịch vụ & kết nối máy quét vào thẳng chế độ Bắt đầu chấm công ngay sau khi cập nhật ngầm, và chống kẹt màn cấp quyền trên mọi dòng ROM Android TV Box."
+  "versionCode": 36,
+  "versionName": "2.19.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.19.1/ChamCong_DiemDanh_v2.19.1.apk",
+  "sha256": "640e3be88b6062dc0386a4af3cfe7c76593c0acb77ebeb9ec8deb807e0ace58f",
+  "notes": "Sửa lỗi khẩn v2.19.1: Khắc phục triệt để lỗi đơ/treo không dừng khi quét LAN không thấy máy chấm công (loại bỏ cơ chế fork 254 tiến trình ping hệ thống gây nghẽn CPU & Dispatchers.IO, đặt trần thời gian quét cứng 10 giây, bỏ vòng lặp tự quét lại mỗi 16 giây khi chưa có máy và thêm nút Dừng quét tức thì 0ms mở khoá toàn bộ giao diện)."
 }
