@@ -1,6 +1,7 @@
 package com.edusing.chamcongtvbox.service.web
 
 import android.content.Context
+import com.edusing.chamcongtvbox.BuildConfig
 import com.edusing.chamcongtvbox.domain.model.AppConfig
 import com.edusing.chamcongtvbox.domain.model.AppMode
 import com.edusing.chamcongtvbox.domain.model.DeviceConfig
@@ -86,7 +87,52 @@ internal class WebConsoleApiHandler(
     suspend fun handleAuthedWsRpc(method: String, path: String, query: String = "", rawBody: String = ""): WebHttpResponse =
         dispatchAuthed(method, path, query, rawBody)
 
+    fun buildLanIdentityJson(): JSONObject {
+        val cfg = configRepository.getConfig()
+        val snap = attendanceEngine.state.value
+        val centralSnap = centralClient?.state?.value
+        val lanIp = LocalWebConsoleServer.detectLanIpv4()
+        val resolvedPort = runCatching {
+            java.net.URI(snap.webConsoleUrl).port.takeIf { it in 1..65535 }
+        }.getOrNull() ?: 8080
+        val devId = centralSnap?.deviceId?.takeIf { it.isNotBlank() }
+            ?: "paluzz-${cfg.safeLocalHostName}"
+        val devName = centralSnap?.boxName?.takeIf { it.isNotBlank() }
+            ?: cfg.orgName.ifBlank { cfg.username }.ifBlank { "TV Box Chấm Công" }
+        val groupName = centralSnap?.groupName.orEmpty()
+        return JSONObject()
+            .put("ok", true)
+            .put("app", "Paluzz")
+            .put("appType", "PALUZZ")
+            .put("softwareKey", "PALUZZ_${cfg.mode.code}")
+            .put("softwareLabel", "Paluzz Chấm Công • ${cfg.mode.shortLabel}")
+            .put("protocol", 2)
+            .put("deviceId", devId)
+            .put("deviceName", devName)
+            .put("schoolGroup", groupName)
+            .put("ip", lanIp)
+            .put("port", resolvedPort)
+            .put("uniqueHostname", "${cfg.safeLocalHostName}.local")
+            .put("transport", if (snap.hasLanOrWifi) "LAN" else "NONE")
+            .put("internetConnected", snap.internetStatus.name == "ONLINE")
+            .put("currentScreen", if (snap.isRunning) "ATTENDANCE_24_7" else "ATTENDANCE_STOPPED")
+            .put("loginState", if (cfg.isLoggedIn) "LOGGED_IN" else "IDLE")
+            .put("loggedInUser", cfg.username)
+            .put("targetUrl", "https://${cfg.apiDomain}")
+            .put("mode", cfg.mode.code)
+            .put("modeLabel", cfg.mode.shortLabel)
+            .put("attendanceRunning", snap.isRunning)
+            .put("terminalsConnected", snap.connectedCount)
+            .put("terminalsTotal", snap.totalDeviceCount)
+            .put("totalCheckInsToday", snap.totalCheckInsToday)
+            .put("versionName", BuildConfig.VERSION_NAME)
+            .put("uptimeSeconds", ((System.currentTimeMillis() - startedAtMs) / 1000L).coerceAtLeast(0L))
+    }
+
     suspend fun handle(method: String, path: String, query: String = "", token: String?, rawBody: String): WebHttpResponse {
+        if (path == "/api/lan/identity" && method == "GET") {
+            return jsonOk(buildLanIdentityJson().toString())
+        }
         val effectiveToken = token?.takeIf { it.isNotBlank() } ?: WebConsoleHikvisionHandler.parseQuery(query)["token"]
         if (path == "/api/console-login" && method == "POST") return handleConsoleLogin(rawBody)
         val authCfg = configRepository.getConfig()

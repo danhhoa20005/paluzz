@@ -1,7 +1,7 @@
 {
-  "versionCode": 29,
-  "versionName": "2.14.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.14.0/ChamCong_DiemDanh_v2.14.0.apk",
-  "sha256": "62af4ee10f6b38de5dced88dd32bd05667f182ca389323e64b5c1317a39a8799",
-  "notes": "Tích hợp kết nối Server Trung Tâm dùng chung với cardreader (phân loại PALUZZ_BOX tách biệt), đặt tên riêng & nhóm phân loại thiết bị ngay trên màn hình TV/Web để chia nhóm và tích chọn từng máy theo tên, tự dò LAN UDP 53541, chống sập tuyệt đối (Server tắt vẫn trực chấm công 24/7, Server bật lại tự nối lại ngay), mở nguyên vẹn Web quản trị 5 phân khu xuyên Internet."
+  "versionCode": 30,
+  "versionName": "2.15.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.15.0/ChamCong_DiemDanh_v2.15.0.apk",
+  "sha256": "20582941b35d51ca45c18a408e977344ae44712681e3bc8b22eb7ee85c392fb5",
+  "notes": "Hỗ trợ định danh đa phần mềm trong cùng mạng LAN (/api/lan/identity) để hiển thị cấu trúc Nhánh Cây (Mạng LAN ▸ Máy IP ▸ Phần mềm) đồng bộ giữa CardReader Localhost (:8686) và Web Tổng (:9090), WebSocket 2 chiều thời gian thực và trực chấm công 24/7 chống sập."
 }
