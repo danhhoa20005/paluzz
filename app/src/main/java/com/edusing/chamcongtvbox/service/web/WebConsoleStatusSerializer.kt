@@ -165,6 +165,7 @@ internal object WebConsoleStatusSerializer {
                 container.loginUseCase,
             ),
             centralClient = container.centralClient,
+            activePortProvider = { container.activeWebConsolePort.takeIf { it in 1..65535 } ?: 8080 },
             onLocalHostChanged = onLocalHostChanged,
         )
 }

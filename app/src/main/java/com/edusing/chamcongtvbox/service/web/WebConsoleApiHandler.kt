@@ -39,6 +39,7 @@ internal class WebConsoleApiHandler(
     private val screenHandler: WebConsoleScreenHandler? = null,
     private val fullFeatureHelper: WebConsoleFullFeatureHelper? = null,
     private val centralClient: PaluzzCentralClient? = null,
+    private val activePortProvider: () -> Int = { 8080 },
     private val onLocalHostChanged: () -> Unit = {},
     private val auth: WebConsoleAuth = WebConsoleAuth(persistentSalt = WebConsoleAuth.loadOrCreateDeviceSalt(context)),
     private val startedAtMs: Long = System.currentTimeMillis(),
@@ -92,9 +93,9 @@ internal class WebConsoleApiHandler(
         val snap = attendanceEngine.state.value
         val centralSnap = centralClient?.state?.value
         val lanIp = LocalWebConsoleServer.detectLanIpv4()
-        val resolvedPort = runCatching {
-            java.net.URI(snap.webConsoleUrl).port.takeIf { it in 1..65535 }
-        }.getOrNull() ?: 8080
+        val resolvedPort = activePortProvider().takeIf { it in 1..65535 }
+            ?: runCatching { java.net.URI(snap.webConsoleUrl).port.takeIf { it in 1..65535 } }.getOrNull()
+            ?: 8080
         val devId = centralSnap?.deviceId?.takeIf { it.isNotBlank() }
             ?: "paluzz-${cfg.safeLocalHostName}"
         val devName = centralSnap?.boxName?.takeIf { it.isNotBlank() }

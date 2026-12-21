@@ -1,7 +1,7 @@
 {
-  "versionCode": 31,
-  "versionName": "2.16.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.16.0/ChamCong_DiemDanh_v2.16.0.apk",
-  "sha256": "1163660c3f43acbe4f04211314f67d460c3f0f04e41b84e018d853b2abc1b33d",
-  "notes": "Tự động cập nhật OTA kép từ GitHub (đối chiếu song song releases/version.json + GitHub Releases API mỗi 20 phút và ngay khi khôi phục mạng, xác minh SHA-256, tự cài âm thầm qua Device Owner / Root), định danh đa phần mềm cho Nhánh Cây LAN và WebSocket 2 chiều."
+  "versionCode": 32,
+  "versionName": "2.16.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.16.1/ChamCong_DiemDanh_v2.16.1.apk",
+  "sha256": "c54f7cdc3320c2c067f9a99b81db03efcb7bc6c6c98edf25032032e27137cd7c",
+  "notes": "Hoàn thiện rà soát v2.16.1: tự động khởi động lại ForegroundService sau khi tự cài đè APK (MY_PACKAGE_REPLACED), sửa chuyển tab Hệ Thống trên thanh trạng thái Web Tổng ở Web Console, chuẩn hóa cổng thực tế cho /api/lan/identity trong Nhánh Cây LAN và tự động cập nhật OTA kép từ GitHub."
 }

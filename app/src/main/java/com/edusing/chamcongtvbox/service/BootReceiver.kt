@@ -21,9 +21,12 @@ class BootReceiver : BroadcastReceiver() {
 
         val app = appCtx as? AttendanceTvApp ?: return
         val cfg = app.container.configRepository.getConfig()
-        if (cfg.autoStartOnBoot) {
-            AttendanceForegroundService.start(appCtx, fromBoot = true)
-            TvAutoBootHelper.launchMainActivitySafe(appCtx)
+        val isPackageReplaced = action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (cfg.autoStartOnBoot || isPackageReplaced) {
+            AttendanceForegroundService.start(appCtx, fromBoot = !isPackageReplaced)
+            if (cfg.autoStartOnBoot) {
+                TvAutoBootHelper.launchMainActivitySafe(appCtx)
+            }
         }
     }
 
