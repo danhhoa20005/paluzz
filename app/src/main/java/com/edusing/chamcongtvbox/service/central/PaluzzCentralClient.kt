@@ -743,7 +743,50 @@ internal class PaluzzCentralClient(
                 val pub = CentralConfigStore.normalizeSingleServerUrl(msg.optString("publicServerUrl", ""))
                 if (pub.isNotEmpty()) adoptServerPublicUrlIfAppropriate(pub)
             }
+
+            "rotate_device_id" -> {
+                val suggested = msg.optString("newDeviceId", "").trim()
+                rotateClonedDeviceIdentityAndReconnect(suggested, ws)
+            }
         }
+    }
+
+    private fun rotateClonedDeviceIdentityAndReconnect(suggestedId: String, ws: CentralWsConnection?) {
+        val cur = centralConfigProvider()
+        val oldId = cur.deviceId
+        val cleanSuggested = suggestedId.replace(Regex("[^a-zA-Z0-9_-]"), "").take(36)
+        val newId = if (cleanSuggested.length >= 6 && cleanSuggested != oldId) {
+            if (cleanSuggested.startsWith("paluzz_")) cleanSuggested else "paluzz_$cleanSuggested"
+        } else {
+            val rnd = ByteArray(6).also { secureRandom.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            "paluzz_$rnd"
+        }
+        val newTok = ByteArray(24).also { secureRandom.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val newPair = "${100 + secureRandom.nextInt(900)}-${100 + secureRandom.nextInt(900)}"
+        val saved = centralConfigUpdater {
+            it.copy(
+                deviceId = newId,
+                deviceToken = newTok,
+                pairingCode = newPair,
+                appliedRevision = 0,
+            )
+        }
+        _state.update {
+            it.copy(
+                deviceId = saved.deviceId,
+                pairingCode = saved.pairingCode,
+                appliedRevision = 0,
+                message = "Phát hiện TV Box nhân bản trùng mã '$oldId' -> đã tự tách sang mã độc lập '${saved.deviceId}' (Mã Box: ${saved.pairingCode}).",
+            )
+        }
+        attendanceEngine.appendLog(
+            "Server Trung Tâm",
+            "-",
+            "Phát hiện TV Box khác trùng mã '$oldId' (nhân bản ROM/dữ liệu) -> tự tách sang mã mới '${saved.deviceId}' (${saved.pairingCode})",
+            EventSeverity.WARNING,
+        )
+        ws?.closeQuietly()
+        wakeWorkerNow()
     }
 
     private suspend fun handleWebProxyTunnelRequest(msg: JSONObject): JSONObject {
@@ -787,6 +830,11 @@ internal class PaluzzCentralClient(
 
     private fun handleSyncResponseJson(serverUrl: String, transport: String, resp: JSONObject) {
         if (!resp.optBoolean("ok", false)) return
+        val reassignedId = resp.optString("reassignedDeviceId", "").trim()
+        if (reassignedId.length >= 6) {
+            rotateClonedDeviceIdentityAndReconnect(reassignedId, activeWs)
+            return
+        }
 
         val returnedToken = resp.optString("deviceToken", "").trim()
         val returnedCode = CentralConfigStore.sanitizePairingCode(resp.optString("pairingCode", ""))

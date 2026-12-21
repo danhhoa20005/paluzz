@@ -136,17 +136,11 @@ class CentralConfigStore(context: Context) {
         return runCatching { fallbackPrefs.getString(KEY_CENTRAL_JSON, null) }.getOrNull()
     }
 
-    private fun generateStableDeviceId(): String {
-        val androidId = runCatching {
-            Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
-        }.getOrNull()?.trim().orEmpty()
-        if (androidId.length >= 8 && androidId != "9774d56d682e549c") {
-            val digest = MessageDigest.getInstance("SHA-256").digest("paluzz|$androidId".toByteArray(Charsets.UTF_8))
-            val hex = digest.take(6).joinToString("") { "%02x".format(it) }
-            return "paluzz_$hex"
-        }
-        return "paluzz_${generateRandomHex(6)}"
-    }
+    /**
+     * Luôn sinh định danh ngẫu nhiên mật mã độc lập cho từng máy và lưu bền vững (TUYỆT ĐỐI không dẫn xuất từ ANDROID_ID
+     * vì các lô Android TV Box AOSP phổ thông xuất xưởng cùng bản ROM thường mang chung một ANDROID_ID!).
+     */
+    private fun generateStableDeviceId(): String = "paluzz_${generateRandomHex(6)}"
 
     private fun generateRandomHex(numBytes: Int): String {
         val bytes = ByteArray(numBytes)

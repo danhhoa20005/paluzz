@@ -1,7 +1,7 @@
 {
-  "versionCode": 32,
-  "versionName": "2.16.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.16.1/ChamCong_DiemDanh_v2.16.1.apk",
-  "sha256": "c54f7cdc3320c2c067f9a99b81db03efcb7bc6c6c98edf25032032e27137cd7c",
-  "notes": "Hoàn thiện rà soát v2.16.1: tự động khởi động lại ForegroundService sau khi tự cài đè APK (MY_PACKAGE_REPLACED), sửa chuyển tab Hệ Thống trên thanh trạng thái Web Tổng ở Web Console, chuẩn hóa cổng thực tế cho /api/lan/identity trong Nhánh Cây LAN và tự động cập nhật OTA kép từ GitHub."
+  "versionCode": 33,
+  "versionName": "2.17.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.17.0/ChamCong_DiemDanh_v2.17.0.apk",
+  "sha256": "747afd4a320f8662696edc7576a2de93c0e4450df434d0dae6e693e3c7e664d3",
+  "notes": "Nâng cấp toàn diện v2.17.0: Định danh mật mã ngẫu nhiên chống trùng ANDROID_ID trên các lô TV Box cùng ROM + tự tách Clone ID từ Web Tổng, tự thu gọn thông báo OTA sau 18s trên Box thường để không che bảng trực 24/7, cùng giao diện Cảnh báo sự cố Telegram/Webhook và Sao lưu mã hóa AES-256."
 }

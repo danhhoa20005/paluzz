@@ -685,6 +685,30 @@
           </div>
         </details>
       </div>
+
+      <!-- Phần D: Cảnh báo sự cố Telegram / Webhook & Sao lưu cấu hình mã hóa AES-256 -->
+      <div class="divider">
+        <div class="row sp">
+          <div>
+            <h3>Cảnh báo sự cố (Telegram / Webhook) &amp; Sao lưu cấu hình AES-256</h3>
+            <div class="sub">Tự báo tin nhắn khi rớt máy chấm công / cậy vỏ Hikvision và sao lưu toàn bộ cấu hình 3 chế độ</div>
+          </div>
+          <div class="row">
+            <button class="soft" type="button" onclick="exportEncryptedBackup()">💾 Xuất sao lưu (.json)</button>
+            <input id="pzBackupFile" type="file" accept=".json,application/json" class="hide" onchange="importEncryptedBackupFile(this)" />
+            <button class="ghost" type="button" onclick="document.getElementById('pzBackupFile').value='';document.getElementById('pzBackupFile').click()">📂 Khôi phục sao lưu</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;align-items:flex-end">
+          <label class="row sub" style="padding-bottom:10px"><input id="alOn" type="checkbox" /> Bật cảnh báo</label>
+          <label class="field" style="flex:1.2;min-width:170px"><span>Telegram Bot Token</span><input id="alTgTok" type="password" placeholder="123456:ABC-DEF..." /></label>
+          <label class="field" style="flex:0.8;min-width:130px"><span>Telegram Chat ID</span><input id="alTgChat" placeholder="-100123456789" /></label>
+          <label class="field" style="flex:1.2;min-width:180px"><span>Webhook URL (tùy chọn)</span><input id="alWebhook" placeholder="https://hooks..." /></label>
+          <label class="field" style="width:115px"><span>Báo rớt (phút)</span><input id="alMin" type="number" min="1" max="120" value="5" /></label>
+          <button type="button" onclick="saveAlertCfg()">Lưu cảnh báo</button>
+          <button class="ghost" type="button" onclick="testAlertCfg()">Gửi thử</button>
+        </div>
+      </div>
     </section>
 
   </div>
@@ -847,7 +871,7 @@ function connectConsoleWebSocket(){
   }catch(_){ consoleWsConnected = false; }
 }
 function showLogin(){disconnectConsoleWs();stopTvLoop();document.getElementById('loginBox').classList.remove('hide');document.getElementById('appBox').classList.add('hide');}
-function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');setSectionTab(activeSecTab);connectConsoleWebSocket();refresh();}
+function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');setSectionTab(activeSecTab);connectConsoleWebSocket();refresh();loadAlertCfg();}
 
 async function doConsoleLogin(){
   const pw=document.getElementById('pw').value;document.getElementById('loginErr').textContent='';
@@ -1312,6 +1336,60 @@ async function testServer(){
   document.getElementById('diagResult').textContent='Đang kiểm tra kết nối máy chủ Web...';
   try{const r=await api('/api/diagnostics/test-server','POST',{});document.getElementById('diagResult').textContent=r.message||r.error;}
   catch(e){document.getElementById('diagResult').textContent=e.message;}
+}
+async function loadAlertCfg(){
+  try{
+    const a=await api('/api/alerts/get');
+    if(!a||!a.ok) return;
+    document.getElementById('alOn').checked=!!a.enabled;
+    document.getElementById('alTgTok').value=a.telegramBotToken||'';
+    document.getElementById('alTgChat').value=a.telegramChatId||'';
+    document.getElementById('alWebhook').value=a.webhookUrl||'';
+    document.getElementById('alMin').value=a.offlineThresholdMin||5;
+  }catch(_){}
+}
+async function saveAlertCfg(){
+  await postAction('/api/alerts/save',{
+    enabled:document.getElementById('alOn').checked,
+    telegramBotToken:document.getElementById('alTgTok').value.trim(),
+    telegramChatId:document.getElementById('alTgChat').value.trim(),
+    webhookUrl:document.getElementById('alWebhook').value.trim(),
+    offlineThresholdMin:Number(document.getElementById('alMin').value)||5
+  });
+}
+async function testAlertCfg(){
+  await saveAlertCfg();
+  await postAction('/api/alerts/test',{});
+}
+async function exportEncryptedBackup(){
+  const pass = prompt('Nhập mật khẩu mã hóa tệp sao lưu AES-256 (bỏ trống = dùng mật khẩu tài khoản hiện tại):', '');
+  if(pass === null) return;
+  try{
+    const url='/api/backup/export?pass='+encodeURIComponent(pass)+'&token='+encodeURIComponent(token);
+    const res=await fetch(url,{headers:{'X-Console-Token':token}});
+    if(!res.ok){toast('Không xuất được sao lưu (HTTP '+res.status+')');return;}
+    const blob=await res.blob();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='paluzz_chamcong_backup_'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    toast('Đã xuất tệp sao lưu mã hóa AES-256!');
+  }catch(e){toast('Lỗi xuất sao lưu: '+e.message);}
+}
+function importEncryptedBackupFile(inp){
+  const f=inp&&inp.files&&inp.files[0]; if(!f) return;
+  const pass = prompt('Nhập mật khẩu giải mã tệp sao lưu (bỏ trống nếu dùng mật khẩu tài khoản hiện tại):', '');
+  if(pass === null) return;
+  const rd=new FileReader();
+  rd.onload=async ()=>{
+    try{
+      const r=await api('/api/backup/import','POST',{backupText:String(rd.result||''),passphrase:pass});
+      toast(r.message||r.error||'Đã xử lý tệp sao lưu');
+      if(r.ok){refresh();loadAlertCfg();}
+    }catch(e){toast('Lỗi khôi phục: '+e.message);}
+  };
+  rd.readAsText(f,'utf-8');
 }
 function switchMode(){postAction('/api/mode',{mode:document.getElementById('modeSel').value});}
 function remoteLogin(){

@@ -108,14 +108,21 @@ fun AutoUpdateCountdownDialog(
     onSnooze: () -> Unit,
 ) {
     val rel = updateState.availableRelease ?: return
-    var secondsLeft by remember(rel.versionCode) { mutableIntStateOf(4) }
+    val isSilentMode = updateState.installMode.isSilentCapable
+    var secondsLeft by remember(rel.versionCode, isSilentMode) { mutableIntStateOf(if (isSilentMode) 4 else 18) }
 
-    LaunchedEffect(rel.versionCode) {
+    LaunchedEffect(rel.versionCode, isSilentMode) {
         while (secondsLeft > 0) {
             delay(1_000L)
             secondsLeft--
         }
-        onInstallNow()
+        if (isSilentMode) {
+            onInstallNow()
+        } else {
+            // Trên TV Box thường không có Root / Device Owner: nếu sau 18s không có ai cầm Remote TV bấm "Cài ngay",
+            // tự động thu gọn về thanh thông báo xanh ở đầu màn hình để không mở hộp thoại hệ thống che bảng trực Chấm công 24/7!
+            onSnooze()
+        }
     }
 
     Dialog(onDismissRequest = onSnooze) {
@@ -156,7 +163,11 @@ fun AutoUpdateCountdownDialog(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.2.dp, color = AppColors.Green)
                     Text(
-                        text = if (secondsLeft > 0) "Tự mở trình cài đặt sau ${secondsLeft}s..." else "Đang mở trình cài đặt...",
+                        text = if (isSilentMode) {
+                            if (secondsLeft > 0) "Tự động cài đè âm thầm sau ${secondsLeft}s..." else "Đang cài đặt âm thầm..."
+                        } else {
+                            if (secondsLeft > 0) "Bấm 'Cài ngay' trên Remote TV (tự thu gọn về thanh trên sau ${secondsLeft}s để giữ màn hình trực)..." else "Đang thu gọn về thanh thông báo..."
+                        },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.GreenText,
