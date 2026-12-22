@@ -20,6 +20,8 @@ import android.provider.Settings
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import com.edusing.chamcongtvbox.data.local.AndroidApkInstaller
+import com.edusing.chamcongtvbox.domain.model.AppConfig
+import com.edusing.chamcongtvbox.presentation.MainActivity
 import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +74,7 @@ object SystemRebootAndBootBridge {
         "khoi dong lai",
         "restart",
         "reboot",
+        "reset",
     )
 
     private val REBOOT_CONFIRM_LABELS = setOf(
@@ -294,6 +297,23 @@ object SystemRebootAndBootBridge {
         }
     }
 
+    /**
+     * Tạo cấu hình khôi phục gốc trên TV Box Chấm Công (xóa tài khoản đơn vị & danh sách máy chấm cũ để chuyển điểm mới)
+     * nhưng BẢO TOÀN 100% cấu hình khởi động 24/7, tên miền Localhost mDNS và kết nối Web Tổng (`CentralConfigStore`).
+     */
+    internal fun buildFactoryResetPreservingCentralConfig(current: AppConfig): AppConfig = current.copy(
+        accountId = "",
+        orgName = "",
+        username = "",
+        password = "",
+        token = "",
+        devices = emptyList(),
+        savedAccounts = emptyList(),
+        autoStartOnBoot = true,
+        autoStartRunning = true,
+        autoUpdateEnabled = true,
+    )
+
     private fun executeRebootTierChainNow(appCtx: Context) {
         // Tầng 1: Device Owner chuẩn Android Enterprise (API 24+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner(appCtx)) {
@@ -307,7 +327,12 @@ object SystemRebootAndBootBridge {
         }
 
         // Tầng 2: Root `su` (Amlogic / Rockchip / Allwinner Android TV Box)
-        if (AndroidApkInstaller.runRootShellCommand("sync; svc power reboot || setprop sys.powerctl reboot || reboot", timeoutSec = 5L)) {
+        if (
+            AndroidApkInstaller.runRootShellCommand(
+                "sync; svc power reboot || setprop sys.powerctl reboot || /system/bin/reboot || reboot || am broadcast -a android.intent.action.REBOOT",
+                timeoutSec = 5L,
+            )
+        ) {
             return
         }
 
@@ -319,13 +344,13 @@ object SystemRebootAndBootBridge {
         }.getOrDefault(false)
         if (pmRebooted) return
 
-        // Tầng 4: Tự động mở Menu nguồn hệ thống & bấm "Khởi động lại" qua AccessibilityService
+        // Tầng 4: Tự động mở Menu nguồn hệ thống & bấm "Khởi động lại" qua AccessibilityService (kèm watchdog 6.5s chống kẹt bảng nguồn)
         val a11ySvc = TvRemoteAccessibilityService.instance
-        if (a11ySvc != null && armAndTriggerAccessibilityPowerReboot(a11ySvc)) {
+        if (a11ySvc != null && armAndTriggerAccessibilityPowerReboot(a11ySvc, appCtx)) {
             return
         }
 
-        // Tầng 5: Cold-Reset toàn bộ tiến trình + AlarmManager gọi dậy thẳng vào App sau 1.1s
+        // Tầng 5: Cold-Reset toàn bộ tiến trình + AlarmManager kép gọi dậy thẳng vào App sau ~1s
         scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 350L)
     }
 
@@ -348,18 +373,30 @@ object SystemRebootAndBootBridge {
 
     private fun scheduleExactColdRestartNow(appCtx: Context, waitBeforeKillMs: Long) {
         runCatching {
+            val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+            // Kênh 1: Broadcast tới BootReceiver để khởi động AttendanceForegroundService + giao diện
             val wakeIntent = Intent(appCtx, BootReceiver::class.java).apply {
                 setPackage(appCtx.packageName)
                 action = ACTION_FORCE_BOOT_INTO_APP
             }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            val pi = PendingIntent.getBroadcast(appCtx, 30901, wakeIntent, flags)
-            val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val triggerAt = SystemClock.elapsedRealtime() + 950L
+            val broadcastPi = PendingIntent.getBroadcast(appCtx, 30901, wakeIntent, flags)
+            val triggerBroadcastAt = SystemClock.elapsedRealtime() + 850L
+
+            // Kênh 2: PendingIntent.getActivity qua AlarmManager được Android 10–14 cấp đặc quyền mở thẳng lên tiền cảnh
+            val actIntent = Intent(appCtx, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            val activityPi = PendingIntent.getActivity(appCtx, 30902, actIntent, flags)
+            val triggerActivityAt = SystemClock.elapsedRealtime() + 1_150L
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am?.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+                am?.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerBroadcastAt, broadcastPi)
+                am?.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerActivityAt, activityPi)
             } else {
-                am?.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+                am?.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerBroadcastAt, broadcastPi)
+                am?.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerActivityAt, activityPi)
             }
         }
         TvAutoBootHelper.launchMainActivitySafe(appCtx)
@@ -396,15 +433,29 @@ object SystemRebootAndBootBridge {
     private fun isPowerMenuRebootArmed(): Boolean =
         SystemClock.elapsedRealtime() < powerMenuRebootArmedUntilElapsedMs
 
-    private fun armAndTriggerAccessibilityPowerReboot(service: AccessibilityService): Boolean {
-        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 12_000L
+    private fun armAndTriggerAccessibilityPowerReboot(service: AccessibilityService, appCtx: Context): Boolean {
+        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 6_500L
         lastPowerMenuClickElapsedMs = 0L
         mainHandler?.removeCallbacks(powerMenuPollRunnable)
         val opened = runCatching {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
         }.getOrDefault(false)
         if (opened) {
-            mainHandler?.postDelayed(powerMenuPollRunnable, 240L)
+            mainHandler?.postDelayed(powerMenuPollRunnable, 220L)
+            // Watchdog bảo hiểm 6.5s: nếu ROM TV Box không có nút "Khởi động lại" trên bảng nguồn,
+            // tự đóng bảng nguồn (BACK) để không bị treo che màn hình TV và chuyển sang Cold-Reset sạch tiến trình!
+            Thread {
+                runCatching { Thread.sleep(6_500L) }
+                powerMenuRebootArmedUntilElapsedMs = 0L
+                mainHandler?.removeCallbacks(powerMenuPollRunnable)
+                runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) }
+                runCatching { Thread.sleep(250L) }
+                scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 300L)
+            }.apply {
+                name = "Paluzz-PowerDialog-Watchdog"
+                isDaemon = true
+                start()
+            }
         } else {
             powerMenuRebootArmedUntilElapsedMs = 0L
         }

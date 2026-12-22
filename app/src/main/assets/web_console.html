@@ -695,7 +695,9 @@
           <button id="btnTvHome" type="button" onclick="toggleTvHome()">Đặt làm Màn hình chính TV</button>
           <button class="soft" type="button" onclick="postAction('/api/startup/bring-to-front');ensureTvViewerLive(true)">Đưa App lên màn hình TV</button>
           <button class="soft" type="button" onclick="confirmSystemRestartApp()">Reset nhanh App (3s)</button>
+          <button class="soft" type="button" onclick="confirmSystemResetPeripherals()">Reset kết nối Máy quét</button>
           <button class="err" type="button" onclick="confirmSystemRebootBox()">Khởi động lại Box &amp; Vào thẳng App</button>
+          <button class="ghost" type="button" onclick="confirmSystemFactoryResetApp()">Khôi phục gốc App</button>
           <button class="ghost" type="button" onclick="openPermOnTv('SYSTEM_SETTINGS')">Mở Cài đặt Android</button>
         </div>
       </div>
@@ -1990,6 +1992,15 @@ async function confirmSystemRestartApp(){
   const label = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle);
   if (!confirm('Reset nhanh toàn bộ tiến trình ứng dụng & mở thẳng lại màn hình Chấm công trên ' + label + ' (mất khoảng 2–3 giây)?')) return;
   await postAction('/api/system/restart-app', {});
+}
+async function confirmSystemResetPeripherals(){
+  await postAction('/api/system/reset-peripherals', {});
+}
+async function confirmSystemFactoryResetApp(){
+  const idInfo = resolveBoxIdentitySnapshot(lastStatus);
+  const label = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle);
+  if (!confirm('KHÔI PHỤC GỐC CẤU HÌNH ĐƠN VỊ TRÊN ' + label + '?\n\n• Xóa sạch tài khoản đơn vị cũ và danh sách máy chấm công trên Box.\n• VẪN GIỮ NGUYÊN định danh Box và kết nối về Web Tổng để nạp trường mới.')) return;
+  await postAction('/api/system/factory-reset-app', {});
 }
 async function confirmSystemRebootBox(){
   const idInfo = resolveBoxIdentitySnapshot(lastStatus);

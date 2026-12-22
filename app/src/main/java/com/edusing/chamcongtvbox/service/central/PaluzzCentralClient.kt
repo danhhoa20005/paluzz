@@ -111,6 +111,7 @@ internal class PaluzzCentralClient(
     private val readDeviceUsersUseCase: ReadDeviceUsersUseCase,
     private val deleteDeviceUsersUseCase: DeleteDeviceUsersUseCase,
     private val appUpdateCoordinator: AppUpdateCoordinator,
+    private val appContext: android.content.Context? = null,
     private val screenGatewayProvider: () -> RemoteScreenGateway? = { null },
     private val webConsoleProxyHandler: (suspend (method: String, path: String, query: String, rawBody: String) -> WebHttpResponse)? = null,
     private val dashboardHtmlProvider: () -> String = { "<html><body><h3>TV Box Cham Cong</h3></body></html>" },
@@ -1244,12 +1245,12 @@ internal class PaluzzCentralClient(
                     appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "reset_peripherals", "factory_reset_app" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "reset_peripherals", "factory_reset_app" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1361,9 +1362,12 @@ internal class PaluzzCentralClient(
                     configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
                 }
                 attendanceEngine.appendLog("Server Trung Tâm", "-", "Nhận lệnh Reset nhanh tiến trình App & mở thẳng lại giao diện", EventSeverity.WARNING)
-                val gateway = screenGatewayProvider()
-                val uiRes = gateway?.handleSystemAction("restart_app")
-                uiRes ?: (true to "Đã nhận lệnh Reset nhanh ứng dụng trên TV Box Chấm Công.")
+                val gateway = runCatching { screenGatewayProvider() }.getOrNull()
+                when {
+                    gateway != null -> gateway.handleSystemAction("restart_app")
+                    appContext != null -> com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestColdAppRestart(appContext)
+                    else -> true to "Đã nhận lệnh Reset nhanh ứng dụng trên TV Box Chấm Công."
+                }
             }
 
             "reboot_device" -> {
@@ -1373,18 +1377,61 @@ internal class PaluzzCentralClient(
                     configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
                 }
                 attendanceEngine.appendLog("Server Trung Tâm", "-", "Nhận lệnh khởi động lại hệ thống TV Box & vào thẳng App", EventSeverity.WARNING)
-                val gateway = screenGatewayProvider()
+                val gateway = runCatching { screenGatewayProvider() }.getOrNull()
                 val sysAct = if (lockHome) "reboot_device" else "reboot_device_keep_home"
-                val res = gateway?.handleSystemAction(sysAct)
-                res ?: (true to "Đã nhận lệnh khởi động lại hệ thống TV Box Chấm Công & tự vào thẳng App.")
+                when {
+                    gateway != null -> gateway.handleSystemAction(sysAct)
+                    appContext != null -> com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestRemoteSystemReboot(appContext, lockSystemHome = lockHome)
+                    else -> true to "Đã nhận lệnh khởi động lại hệ thống TV Box Chấm Công & tự vào thẳng App."
+                }
             }
 
             "set_system_home" -> {
                 val enable = inner.optBoolean("enabled", true)
-                val gateway = screenGatewayProvider()
-                val res = gateway?.handleSystemAction(if (enable) "set_system_home_on" else "set_system_home_off")
+                val gateway = runCatching { screenGatewayProvider() }.getOrNull()
+                val res = when {
+                    gateway != null -> gateway.handleSystemAction(if (enable) "set_system_home_on" else "set_system_home_off")
+                    appContext != null -> com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(appContext, enabled = enable)
+                    else -> true to (if (enable) "Đã khóa App làm Màn hình chính hệ thống TV Box." else "Đã mở khóa Màn hình chính hệ thống TV Box.")
+                }
                 pushImmediateStatusIfConnected()
-                res ?: (true to (if (enable) "Đã khóa App làm Màn hình chính hệ thống TV Box." else "Đã mở khóa Màn hình chính hệ thống TV Box."))
+                res
+            }
+
+            "reset_peripherals" -> {
+                attendanceEngine.stopDiscovery()
+                attendanceEngine.stopAttendance()
+                val cfg = configRepository.getConfig()
+                val savedPass = cfg.password.ifBlank {
+                    cfg.savedAccounts.firstOrNull { it.username.equals(cfg.username, ignoreCase = true) }?.password.orEmpty()
+                }
+                if (!cfg.isLoggedIn && cfg.username.isNotBlank() && savedPass.isNotBlank()) {
+                    runCatching { loginUseCase(cfg.username, savedPass, rememberAccount = true, customApiDomain = cfg.apiDomain) }
+                }
+                attendanceEngine.appendLog("Server Trung Tâm", "-", "Reset kết nối toàn bộ máy chấm công Hikvision/FK & khởi động lại phiên trực 24/7", EventSeverity.INFO)
+                asyncScope.launch {
+                    if (configRepository.getConfig().isLoggedIn) {
+                        attendanceEngine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
+                    }
+                    pushImmediateStatusIfConnected()
+                }
+                if (configRepository.getConfig().isLoggedIn) {
+                    true to "Đang khởi tạo lại toàn bộ kết nối máy chấm công Khuôn mặt/Vân tay và bật lại trực 24/7..."
+                } else {
+                    true to "Đã làm mới bộ quét LAN máy chấm công (TV Box chưa nạp tài khoản đơn vị)."
+                }
+            }
+
+            "factory_reset_app" -> {
+                attendanceEngine.stopDiscovery()
+                attendanceEngine.disconnectAllAndStop()
+                val cur = configRepository.getConfig()
+                val resetCfg = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.buildFactoryResetPreservingCentralConfig(cur)
+                configRepository.saveConfig(resetCfg)
+                cachedDeviceUsersReport = null
+                attendanceEngine.appendLog("Server Trung Tâm", "-", "Đã khôi phục gốc cấu hình đơn vị & máy chấm trên Box (giữ nguyên kết nối Web Tổng)", EventSeverity.WARNING)
+                pushImmediateStatusIfConnected()
+                true to "Đã xóa sạch tài khoản đơn vị & danh sách máy chấm cũ trên TV Box (vẫn giữ nguyên kết nối Web Tổng để cấu hình điểm mới)."
             }
 
             "switch_mode" -> {

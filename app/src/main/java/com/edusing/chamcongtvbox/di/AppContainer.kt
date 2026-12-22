@@ -239,6 +239,7 @@ class AppContainer(appContext: Context) {
         readDeviceUsersUseCase = readDeviceUsersUseCase,
         deleteDeviceUsersUseCase = deleteDeviceUsersUseCase,
         appUpdateCoordinator = appUpdateCoordinator,
+        appContext = appContext.applicationContext,
         screenGatewayProvider = { AndroidRemoteScreenGateway(appContext.applicationContext) },
         webConsoleProxyHandler = { method, path, query, rawBody ->
             activeApiHandler?.handleTrustedCentralRequest(method, path, query, rawBody)

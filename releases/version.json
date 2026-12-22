@@ -1,7 +1,7 @@
 {
-  "versionCode": 30006,
-  "versionName": "3.0.6",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.6/ChamCong_DiemDanh_v3.0.6.apk",
-  "sha256": "b98d985a6c289661a07901c49190f34b1c890688d1c0c6869c168b1bdd8c9429",
-  "notes": "PM Chấm công v3.0.6: Cơ chế Reset & Khởi động lại hệ thống TV Box từ xa đa tầng (Device Owner, Root, Trợ năng Power Menu, Cold Alarm) kèm can thiệp hệ thống khóa App làm Màn hình chính để vào thẳng App ngay khi vừa bật nguồn."
+  "versionCode": 30007,
+  "versionName": "3.0.7",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.7/ChamCong_DiemDanh_v3.0.7.apk",
+  "sha256": "1f547a76be94198b5910297e1d001b8845f7404c2f0bc73ce0b378bd2f6172dd",
+  "notes": "PM Chấm công v3.0.7: Hoàn thiện Hệ thống Reset 4 Cấp (Khởi động lại cứng TV Box trực tiếp qua appContext kể cả khi UI ở nền + Watchdog chống kẹt Menu Nguồn 6.5s, Cold Reset 3s qua AlarmManager kép, Reset kết nối Máy chấm công Hikvision/FK & Phiên trực 24/7, Khôi phục gốc App giữ kết nối Web Tổng)."
 }

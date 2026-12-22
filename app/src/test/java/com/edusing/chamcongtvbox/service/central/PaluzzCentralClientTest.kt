@@ -332,7 +332,7 @@ class PaluzzCentralClientTest {
             assertTrue(addHikCmd.optBoolean("ok"))
             assertTrue(cfgRepo.getConfig().devices.any { it.ip == "192.168.1.64" && it.isHikvision })
 
-            // 3b. Kiểm chứng bộ lệnh thống nhất CMIS (/api/devices/:key/commands): tap, relogin, home, check_update, reboot_device
+            // 3b. Kiểm chứng bộ lệnh thống nhất CMIS (/api/devices/:key/commands): tap, relogin, home, check_update, reboot_device, reset_peripherals
             for (cmisAct in listOf(
                 """{"action":"tap","x":0.6,"y":0.4}""",
                 """{"action":"relogin"}""",
@@ -351,6 +351,18 @@ class PaluzzCentralClientTest {
                 assertEquals("done", cmisRes.getJSONObject("command").getString("status"))
             }
             assertEquals(0.6f, lastTappedCoord.get()?.first ?: -1f, 0.01f)
+
+            // Kiểm chứng lệnh reset_peripherals và helper buildFactoryResetPreservingCentralConfig
+            val periphCmd = JSONObject(
+                httpPostJson(
+                    "http://127.0.0.1:$freePort/api/admin/devices/paluzz_e2etest01/command",
+                    """{"commandType":"reset_peripherals","payload":{}}""",
+                    adminToken,
+                ).second
+            )
+            assertTrue(periphCmd.optBoolean("ok"))
+            val resetSnap = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.buildFactoryResetPreservingCentralConfig(cfgRepo.getConfig())
+            assertTrue(!resetSnap.isLoggedIn && resetSnap.devices.isEmpty() && resetSnap.autoStartOnBoot && resetSnap.autoStartRunning)
 
             // 4. Kiểm tra đường hầm WebSocket Reverse-Proxy (/remote-console/paluzz_e2etest01/)
             val (htmlCode, tunneledHtml) = httpGet("http://127.0.0.1:$freePort/remote-console/paluzz_e2etest01/", adminToken)

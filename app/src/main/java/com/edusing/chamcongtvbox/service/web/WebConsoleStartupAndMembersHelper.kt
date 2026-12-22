@@ -34,6 +34,8 @@ internal class WebConsoleStartupAndMembersHelper(
         path == "/api/startup/tv-home" && method == "POST" -> handleToggleTvHome(rawBody)
         path == "/api/system/reboot" && method == "POST" -> handleSystemReboot(rawBody)
         path == "/api/system/restart-app" && method == "POST" -> handleSystemRestartApp()
+        path == "/api/system/reset-peripherals" && method == "POST" -> handleSystemResetPeripherals()
+        path == "/api/system/factory-reset-app" && method == "POST" -> handleSystemFactoryResetApp()
         path == "/api/startup/open-permission" && method == "POST" -> handleOpenPermission(rawBody)
         path == "/api/startup/bring-to-front" && method == "POST" -> {
             val ok = TvAutoBootHelper.launchMainActivitySafe(context)
@@ -103,6 +105,26 @@ internal class WebConsoleStartupAndMembersHelper(
         }
         val (ok, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestColdAppRestart(context, delayMs = 650L)
         return jsonOk(JSONObject().put("ok", ok).put("message", msg).toString())
+    }
+
+    private suspend fun handleSystemResetPeripherals(): WebHttpResponse {
+        attendanceEngine.stopDiscovery()
+        attendanceEngine.stopAttendance()
+        val cfg = configRepository.getConfig()
+        if (cfg.isLoggedIn) {
+            attendanceEngine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
+            return jsonOk(JSONObject().put("ok", true).put("message", "Đã khởi tạo lại kết nối toàn bộ máy chấm công & bật lại trực 24/7.").toString())
+        }
+        return jsonOk(JSONObject().put("ok", true).put("message", "Đã làm mới bộ quét máy chấm công (Box chưa đăng nhập tài khoản đơn vị).").toString())
+    }
+
+    private suspend fun handleSystemFactoryResetApp(): WebHttpResponse {
+        attendanceEngine.stopDiscovery()
+        attendanceEngine.disconnectAllAndStop()
+        val cur = configRepository.getConfig()
+        val resetCfg = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.buildFactoryResetPreservingCentralConfig(cur)
+        configRepository.saveConfig(resetCfg)
+        return jsonOk(JSONObject().put("ok", true).put("message", "Đã khôi phục gốc cấu hình đơn vị & máy chấm trên TV Box (vẫn giữ kết nối Web Tổng).").toString())
     }
 
     private fun handleOpenPermission(rawBody: String): WebHttpResponse {
