@@ -84,19 +84,20 @@ fun Kiosk24x7Overlay(
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var shiftStep by remember { mutableIntStateOf(0) }
     var exitFocused by remember { mutableStateOf(false) }
-    val exitScale by animateFloatAsState(targetValue = if (exitFocused) 1.04f else 1f, label = "kioskExitScale")
     val exitFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         if (ui.isTvDevice) runCatching { exitFocusRequester.requestFocus() }
+        var tick = 0
         while (true) {
-            delay(1_000L)
+            delay(15_000L)
             nowMs = System.currentTimeMillis()
-            if ((nowMs / 1_000L) % 60L == 0L) shiftStep = (shiftStep + 1) % 4
+            tick = (tick + 1) % 4
+            if (tick == 0) shiftStep = (shiftStep + 1) % 4
         }
     }
 
-    val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     val dateFmt = remember { SimpleDateFormat("dd/MM/yyyy", Locale.US) }
     val timeText = timeFmt.format(Date(nowMs))
     val dateText = "Ngày ${dateFmt.format(Date(nowMs))} • $brandSubtitle"
@@ -132,7 +133,6 @@ fun Kiosk24x7Overlay(
             Box(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
-                    .scale(exitScale)
                     .liquidGlassLayer(
                         shape = TammiRadii.buttonShape,
                         tier = LiquidGlassTier.CHROME,

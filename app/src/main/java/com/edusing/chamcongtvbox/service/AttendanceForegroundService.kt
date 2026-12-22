@@ -51,6 +51,9 @@ class AttendanceForegroundService : Service() {
 
         val container = (application as AttendanceTvApp).container
         val engine = container.attendanceEngine
+        serviceScope.launch(Dispatchers.IO) {
+            StartupPermissionsHelper.autoProvisionZeroTouchIfCapable(applicationContext)
+        }
         engine.startBackgroundMonitors()
         container.appUpdateCoordinator.startBackgroundLoop()
         ServiceEnhancementsObserver.attach(serviceScope, container)

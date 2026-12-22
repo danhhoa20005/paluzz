@@ -78,11 +78,7 @@ internal fun PhoneBottomNavigationBar(
                 .padding(TammiSpacing.xs),
         ) {
             val tabWidth = maxWidth / tabs.size
-            val lensOffset by animateDpAsState(
-                targetValue = tabWidth * safeIndex,
-                animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.76f, stiffness = 420f),
-                label = "phoneNavLensX",
-            )
+            val lensOffset = tabWidth * safeIndex
             Box(
                 modifier = Modifier
                     .offset(x = lensOffset)
@@ -162,33 +158,23 @@ internal fun TvSideNavigationRail(
             HorizontalDivider(color = AppColors.Border.copy(alpha = 0.75f))
             Spacer(Modifier.height(TammiSpacing.md))
 
-            val lensOffsetY by animateDpAsState(
-                targetValue = (itemHeight + itemGap) * safeIndex,
-                animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 420f),
-                label = "tvNavLensY",
-            )
+            val lensOffsetY = (itemHeight + itemGap) * safeIndex
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .offset(y = lensOffsetY)
                         .fillMaxWidth()
                         .height(itemHeight)
-                        .stainedLiquidGlass(shape = itemShape, baseColor = AppColors.Primary, shadowElevation = 8.dp),
+                        .stainedLiquidGlass(shape = itemShape, baseColor = AppColors.Primary, shadowElevation = 0.dp),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(itemGap), modifier = Modifier.fillMaxWidth()) {
                     tabs.forEachIndexed { idx, label ->
                         val isSel = idx == safeIndex
                         var focused by remember { mutableStateOf(false) }
-                        val scale by animateFloatAsState(
-                            targetValue = if (focused && !reducedMotion) 1.03f else 1f,
-                            animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.74f, stiffness = 480f),
-                            label = "tvTabScale",
-                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(itemHeight)
-                                .scale(scale)
                                 .clip(itemShape)
                                 .then(if (!isSel) Modifier.background(AppColors.SurfaceSubtle) else Modifier)
                                 .onFocusChanged { focused = it.isFocused }

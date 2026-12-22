@@ -79,6 +79,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
         InAppWindowBridge.attachActivity(this)
         observeMediaProjectionRequests()
         enableEdgeToEdge(
@@ -101,8 +103,9 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding()) {
                         val snap = perms ?: StartupPermissionsHelper.evaluate(this@MainActivity)
                         val cfgNow = container.configRepository.getConfig()
-                        // Box đã cấu hình tài khoản, Device Owner hoặc đã xác nhận bỏ qua mục ROM thiếu sẽ vào thẳng trực 24/7 không bao giờ bị chặn sau khởi động lại / OTA
-                        val skipGate = cfgNow.isLoggedIn ||
+                        // Zero-Touch TV Box: trên Android TV Box (isTv = true) luôn vào thẳng ứng dụng & kết nối hệ sinh thái CMIS 0 cần cầm Remote!
+                        val skipGate = isTv ||
+                            cfgNow.isLoggedIn ||
                             (cfgNow.rememberAccount && cfgNow.username.isNotBlank()) ||
                             StartupPermissionsHelper.isSetupBypassed(this@MainActivity) ||
                             remember { AndroidApkInstaller(this@MainActivity).isDeviceOwner() }
@@ -132,6 +135,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
         InAppWindowBridge.attachActivity(this)
         TvAutoBootHelper.setAppInForeground(true)
         refreshStartupPermissions()
@@ -209,6 +214,7 @@ private fun AttendanceTvRoot(container: AppContainer, onMoveToBackground: () -> 
     val uiScope = rememberCoroutineScope()
     val engineSnap by container.attendanceEngine.state.collectAsStateWithLifecycle()
     val updateSnap by container.appUpdateCoordinator.state.collectAsStateWithLifecycle()
+    val centralSnap by container.centralClient.state.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf<AppScreen>(if (container.configRepository.getConfig().isLoggedIn) AppScreen.Shell else AppScreen.Login()) }
     var suppressAutoLogin by remember { mutableStateOf(false) }
     var subScreenCounter by remember { mutableIntStateOf(1) }
@@ -233,7 +239,13 @@ private fun AttendanceTvRoot(container: AppContainer, onMoveToBackground: () -> 
             LaunchedEffect(vm) {
                 vm.loginSuccessEvent.collect { suppressAutoLogin = false; screen = AppScreen.Shell }
             }
-            LoginScreen(viewModel = vm, webConsoleUrl = engineSnap.webConsoleUrl)
+            LoginScreen(
+                viewModel = vm,
+                webConsoleUrl = engineSnap.webConsoleUrl,
+                centralPairingCode = centralSnap.pairingCode,
+                centralConnected = centralSnap.connected,
+                centralServerLabel = centralSnap.activeServerUrl.ifBlank { "cmis.io.vn" },
+            )
         }
 
         AppScreen.Shell -> AppShellScaffold(

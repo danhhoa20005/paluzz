@@ -1,12 +1,8 @@
 package com.edusing.chamcongtvbox.presentation.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -37,13 +32,11 @@ import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassTier
 import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 import com.edusing.chamcongtvbox.presentation.theme.liquidGlassLayer
-import com.edusing.chamcongtvbox.presentation.theme.rememberReducedMotion
 import com.edusing.chamcongtvbox.presentation.theme.stainedLiquidGlass
 import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
 
 /**
- * Nút chính **Stained Liquid Glass 3D** thuần chữ chuẩn WCAG 2.2 AAA + TalkBack + TV D-Pad:
- * đàn hồi spring mượt khi nhấn & thích ứng tự động Sáng/Tối.
+ * Nút chính phẳng siêu nhẹ (0 animation lò xo, 0 scale/shadow) tối ưu cho TV Box D-Pad 24/7.
  */
 @Composable
 fun TvActionButton(
@@ -56,42 +49,25 @@ fun TvActionButton(
     contentColor: Color = Color.White,
     onDarkSurface: Boolean = false,
 ) {
-    val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
-
-    val targetScale = when {
-        !enabled || reducedMotion -> 1f
-        pressed -> 0.965f
-        focused -> 1.03f
-        else -> 1f
-    }
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 520f),
-        label = "btnSpringScale",
-    )
 
     val surfaceMod = when {
         !enabled -> Modifier.clip(TammiRadii.buttonShape).background(AppColors.SurfaceMuted)
         containerColor == Color.White -> Modifier.liquidGlassLayer(
             shape = TammiRadii.buttonShape,
             tier = LiquidGlassTier.CHROME,
-            tintOverride = Color.White.copy(alpha = 0.95f),
-            shadowElevation = if (compact) 8.dp else 12.dp,
+            tintOverride = Color.White,
         )
         else -> Modifier.stainedLiquidGlass(
             shape = TammiRadii.buttonShape,
             baseColor = containerColor,
-            shadowElevation = if (compact) 8.dp else 12.dp,
         )
     }
 
     Box(
         modifier = modifier
             .heightIn(min = if (compact) 44.dp else TammiSpacing.touchMin)
-            .scale(scale)
             .alpha(if (enabled) 1f else 0.56f)
             .then(surfaceMod)
             .onFocusChanged { focused = it.isFocused }
@@ -112,7 +88,7 @@ fun TvActionButton(
     }
 }
 
-/** Nút phụ **Chrome Liquid Glass 3D** (kính trong mờ khúc xạ 45°, tự nâng sáng chữ trên Dark Mode chuẩn AAA). */
+/** Nút phụ phẳng siêu nhẹ (0 animation, tương phản AAA). */
 @Composable
 fun TammiOutlinedButton(
     text: String,
@@ -124,22 +100,8 @@ fun TammiOutlinedButton(
     borderColor: Color? = null,
     onDarkSurface: Boolean = false,
 ) {
-    val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
-
-    val targetScale = when {
-        !enabled || reducedMotion -> 1f
-        pressed -> 0.965f
-        focused -> 1.03f
-        else -> 1f
-    }
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 520f),
-        label = "outBtnSpringScale",
-    )
 
     val effectiveTextColor = when {
         !enabled -> AppColors.Muted
@@ -153,21 +115,18 @@ fun TammiOutlinedButton(
             tier = LiquidGlassTier.CHROME,
             tintOverride = Color.White.copy(alpha = 0.18f),
             borderOverride = Color.White.copy(alpha = 0.42f),
-            shadowElevation = 4.dp,
         )
         else -> Modifier.liquidGlassLayer(
             shape = TammiRadii.buttonShape,
             tier = LiquidGlassTier.CHROME,
-            tintOverride = Color.White.copy(alpha = 0.94f),
+            tintOverride = Color.White,
             borderOverride = borderColor ?: AppColors.Border,
-            shadowElevation = if (compact) 4.dp else 8.dp,
         )
     }
 
     Box(
         modifier = modifier
             .heightIn(min = if (compact) 44.dp else TammiSpacing.touchMin)
-            .scale(scale)
             .alpha(if (enabled) 1f else 0.56f)
             .then(glassMod)
             .onFocusChanged { focused = it.isFocused }
@@ -188,7 +147,7 @@ fun TammiOutlinedButton(
     }
 }
 
-/** Chip lọc viên thuốc **Liquid Glass 3D** thay thế hoàn toàn `FilterChip` mặc định (đồng bộ Daylight & Midnight). */
+/** Chip lọc viên thuốc phẳng siêu nhẹ (0 animation). */
 @Composable
 fun LiquidGlassChip(
     label: String,
@@ -199,32 +158,23 @@ fun LiquidGlassChip(
     selectedColor: Color = AppColors.Primary,
     unselectedLabelColor: Color = AppColors.Text,
 ) {
-    val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
 
-    val scale by animateFloatAsState(
-        targetValue = if (!enabled || reducedMotion) 1f else if (pressed) 0.96f else if (focused) 1.03f else 1f,
-        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.74f, stiffness = 520f),
-        label = "chipScale",
-    )
     val surfaceMod = if (selected) {
-        Modifier.stainedLiquidGlass(shape = CircleShape, baseColor = selectedColor, shadowElevation = 8.dp)
+        Modifier.stainedLiquidGlass(shape = CircleShape, baseColor = selectedColor)
     } else {
         Modifier.liquidGlassLayer(
             shape = CircleShape,
             tier = LiquidGlassTier.CHROME,
-            tintOverride = Color.White.copy(alpha = 0.94f),
+            tintOverride = Color.White,
             borderOverride = AppColors.Border,
-            shadowElevation = 4.dp,
         )
     }
 
     Box(
         modifier = modifier
             .heightIn(min = 40.dp)
-            .scale(scale)
             .alpha(if (enabled) 1f else 0.55f)
             .then(surfaceMod)
             .onFocusChanged { focused = it.isFocused }

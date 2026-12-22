@@ -42,7 +42,13 @@ import com.edusing.chamcongtvbox.presentation.theme.rememberDeviceUiSpec
  * - **Điện thoại**: Thẻ tiêu đề 3D theo màu chế độ → Thanh chuyển 3 chế độ → Form đăng nhập → Tài khoản đã lưu.
  */
 @Composable
-fun LoginScreen(viewModel: LoginViewModel, webConsoleUrl: String = "") {
+fun LoginScreen(
+    viewModel: LoginViewModel,
+    webConsoleUrl: String = "",
+    centralPairingCode: String = "",
+    centralConnected: Boolean = false,
+    centralServerLabel: String = "cmis.io.vn",
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val ui = rememberDeviceUiSpec()
 
@@ -75,7 +81,9 @@ fun LoginScreen(viewModel: LoginViewModel, webConsoleUrl: String = "") {
                     } else {
                         LoginHeroPanel(mode = state.activeMode, title = state.title, orgLabel = state.orgLabel)
                     }
-                    if (webConsoleUrl.isNotBlank()) WebLanSetupHintCard(webConsoleUrl)
+                    if (webConsoleUrl.isNotBlank() || centralPairingCode.isNotBlank()) {
+                        WebLanSetupHintCard(webConsoleUrl, centralPairingCode, centralConnected, centralServerLabel)
+                    }
                 }
                 LoginFormCard(
                     state = state,
@@ -104,17 +112,30 @@ fun LoginScreen(viewModel: LoginViewModel, webConsoleUrl: String = "") {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (webConsoleUrl.isNotBlank()) WebLanSetupHintCard(webConsoleUrl)
+                if (webConsoleUrl.isNotBlank() || centralPairingCode.isNotBlank()) {
+                    WebLanSetupHintCard(webConsoleUrl, centralPairingCode, centralConnected, centralServerLabel)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WebLanSetupHintCard(url: String) {
+private fun WebLanSetupHintCard(
+    url: String,
+    pairingCode: String = "",
+    centralConnected: Boolean = false,
+    centralServerLabel: String = "cmis.io.vn",
+) {
     TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(TammiSpacing.md)) {
-        Text("Điều khiển & Đăng nhập từ xa qua Web LAN", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.Text)
-        Text("$url  •  Mã mặc định: 1234", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
+        val statusLabel = if (centralConnected) "Đã nối CMIS ($centralServerLabel)" else "Tự nối hệ sinh thái CMIS ($centralServerLabel)"
+        val codePart = if (pairingCode.isNotBlank()) " • Mã Box: $pairingCode" else ""
+        Text("🌐 $statusLabel$codePart", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.PrimaryText)
+        if (url.isNotBlank()) {
+            Text("LAN: $url • Mã: 1234 • Cắm điện tự nhận cấu hình từ xa", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = AppColors.TextSecondary)
+        } else {
+            Text("Cắm điện & mạng là tự nhận tài khoản và máy chấm công từ xa (0 cần Remote)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary)
+        }
     }
 }
 

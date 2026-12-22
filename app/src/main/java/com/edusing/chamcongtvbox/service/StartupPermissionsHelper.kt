@@ -164,6 +164,55 @@ object StartupPermissionsHelper {
         }
     }
 
+    /**
+     * Tự động cấp trọn bộ quyền vận hành 24/7 không chạm (Zero-Touch Setup) ngay khi mở máy
+     * trên các dòng TV Box có sẵn Root `su` hoặc Device Owner — cắm điện là dùng ngay, 0 cần cầm Remote TV!
+     */
+    fun autoProvisionZeroTouchIfCapable(context: Context) {
+        val appCtx = context.applicationContext
+        val pkg = appCtx.packageName
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching {
+                val dpm = appCtx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+                if (dpm?.isDeviceOwnerApp(pkg) == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val adminComp = android.content.ComponentName(appCtx, TvDeviceAdminReceiver::class.java)
+                    dpm.setPermissionGrantState(
+                        adminComp,
+                        pkg,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                        android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+                    )
+                }
+            }
+        }
+        val hasSu = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { p ->
+            runCatching { java.io.File(p).let { it.exists() && it.canExecute() } }.getOrDefault(false)
+        }
+        if (!hasSu) return
+        runCatching {
+            val a11yComp = "$pkg/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
+            val curServices = runCatching {
+                Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            }.getOrDefault("")
+            val nextServices = when {
+                curServices.contains(a11yComp) -> curServices
+                curServices.isBlank() -> a11yComp
+                else -> "$curServices:$a11yComp"
+            }
+            val cmds = buildString {
+                append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
+                append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
+                append("appops set $pkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    append("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; ")
+                }
+                append("settings put secure enabled_accessibility_services '$nextServices' >/dev/null 2>&1; ")
+                append("settings put secure accessibility_enabled 1 >/dev/null 2>&1")
+            }
+            Runtime.getRuntime().exec(arrayOf("su", "-c", cmds)).waitFor(4, java.util.concurrent.TimeUnit.SECONDS)
+        }
+    }
+
     /** Mở màn hình bỏ giới hạn pin (hỗ trợ Oppo/Realme/OnePlus và mọi máy Android 6–15). */
     @SuppressLint("BatteryLife")
     fun openBatteryOptimizationSettings(context: Context) {

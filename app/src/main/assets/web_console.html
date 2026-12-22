@@ -24,7 +24,7 @@
     --danger:#b91c1c;
     --danger-bg:#fef2f2;
     --danger-line:#f5c2c7;
-    --shadow:0 8px 24px rgba(0,0,0,.05);
+    --shadow:none;
     --r:16px;
   }
   *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -52,8 +52,9 @@
   .metric-item{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--sub)}
   .metric-item b{font-size:16px;color:var(--pri-tx);font-variant-numeric:tabular-nums}
 
-  /* Thanh chia khu chức năng rõ ràng */
-  .nav-tabs{position:sticky;top:10px;z-index:40;display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:14px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,0,0,.05)}
+  /* Thanh chia khu chức năng rõ ràng (0-Animation / 0-Blur nhẹ tuyệt đối) */
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .nav-tabs{position:sticky;top:10px;z-index:40;display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:14px;background:#ffffff;border:1px solid var(--border)}
   button.nav-tab{background:transparent;color:var(--sub);border:1px solid transparent;box-shadow:none;min-height:38px;padding:7px 15px;border-radius:10px;font-weight:600;font-size:13.5px;white-space:nowrap}
   button.nav-tab:hover:not(:disabled){background:var(--surface-2);color:var(--pri-tx);border-color:transparent}
   button.nav-tab.active,button.nav-tab.active:hover:not(:disabled){background:var(--pri);color:#ffffff;border-color:var(--pri)}
@@ -64,9 +65,7 @@
   button.seg-btn:hover:not(:disabled){color:var(--pri-tx);background:var(--hover)}
   button.seg-btn.active,button.seg-btn.active:hover:not(:disabled){background:var(--pri);color:#ffffff;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 
-  @keyframes paneIn{from{opacity:0;filter:blur(2px);transform:translateY(3px)}to{opacity:1;filter:blur(0);transform:translateY(0)}}
-  .tab-pane{animation:paneIn .18s cubic-bezier(.16,1,.3,1)}
-  @media(prefers-reduced-motion:reduce){.tab-pane{animation:none}}
+  .tab-pane{animation:none}
 
   /* Nhãn trạng thái */
   .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong);font-variant-numeric:tabular-nums}
@@ -75,9 +74,8 @@
   .pill.err{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
 
   /* Nút bấm & Ô nhập */
-  button{border:1px solid var(--pri);border-radius:10px;padding:8px 14px;min-height:38px;font-weight:600;font-size:13px;cursor:pointer;background:var(--pri);color:#ffffff;transition:background .14s ease,border-color .14s ease,transform .1s ease}
+  button{border:1px solid var(--pri);border-radius:10px;padding:8px 14px;min-height:38px;font-weight:600;font-size:13px;cursor:pointer;background:var(--pri);color:#ffffff}
   button:hover:not(:disabled){background:var(--pri-dark);border-color:var(--pri-dark)}
-  button:active:not(:disabled){transform:scale(.98)}
   button.soft{background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong)}
   button.soft:hover:not(:disabled){background:#d9e8ff}
   button.ghost{background:#ffffff;color:var(--sub);border:1px solid var(--border)}
@@ -118,11 +116,9 @@
   .tv-node.focused{border:2px solid #38bdf8;background:rgba(56,189,248,.18);z-index:4}
   .tv-node.switch-on{border-color:#0ea5e9;background:rgba(14,165,233,.16)}
   .tv-node.input-el{border-color:#60a5fa;background:rgba(96,165,250,.16)}
-  .tv-node-tip{position:absolute;left:0;bottom:calc(100% + 4px);max-width:240px;padding:3px 8px;border-radius:6px;background:#091e3a;color:#ffffff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transition:opacity .12s ease;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+  .tv-node-tip{position:absolute;left:0;bottom:calc(100% + 4px);max-width:240px;padding:3px 8px;border-radius:6px;background:#091e3a;color:#ffffff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0}
   .tv-node:hover .tv-node-tip,.tv-node:focus-visible .tv-node-tip{opacity:1}
-  .tv-ripple{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2px solid #38bdf8;background:rgba(56,189,248,.30);pointer-events:none;animation:tvRip .45s cubic-bezier(.16,1,.3,1) forwards}
-  .tv-ripple.hold{border-color:#ffffff;background:rgba(11,94,215,.40);width:40px;height:40px;margin:-20px 0 0 -20px}
-  @keyframes tvRip{0%{transform:scale(.35);opacity:1}100%{transform:scale(1.65);opacity:0}}
+  .tv-ripple{display:none!important}
   .tv-hud{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(9,30,58,.82);color:#f0f6ff;font-size:11.5px;font-weight:600;pointer-events:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tv-dock{border-left:1px solid var(--line);padding-left:18px;display:flex;flex-direction:column;gap:12px}
   @media(max-width:860px){.tv-dock{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
@@ -639,10 +635,15 @@
           <span class="pill soft" id="centralStatePill">Tự dò LAN</span>
         </div>
         <div class="row" style="margin-top:10px;align-items:flex-end">
-          <label class="field" style="flex:2;min-width:220px"><span>Địa chỉ Server Trung Tâm (trống = tự dò LAN UDP 53541)</span><input id="cSrvUrl" placeholder="VD: https://chamcong.tenmien.com hoặc 192.168.1.50:9090" /></label>
+          <label class="field" style="flex:2;min-width:220px"><span>Địa chỉ Server Trung Tâm CMIS (trống = tự dò LAN UDP &amp; mDNS cmis.local)</span><input id="cSrvUrl" placeholder="VD: https://cmis.io.vn hoặc cmis.local:9090" /></label>
           <label class="field" style="flex:1;min-width:160px"><span>Tên hiển thị Box</span><input id="cBoxName" placeholder="VD: TV Box Cổng Chính" /></label>
           <label class="field" style="flex:1;min-width:140px"><span>Nhóm / Cơ sở</span><input id="cGroupName" placeholder="VD: Trường / Cơ quan" /></label>
           <button type="button" onclick="saveCentralCfg()">Lưu &amp; Kết nối</button>
+        </div>
+        <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+          <button class="ghost" type="button" style="font-size:12px;padding:5px 10px" onclick="document.getElementById('cSrvUrl').value='https://cmis.io.vn';centralDirty=true">🌐 Điền nhanh: https://cmis.io.vn</button>
+          <button class="ghost" type="button" style="font-size:12px;padding:5px 10px" onclick="document.getElementById('cSrvUrl').value='http://cmis.local:9090';centralDirty=true">🏠 LAN: cmis.local:9090</button>
+          <button class="ghost" type="button" style="font-size:12px;padding:5px 10px" onclick="document.getElementById('cSrvUrl').value='';centralDirty=true">📡 Tự dò LAN tự động</button>
         </div>
       </div>
 

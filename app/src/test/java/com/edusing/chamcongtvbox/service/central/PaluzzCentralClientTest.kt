@@ -74,12 +74,27 @@ class PaluzzCentralClientTest {
             "http://192.168.1.50:9090, https://chamcong.tenmien.com",
             CentralConfigStore.normalizeServerUrlList("192.168.1.50:9090; wss://chamcong.tenmien.com/ "),
         )
+        assertEquals("https://cmis.io.vn", CentralConfigStore.normalizeSingleServerUrl("cmis.io.vn"))
+        assertEquals("https://cmis.io.vn", CentralConfigStore.normalizeSingleServerUrl("wss://cmis.io.vn/ws/device?x=1"))
+        assertEquals("http://cmis.local:9090", CentralConfigStore.normalizeSingleServerUrl("cmis.local"))
+        assertEquals("http://192.168.1.28:9090", CentralConfigStore.normalizeSingleServerUrl("192.168.1.28"))
         assertEquals("482-915", CentralConfigStore.sanitizePairingCode("482915"))
+        assertEquals("https://cmis.io.vn", CentralConfigStore.DEFAULT_ECOSYSTEM_CENTRAL_URL)
+        assertTrue(CentralConfigStore.isExplicitLanOnlyServerSetting("local"))
+        assertTrue(CentralConfigStore.isExplicitLanOnlyServerSetting("LAN"))
+        org.junit.Assert.assertFalse(CentralConfigStore.isExplicitLanOnlyServerSetting(""))
+        assertTrue(CentralConfigStore.splitCandidateUrls("local").isEmpty())
 
         val binary = ByteArray(257) { idx -> (idx * 37 and 0xFF).toByte() }
         val encoded = PaluzzCentralClient.encodeBase64(binary)
         val decoded = PaluzzCentralClient.decodeBase64(encoded)
         assertArrayEquals(binary, decoded)
+
+        // Kiểm chứng Composite SSL Factory (System CA + ISRG Root X1) & mDNS cmis.local codec
+        val sslFactory = PaluzzCentralClient.getCompositeSslSocketFactory()
+        org.junit.Assert.assertNotNull(sslFactory)
+        val mac = PaluzzCentralClient.detectHardwareMacAddress("paluzz_test_01")
+        assertTrue(mac.matches(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")))
     }
 
     @Test
@@ -300,6 +315,26 @@ class PaluzzCentralClientTest {
             )
             assertTrue(addHikCmd.optBoolean("ok"))
             assertTrue(cfgRepo.getConfig().devices.any { it.ip == "192.168.1.64" && it.isHikvision })
+
+            // 3b. Kiểm chứng bộ lệnh thống nhất CMIS (/api/devices/:key/commands): tap, relogin, home, check_update, reboot_device
+            for (cmisAct in listOf(
+                """{"action":"tap","x":0.6,"y":0.4}""",
+                """{"action":"relogin"}""",
+                """{"action":"home"}""",
+                """{"action":"check_update"}""",
+                """{"action":"reboot_device"}""",
+            )) {
+                val cmisRes = JSONObject(
+                    httpPostJson(
+                        "http://127.0.0.1:$freePort/api/devices/paluzz_e2etest01/commands",
+                        cmisAct,
+                        adminToken,
+                    ).second
+                )
+                assertTrue("CMIS command $cmisAct phải trả ok=true", cmisRes.optBoolean("ok"))
+                assertEquals("done", cmisRes.getJSONObject("command").getString("status"))
+            }
+            assertEquals(0.6f, lastTappedCoord.get()?.first ?: -1f, 0.01f)
 
             // 4. Kiểm tra đường hầm WebSocket Reverse-Proxy (/remote-console/paluzz_e2etest01/)
             val (htmlCode, tunneledHtml) = httpGet("http://127.0.0.1:$freePort/remote-console/paluzz_e2etest01/", adminToken)

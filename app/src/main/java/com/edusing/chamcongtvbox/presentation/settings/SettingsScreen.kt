@@ -200,7 +200,7 @@ private fun AdvancedSettingsAccordion(state: SettingsUiState, viewModel: Setting
             Text(text = if (expanded) "Thu gọn" else "Mở", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = AppColors.PrimaryText)
         }
 
-        AnimatedVisibility(visible = expanded) {
+        if (expanded) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = TammiSpacing.md), verticalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
                 AutoPushCustomSlotSection(state, viewModel)
                 HorizontalDivider(color = AppColors.Border.copy(alpha = 0.5f))

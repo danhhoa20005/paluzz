@@ -203,14 +203,8 @@ private fun openWifiQuickPanel(context: Context) {
 }
 
 @Composable
-private fun HeroStatusDot(color: Color, sizeDp: Int, pulse: Boolean) {
-    val haloScale = if (!pulse) 1f else {
-        val t = rememberInfiniteTransition(label = "heroLivePulse")
-        val anim by t.animateFloat(1f, 1.38f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "haloScale")
-        anim
-    }
-    Box(modifier = Modifier.size((sizeDp + 8).dp), contentAlignment = Alignment.Center) {
-        Box(modifier = Modifier.size((sizeDp + 6).dp).scale(haloScale).clip(CircleShape).background(color.copy(alpha = 0.24f)))
+private fun HeroStatusDot(color: Color, sizeDp: Int, @Suppress("UNUSED_PARAMETER") pulse: Boolean) {
+    Box(modifier = Modifier.size((sizeDp + 4).dp), contentAlignment = Alignment.Center) {
         Box(modifier = Modifier.size(sizeDp.dp).clip(CircleShape).background(color).border(1.5.dp, Color.White, CircleShape))
     }
 }

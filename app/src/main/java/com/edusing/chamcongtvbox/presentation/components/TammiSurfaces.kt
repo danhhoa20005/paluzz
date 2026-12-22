@@ -135,8 +135,7 @@ fun TammiEmptyStateView(
     ) {
         Box(
             modifier = Modifier.width(44.dp).height(5.dp)
-                .shadow(4.dp, CircleShape, ambientColor = accentColor.copy(alpha = 0.40f), spotColor = accentColor.copy(alpha = 0.40f))
-                .clip(CircleShape).background(Brush.horizontalGradient(listOf(accentColor, accentColor.copy(alpha = 0.55f)))),
+                .clip(CircleShape).background(accentColor),
         )
         Spacer(Modifier.height(TammiSpacing.md))
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, textAlign = TextAlign.Center)

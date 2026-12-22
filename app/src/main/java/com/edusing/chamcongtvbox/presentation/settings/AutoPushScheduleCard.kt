@@ -45,7 +45,7 @@ internal fun AutoPushCustomSlotSection(
             onCheckedChange = viewModel::onAutoPushCustomEnabledChange,
         )
 
-        AnimatedVisibility(visible = state.autoPushEnabled && state.autoPushCustomEnabled) {
+        if (state.autoPushEnabled && state.autoPushCustomEnabled) {
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
                     TimeStepperPod(

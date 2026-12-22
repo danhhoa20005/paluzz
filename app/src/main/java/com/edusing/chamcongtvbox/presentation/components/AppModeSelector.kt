@@ -94,11 +94,7 @@ fun TammiModeSwitcherCard(
                 .padding(4.dp),
         ) {
             val segWidth = maxWidth / modes.size
-            val thumbOffset by animateDpAsState(
-                targetValue = segWidth * activeIdx,
-                animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.76f, stiffness = 420f),
-                label = "modeThumbX",
-            )
+            val thumbOffset = segWidth * activeIdx
             Box(
                 modifier = Modifier
                     .offset(x = thumbOffset)

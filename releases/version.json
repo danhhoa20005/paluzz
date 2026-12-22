@@ -1,7 +1,7 @@
 {
-  "versionCode": 36,
-  "versionName": "2.19.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.19.1/ChamCong_DiemDanh_v2.19.1.apk",
-  "sha256": "640e3be88b6062dc0386a4af3cfe7c76593c0acb77ebeb9ec8deb807e0ace58f",
-  "notes": "Sửa lỗi khẩn v2.19.1: Khắc phục triệt để lỗi đơ/treo không dừng khi quét LAN không thấy máy chấm công (loại bỏ cơ chế fork 254 tiến trình ping hệ thống gây nghẽn CPU & Dispatchers.IO, đặt trần thời gian quét cứng 10 giây, bỏ vòng lặp tự quét lại mỗi 16 giây khi chưa có máy và thêm nút Dừng quét tức thì 0ms mở khoá toàn bộ giao diện)."
+  "versionCode": 38,
+  "versionName": "2.20.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.20.0/ChamCong_DiemDanh_v2.20.0.apk",
+  "sha256": "479482b212d1b9467f670155783970707249e5258b73123ad0888be3170fac9b",
+  "notes": "Hệ sinh thái CMIS Zero-Touch & Siêu nhẹ 24/7 v2.20.0: Tự kết nối cmis.io.vn / cmis.local ngay khi mở hộp (0 cần gõ IP), bỏ màn hình chặn cấp quyền trên Android TV Box, tự đồng bộ chéo với CardReader (:8686), tự cấp quyền ngầm Zero-Touch và gỡ bỏ 100% vòng lặp Animation 60fps / Blur / Shadow giúp CPU & GPU đứng yên ~0% chạy xuyên suốt 24/7."
 }

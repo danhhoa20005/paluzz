@@ -145,7 +145,7 @@ fun DeviceUsersScreen(
         )
 
         // Thanh xoá theo ngữ cảnh Liquid Glass (chỉ hiện khi có người được chọn)
-        AnimatedVisibility(visible = state.selectedKeys.isNotEmpty()) {
+        if (state.selectedKeys.isNotEmpty()) {
             TammiAdaptiveBar(floating = isFloatingTv, horizontalPadding = ui.horizontalPadding, topDivider = true) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

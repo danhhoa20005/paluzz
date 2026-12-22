@@ -1,12 +1,5 @@
 package com.edusing.chamcongtvbox.presentation.theme
 
-import android.provider.Settings
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,19 +12,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Khoảng trống đáy tự động để nội dung cuộn trôi mượt phía sau thanh viên thuốc Liquid Glass nổi. */
 val LocalFloatingNavBottomInset = staticCompositionLocalOf { 0.dp }
@@ -155,19 +140,12 @@ object AppColors {
     }
 }
 
-/** Đọc tuỳ chọn Giảm chuyển động (Reduced Motion) của Android để tôn trọng trợ năng. */
+/** Chế độ 0-Animation siêu nhẹ cho TV Box vận hành xuyên suốt 24/7: luôn tắt mọi hiệu ứng chuyển động. */
 @Composable
-fun rememberReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
-    }
-}
+fun rememberReducedMotion(): Boolean = true
 
 /**
- * Nền không gian **Living Liquid Glass Optical Mesh**:
- * 4 quầng sáng Cobalt / Teal / Violet / Sky dịch chuyển siêu êm (chu kỳ 22 giây, 60fps)
- * tạo cảm giác khúc xạ chất lỏng sống động phía sau các tấm kính (tự đứng yên khi bật Reduced Motion).
+ * Nền phẳng đơn sắc siêu nhẹ (0 shader, 0 vòng lặp vô tận 60fps, 0% tải GPU khi treo máy 24/7).
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -175,35 +153,10 @@ fun LiquidGlassBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalLiquidPalette.current
-    val reducedMotion = rememberReducedMotion()
-    val phase = if (reducedMotion) 0f else {
-        val transition = rememberInfiniteTransition(label = "liquidAuraMesh")
-        val anim by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(22_000, easing = LinearEasing), RepeatMode.Restart),
-            label = "auraPhase",
-        )
-        anim
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.canvasBrush)
-            .drawBehind {
-                val r = size.maxDimension * 0.58f
-                val driftX = size.width * 0.045f * cos(phase)
-                val driftY = size.height * 0.035f * sin(phase)
-                val c1 = Offset(size.width * 0.86f + driftX, size.height * 0.09f + driftY)
-                val c2 = Offset(size.width * 0.12f - driftX, size.height * 0.42f + driftY * 0.8f)
-                val c3 = Offset(size.width * 0.82f - driftX * 0.7f, size.height * 0.84f - driftY)
-                val c4 = Offset(size.width * 0.28f + driftX * 0.6f, size.height * 0.90f - driftY * 0.6f)
-                drawCircle(Brush.radialGradient(listOf(palette.auraCobalt, Color.Transparent), c1, r), r, c1)
-                drawCircle(Brush.radialGradient(listOf(palette.auraTeal, Color.Transparent), c2, r * 0.92f), r * 0.92f, c2)
-                drawCircle(Brush.radialGradient(listOf(palette.auraViolet, Color.Transparent), c3, r * 0.88f), r * 0.88f, c3)
-                drawCircle(Brush.radialGradient(listOf(palette.auraSky, Color.Transparent), c4, r * 0.74f), r * 0.74f, c4)
-            },
+            .background(palette.canvas),
         content = content,
     )
 }

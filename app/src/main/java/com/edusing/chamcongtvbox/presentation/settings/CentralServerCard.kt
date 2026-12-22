@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edusing.chamcongtvbox.presentation.components.LiquidGlassChip
 import com.edusing.chamcongtvbox.presentation.components.TammiBadgeTone
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
@@ -104,8 +105,8 @@ internal fun CentralServerCard(
             OutlinedTextField(
                 value = serverUrlInput,
                 onValueChange = onServerUrlChange,
-                label = { Text("Địa chỉ Web Tổng (trống = tự dò LAN)", maxLines = 1) },
-                placeholder = { Text("VD: https://chamcong.tenmien.com hoặc 192.168.1.50:9090", maxLines = 1) },
+                label = { Text("Địa chỉ Server CMIS (trống = tự dò LAN)", maxLines = 1) },
+                placeholder = { Text("VD: https://cmis.io.vn hoặc cmis.local:9090", maxLines = 1) },
                 singleLine = true,
                 shape = TammiRadii.inputShape,
                 colors = tammiFieldColors(),
@@ -114,6 +115,28 @@ internal fun CentralServerCard(
                     .onFocusChanged { urlFocused = it.isFocused }
                     .tvFocusRing(urlFocused, 14),
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiquidGlassChip(
+                    label = "cmis.io.vn",
+                    selected = serverUrlInput.trim().equals("https://cmis.io.vn", ignoreCase = true),
+                    onClick = { onServerUrlChange("https://cmis.io.vn") },
+                )
+                LiquidGlassChip(
+                    label = "cmis.local:9090",
+                    selected = serverUrlInput.trim().equals("http://cmis.local:9090", ignoreCase = true),
+                    onClick = { onServerUrlChange("http://cmis.local:9090") },
+                )
+                LiquidGlassChip(
+                    label = "Tự dò LAN",
+                    selected = serverUrlInput.isBlank(),
+                    onClick = { onServerUrlChange("") },
+                )
+            }
 
             if (ui.isTwoPane) {
                 Row(

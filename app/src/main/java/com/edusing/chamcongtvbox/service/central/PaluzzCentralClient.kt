@@ -22,10 +22,12 @@ import com.edusing.chamcongtvbox.service.web.RemoteScreenGateway
 import com.edusing.chamcongtvbox.service.web.WebHttpResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -33,8 +35,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.File
 import java.io.InputStream
 import java.net.DatagramPacket
 import java.net.HttpURLConnection
@@ -46,8 +50,12 @@ import java.net.NetworkInterface
 import java.net.Socket
 import java.net.URI
 import java.net.URL
+import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,9 +66,13 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManager
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 /** Trạng thái kết nối thời gian thực của TV Box `paluzz` với Server Trung Tâm. */
 data class CentralConnectionSnapshot(
@@ -107,15 +119,24 @@ internal class PaluzzCentralClient(
     private val deviceModelProvider: () -> String = { "${Build.MANUFACTURER.orEmpty()} ${Build.MODEL.orEmpty()}".trim().ifBlank { "Android TV Box" } },
     private val enableUdpLanBeaconDiscovery: Boolean = true,
     private val allowLoopbackForTest: Boolean = false,
+    private val enableDefaultCloudFallback: Boolean = !allowLoopbackForTest,
     private val clockMs: () -> Long = System::currentTimeMillis,
 ) {
     private val running = AtomicBoolean(false)
     private val applyingServerConfig = AtomicBoolean(false)
+    private val livePushScheduled = AtomicBoolean(false)
     private val pendingHttpAcks = ConcurrentLinkedQueue<JSONObject>()
     private val secureRandom = SecureRandom()
     private val wakeLockObj = Object()
     private val asyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startedAtMs = clockMs()
+    private val triedSiblingSync = AtomicBoolean(false)
+
+    @Volatile
+    private var liveStateWatchJob: Job? = null
+
+    @Volatile
+    private var lastLiveStateSig: String = ""
 
     @Volatile
     private var discoveredLanServerUrl: String = ""
@@ -162,7 +183,7 @@ internal class PaluzzCentralClient(
             message = if (c.serverUrl.isNotBlank()) {
                 "Đang kết nối Server Trung Tâm (${c.serverUrl})..."
             } else {
-                "Mã Box: ${c.pairingCode} • Đang tự dò Server Trung Tâm trong mạng LAN..."
+                "Mã Box: ${c.pairingCode} • Tự động kết nối hệ sinh thái CMIS (LAN cmis.local / cmis.io.vn)"
             },
         )
     }
@@ -182,7 +203,7 @@ internal class PaluzzCentralClient(
                 message = if (c.serverUrl.isNotBlank()) {
                     "Đang kết nối tới Server Trung Tâm (${c.serverUrl})..."
                 } else {
-                    "Mã Box: ${c.pairingCode} • Đang tự dò máy tính Server trong mạng LAN..."
+                    "Mã Box: ${c.pairingCode} • Tự động kết nối hệ sinh thái CMIS (LAN cmis.local / cmis.io.vn)"
                 },
             )
         }
@@ -194,6 +215,7 @@ internal class PaluzzCentralClient(
 
         if (enableUdpLanBeaconDiscovery) {
             startUdpBeaconListener(exec)
+            exec.execute { syncFromLocalCardReaderSiblingIfUnconfigured() }
         }
 
         val worker = Thread({ runPersistentConnectionLoop() }, "Paluzz-CentralClient-WS").apply {
@@ -202,6 +224,34 @@ internal class PaluzzCentralClient(
         }
         wsWorkerThread = worker
 
+        liveStateWatchJob?.cancel()
+        liveStateWatchJob = asyncScope.launch {
+            combine(
+                attendanceEngine.state,
+                appUpdateCoordinator.state,
+                configRepository.configFlow,
+            ) { snap, upd, cfg ->
+                val topEv = snap.events.firstOrNull()
+                val evSig = if (topEv != null) "${topEv.timeText}:${topEv.cardId}:${topEv.message.hashCode()}" else ""
+                val updCode = resolveNormalizedUpdateStatus(upd)
+                "${snap.isRunning}|${snap.connectedCount}|${snap.totalDeviceCount}|${snap.totalCheckInsToday}|${snap.pendingCheckInCount}|${snap.isInternetOnline}|${snap.isDiscovering}|${cfg.mode.code}|${cfg.isLoggedIn}|${cfg.orgName}|$updCode|$evSig"
+            }.collect { sig ->
+                if (!running.get() || applyingServerConfig.get()) return@collect
+                if (sig == lastLiveStateSig) return@collect
+                lastLiveStateSig = sig
+                val ws = activeWs ?: return@collect
+                if (ws.isClosed()) return@collect
+                if (livePushScheduled.compareAndSet(false, true)) {
+                    runCatching {
+                        exec.schedule({
+                            livePushScheduled.set(false)
+                            pushImmediateStatusIfConnected()
+                        }, 260L, TimeUnit.MILLISECONDS)
+                    }.onFailure { livePushScheduled.set(false) }
+                }
+            }
+        }
+
         exec.scheduleWithFixedDelay({ periodicSyncTick() }, 4_000L, HEARTBEAT_INTERVAL_MS, TimeUnit.MILLISECONDS)
         exec.scheduleWithFixedDelay({ streamScreenshotTickIfWatched() }, 1_800L, SCREENSHOT_STREAM_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
@@ -209,6 +259,8 @@ internal class PaluzzCentralClient(
     @Synchronized
     fun stop() {
         if (!running.getAndSet(false)) return
+        runCatching { liveStateWatchJob?.cancel() }
+        liveStateWatchJob = null
         synchronized(wakeLockObj) { wakeLockObj.notifyAll() }
         runCatching { activeWs?.closeQuietly() }
         activeWs = null
@@ -280,12 +332,54 @@ internal class PaluzzCentralClient(
         }
     }
 
-    private fun resolveCandidateServerUrls(c: CentralClientConfig = centralConfigProvider()): List<String> {
+    internal fun resolveCandidateServerUrls(c: CentralClientConfig = centralConfigProvider()): List<String> {
         val set = LinkedHashSet<String>()
-        CentralConfigStore.splitCandidateUrls(c.serverUrl).forEach { set.add(it) }
+        val explicitUrls = CentralConfigStore.splitCandidateUrls(c.serverUrl)
         val lan = CentralConfigStore.normalizeSingleServerUrl(discoveredLanServerUrl)
-        if (lan.isNotEmpty()) set.add(lan)
+        if (explicitUrls.isNotEmpty()) {
+            set.addAll(explicitUrls)
+            if (lan.isNotEmpty()) set.add(lan)
+        } else {
+            // Chế độ Zero-Touch (0 cần cài đặt): ưu tiên Server LAN (0ms) -> tự động kết nối hệ sinh thái https://cmis.io.vn
+            if (lan.isNotEmpty()) set.add(lan)
+            if (enableDefaultCloudFallback && !CentralConfigStore.isExplicitLanOnlyServerSetting(c.serverUrl)) {
+                set.add(CentralConfigStore.DEFAULT_ECOSYSTEM_CENTRAL_URL)
+            }
+        }
         return set.toList()
+    }
+
+    /**
+     * Đồng bộ hệ sinh thái trên cùng TV Box: nếu máy cũng đang cài ứng dụng Quẹt Thẻ `cardreader` (:8686)
+     * và đã cấu hình Tên trường / Nhóm hoặc Server riêng, tự động thừa hưởng để kỹ thuật không phải nhập 2 lần.
+     */
+    private fun syncFromLocalCardReaderSiblingIfUnconfigured() {
+        if (!triedSiblingSync.compareAndSet(false, true)) return
+        val cur = centralConfigProvider()
+        if (cur.serverUrl.isNotBlank() && cur.groupName.isNotBlank()) return
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("http://127.0.0.1:8686/api/status").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 450
+                readTimeout = 600
+            }
+            if (conn.responseCode != 200) return
+            val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val cfgObj = json.optJSONObject("config")
+            val siblingUrl = CentralConfigStore.normalizeServerUrlList(cfgObj?.optString("centralServerUrl", "").orEmpty())
+            val siblingGroup = cfgObj?.optString("schoolGroup", "")?.trim().orEmpty()
+            val nextUrl = cur.serverUrl.ifBlank { siblingUrl }
+            val nextGroup = cur.groupName.ifBlank { siblingGroup }
+            if (nextUrl != cur.serverUrl || nextGroup != cur.groupName) {
+                val saved = centralConfigUpdater { it.copy(serverUrl = nextUrl, groupName = nextGroup) }
+                _state.update { it.copy(configuredUrl = saved.serverUrl, groupName = saved.groupName) }
+                wakeWorkerNow()
+            }
+        } catch (_: Throwable) {
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
     }
 
     // =========================================================================
@@ -361,6 +455,12 @@ internal class PaluzzCentralClient(
         getSubnetBroadcastAddresses().forEach { bcast ->
             runCatching { sock.send(DatagramPacket(payload, payload.size, bcast, CENTRAL_BEACON_UDP_PORT)) }
         }
+        // Kênh dò dự phòng thứ 2 qua mDNS chuẩn (224.0.0.251:5353 hỏi cmis.local & webtong.local) xuyên Switch chặn cổng 53541
+        runCatching {
+            val mdnsQuery = buildMdnsCentralServerQueryPacket()
+            val mdnsGroup = InetAddress.getByName(MDNS_MULTICAST_GROUP)
+            sock.send(DatagramPacket(mdnsQuery, mdnsQuery.size, mdnsGroup, MDNS_UDP_PORT))
+        }
     }
 
     private fun getSubnetBroadcastAddresses(): List<InetAddress> = runCatching {
@@ -392,6 +492,18 @@ internal class PaluzzCentralClient(
         if (packet.length <= 2 || packet.length > 4096) return
         val senderIp = packet.address?.hostAddress?.trim().orEmpty()
         if (!isAllowedLanPeerIpv4(senderIp)) return
+        val firstByte = packet.data[packet.offset].toInt() and 0xFF
+        if (firstByte != '{'.code) {
+            val mdnsIp = parseMdnsCentralServerIpv4(packet.data, packet.offset, packet.length) ?: return
+            if (!isAllowedLanPeerIpv4(mdnsIp)) return
+            val mdnsLanUrl = CentralConfigStore.normalizeSingleServerUrl("http://$mdnsIp:$DEFAULT_CENTRAL_LAN_PORT")
+            if (mdnsLanUrl.isNotEmpty() && mdnsLanUrl != discoveredLanServerUrl) {
+                discoveredLanServerUrl = mdnsLanUrl
+                _state.update { it.copy(discoveredLanUrl = mdnsLanUrl) }
+                if (activeWs?.isClosed() != false) wakeWorkerNow()
+            }
+            return
+        }
         val json = runCatching { JSONObject(String(packet.data, packet.offset, packet.length, Charsets.UTF_8)) }.getOrNull() ?: return
         if (json.optString("type", "") != "CARDREADER_CENTRAL_SERVER_BEACON") return
 
@@ -432,6 +544,10 @@ internal class PaluzzCentralClient(
     )
 
     private fun runPersistentConnectionLoop() {
+        // Nhường 1.6s đầu tiên lúc mới mở máy cho sóng UDP/mDNS LAN tìm Server nội bộ trước khi tự nối Cloud cmis.io.vn
+        if (enableDefaultCloudFallback && enableUdpLanBeaconDiscovery && centralConfigProvider().serverUrl.isBlank()) {
+            waitInterruptibly(1_600L)
+        }
         var failStreak = 0
         while (running.get() && !Thread.currentThread().isInterrupted) {
             val candidates = resolveCandidateServerUrls()
@@ -630,6 +746,12 @@ internal class PaluzzCentralClient(
             acksArray.put(ack)
         }
 
+        val hwMac = detectHardwareMacAddress(central.deviceId)
+        val hwManufacturer = runCatching { Build.MANUFACTURER?.trim().orEmpty() }.getOrDefault("")
+        val hwModel = runCatching { Build.MODEL?.trim().orEmpty() }.getOrDefault("")
+        val hwAndroidVer = runCatching { Build.VERSION.RELEASE?.trim().orEmpty() }.getOrDefault("")
+        val normalizedUpdateStatus = resolveNormalizedUpdateStatus(upd)
+
         val statusObj = JSONObject()
             .put("deviceCategory", CATEGORY_PALUZZ_BOX)
             .put("appPackage", "com.edusing.chamcongtvbox")
@@ -638,6 +760,7 @@ internal class PaluzzCentralClient(
             .put("mode", cfg.mode.code)
             .put("modeLabel", cfg.mode.shortLabel)
             .put("apiDomain", cfg.apiDomain)
+            .put("mac", hwMac)
             .put("deviceModel", modelLabel)
             .put("deviceName", effectiveBoxName)
             .put("schoolGroup", effectiveGroup)
@@ -675,7 +798,8 @@ internal class PaluzzCentralClient(
             .put("savedHikUser", cfg.resolvedHikUsername)
             .put("updateAvailable", upd.availableRelease != null)
             .put("updateLatestVersion", upd.availableRelease?.versionName.orEmpty())
-            .put("updateStatus", upd.statusMessage)
+            .put("updateStatus", normalizedUpdateStatus)
+            .put("updateProgress", if (upd.isDownloadedReady) 100 else if (upd.isDownloading) 50 else 0)
             .put("updateMessage", upd.errorMessage ?: upd.statusMessage)
             .put("supportsWebConsoleTunnel", webConsoleProxyHandler != null)
             .put("fkTerminalsTotal", snap.totalDeviceCount)
@@ -691,6 +815,15 @@ internal class PaluzzCentralClient(
             put("deviceToken", central.deviceToken)
             put("pairingCode", central.pairingCode)
             put("enrollmentKey", central.enrollmentKey)
+            put("mac", hwMac)
+            put("deviceModel", modelLabel)
+            put(
+                "hardware",
+                JSONObject()
+                    .put("manufacturer", hwManufacturer.ifEmpty { "Android" })
+                    .put("model", hwModel.ifEmpty { modelLabel })
+                    .put("androidVersion", hwAndroidVer.ifEmpty { "Android" })
+            )
             put("deviceCategory", CATEGORY_PALUZZ_BOX)
             put("schoolGroup", effectiveGroup)
             put("deviceName", effectiveBoxName)
@@ -750,6 +883,23 @@ internal class PaluzzCentralClient(
             "rotate_device_id" -> {
                 val suggested = msg.optString("newDeviceId", "").trim()
                 rotateClonedDeviceIdentityAndReconnect(suggested, ws)
+            }
+
+            "ping" -> {
+                ws.sendJson(JSONObject().put("type", "pong").put("ts", clockMs()))
+            }
+
+            "auth_error" -> {
+                val errCode = msg.optString("error", "AUTH_ERROR").trim()
+                val errMsg = msg.optString("message", "Máy chủ từ chối khóa xác thực thiết bị.").trim()
+                _state.update {
+                    it.copy(
+                        connected = false,
+                        transportMode = "AUTH_ERROR",
+                        message = "⚠️ Server Trung Tâm từ chối kết nối ($errCode): $errMsg",
+                    )
+                }
+                attendanceEngine.appendLog("Server Trung Tâm", "-", "Từ chối xác thực [$errCode]: $errMsg", EventSeverity.WARNING)
             }
         }
     }
@@ -1074,11 +1224,12 @@ internal class PaluzzCentralClient(
                     appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "text" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reboot_device" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
-                        "touch" -> "touch"
+                        "touch", "tap" -> "tap"
                         "text" -> "text"
+                        "ping", "refresh_info", "restart_app", "reboot_device" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1136,12 +1287,82 @@ internal class PaluzzCentralClient(
                 true to "Đã dừng quét mạng LAN ngay lập tức."
             }
 
-            "reconnect_all", "reload" -> {
+            "reconnect_all", "reload", "hard_reload", "sync_offline_now" -> {
                 asyncScope.launch {
                     attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
                     pushImmediateStatusIfConnected()
                 }
-                true to "Đang kết nối lại toàn bộ máy chấm công..."
+                true to "Đang kết nối lại toàn bộ máy chấm công & đồng bộ dữ liệu..."
+            }
+
+            "relogin" -> {
+                val cfg = configRepository.getConfig()
+                val savedPass = cfg.password.ifBlank {
+                    cfg.savedAccounts.firstOrNull { it.username.equals(cfg.username, ignoreCase = true) }?.password.orEmpty()
+                }
+                if (cfg.username.isBlank() || savedPass.isBlank()) {
+                    false to "TV Box chưa lưu tài khoản/mật khẩu đơn vị. Hãy nạp tài khoản ở mục Cấu hình trước."
+                } else {
+                    val res = loginUseCase(cfg.username, savedPass, rememberAccount = true, customApiDomain = cfg.apiDomain)
+                    if (res.success) {
+                        asyncScope.launch {
+                            attendanceEngine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
+                            pushImmediateStatusIfConnected()
+                        }
+                        true to "Đã đăng nhập lại tài khoản ${res.orgName.ifBlank { cfg.username }} và bật trực 24/7."
+                    } else {
+                        false to "Đăng nhập lại thất bại: ${res.error ?: "Sai thông tin tài khoản"}"
+                    }
+                }
+            }
+
+            "ping", "refresh_info" -> {
+                pushImmediateStatusIfConnected()
+                true to "TV Box Chấm Công đang trực tuyến thông suốt và đã đồng bộ trạng thái mới nhất."
+            }
+
+            "home" -> {
+                val gateway = screenGatewayProvider() ?: return false to "Cổng điều khiển màn hình TV chưa sẵn sàng."
+                val res = gateway.sendKey(RemoteKeyAction.HOME)
+                scheduleImmediateScreenshotAfterInput()
+                res
+            }
+
+            "back" -> {
+                val gateway = screenGatewayProvider() ?: return false to "Cổng điều khiển màn hình TV chưa sẵn sàng."
+                val res = gateway.sendKey(RemoteKeyAction.BACK)
+                scheduleImmediateScreenshotAfterInput()
+                res
+            }
+
+            "restart_app" -> {
+                val gateway = screenGatewayProvider()
+                val uiRes = gateway?.handleSystemAction("restart_app")
+                asyncScope.launch {
+                    if (configRepository.getConfig().isLoggedIn) {
+                        attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
+                    }
+                    pushImmediateStatusIfConnected()
+                }
+                scheduleImmediateScreenshotAfterInput(500L)
+                true to (uiRes?.second ?: "Đã làm mới ứng dụng & kết nối máy chấm công trên TV Box.")
+            }
+
+            "reboot_device" -> {
+                attendanceEngine.appendLog("Server Trung Tâm", "-", "Nhận lệnh khởi động lại TV Box từ xa", EventSeverity.WARNING)
+                runCatching {
+                    scheduler?.schedule({
+                        val gateway = screenGatewayProvider()
+                        val hwOk = gateway?.handleSystemAction("reboot_device")?.first == true
+                        if (!hwOk && configRepository.getConfig().isLoggedIn) {
+                            asyncScope.launch {
+                                attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
+                                pushImmediateStatusIfConnected()
+                            }
+                        }
+                    }, 650L, TimeUnit.MILLISECONDS)
+                }
+                true to "Đã nhận lệnh khởi động lại từ xa trên TV Box Chấm Công (tự thực thi sau 1 giây)."
             }
 
             "switch_mode" -> {
@@ -1465,12 +1686,25 @@ internal class PaluzzCentralClient(
     // 4. HTTP Sync Dự Phòng & RFC 6455 WebSocket Client (Hỗ trợ khung lớn 64-bit)
     // =========================================================================
 
-    private fun performHttpSyncFallback(serverUrl: String): Boolean {
+    private fun resolveRedirectBaseUrl(currentBaseUrl: String, locationHeader: String?): String {
+        val loc = locationHeader?.trim().orEmpty()
+        if (loc.isEmpty()) return ""
+        val resolvedRaw = runCatching {
+            if (loc.startsWith("http://", true) || loc.startsWith("https://", true) ||
+                loc.startsWith("ws://", true) || loc.startsWith("wss://", true)
+            ) loc else URI(currentBaseUrl).resolve(loc).toString()
+        }.getOrDefault(loc)
+        return CentralConfigStore.normalizeSingleServerUrl(resolvedRaw)
+    }
+
+    private fun performHttpSyncFallback(serverUrl: String, redirectDepth: Int = 0): Boolean {
         val endpoint = "${serverUrl.trimEnd('/')}/api/device/sync"
         var conn: HttpURLConnection? = null
         return try {
             val bodyBytes = buildSyncPayloadJson("sync").toString().toByteArray(Charsets.UTF_8)
             conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                configureHttpsConnection(this)
+                instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
                 useCaches = false
@@ -1483,7 +1717,16 @@ internal class PaluzzCentralClient(
                 out.write(bodyBytes)
                 out.flush()
             }
-            if (conn.responseCode == 200) {
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 307, 308) && redirectDepth < 2) {
+                val nextBase = resolveRedirectBaseUrl(serverUrl, conn.getHeaderField("Location"))
+                if (nextBase.isNotEmpty() && nextBase != serverUrl) {
+                    runCatching { conn.disconnect() }
+                    conn = null
+                    return performHttpSyncFallback(nextBase, redirectDepth + 1)
+                }
+            }
+            if (code == 200) {
                 val respText = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 handleSyncResponseJson(serverUrl, "HTTP", JSONObject(respText))
                 true
@@ -1497,11 +1740,19 @@ internal class PaluzzCentralClient(
         }
     }
 
-    private fun postBinaryScreenshotHttp(serverUrl: String, deviceId: String, deviceToken: String, jpegBytes: ByteArray) {
+    private fun postBinaryScreenshotHttp(
+        serverUrl: String,
+        deviceId: String,
+        deviceToken: String,
+        jpegBytes: ByteArray,
+        redirectDepth: Int = 0,
+    ) {
         val endpoint = "${serverUrl.trimEnd('/')}/api/device/screenshot"
         var conn: HttpURLConnection? = null
         try {
             conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                configureHttpsConnection(this)
+                instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
                 useCaches = false
@@ -1516,14 +1767,26 @@ internal class PaluzzCentralClient(
                 out.write(jpegBytes)
                 out.flush()
             }
-            conn.responseCode
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 307, 308) && redirectDepth < 2) {
+                val nextBase = resolveRedirectBaseUrl(serverUrl, conn.getHeaderField("Location"))
+                if (nextBase.isNotEmpty() && nextBase != serverUrl) {
+                    runCatching { conn.disconnect() }
+                    conn = null
+                    postBinaryScreenshotHttp(nextBase, deviceId, deviceToken, jpegBytes, redirectDepth + 1)
+                }
+            }
         } catch (_: Throwable) {
         } finally {
             runCatching { conn?.disconnect() }
         }
     }
 
-    private fun tryConnectWebSocket(baseServerUrl: String): WsConnectAttempt {
+    private fun tryConnectWebSocket(
+        baseServerUrl: String,
+        redirectDepth: Int = 0,
+        logicalBaseUrl: String = baseServerUrl,
+    ): WsConnectAttempt {
         var rawSocket: Socket? = null
         var finalSocket: Socket? = null
         var tcpConnected = false
@@ -1585,7 +1848,21 @@ internal class PaluzzCentralClient(
             }
 
             val lines = headerBytes.toString(Charsets.ISO_8859_1.name()).split("\r\n")
-            if (!lines.firstOrNull().orEmpty().contains(" 101 ")) {
+            val statusLine = lines.firstOrNull().orEmpty()
+            if (redirectDepth < 2 &&
+                (statusLine.contains(" 301 ") || statusLine.contains(" 302 ") ||
+                    statusLine.contains(" 307 ") || statusLine.contains(" 308 "))
+            ) {
+                val locHeader = lines.firstOrNull { it.startsWith("Location:", ignoreCase = true) }
+                    ?.substringAfter(':')?.trim()
+                runCatching { socket.close() }
+                val nextBase = resolveRedirectBaseUrl(baseServerUrl, locHeader)
+                if (nextBase.isNotEmpty() && nextBase != baseServerUrl) {
+                    return tryConnectWebSocket(nextBase, redirectDepth + 1, logicalBaseUrl)
+                }
+                return WsConnectAttempt(null, true)
+            }
+            if (!statusLine.contains(" 101 ")) {
                 runCatching { socket.close() }
                 return WsConnectAttempt(null, true)
             }
@@ -1599,7 +1876,7 @@ internal class PaluzzCentralClient(
                 return WsConnectAttempt(null, true)
             }
 
-            WsConnectAttempt(CentralWsConnection(baseServerUrl, socket, input, output, secureRandom), false)
+            WsConnectAttempt(CentralWsConnection(logicalBaseUrl, socket, input, output, secureRandom), false)
         } catch (_: Throwable) {
             runCatching { finalSocket?.close() }
             runCatching { rawSocket?.close() }
@@ -1636,7 +1913,7 @@ internal class PaluzzCentralClient(
     }
 
     private fun upgradeToVerifiedTlsSocket(rawSocket: Socket, host: String, port: Int, readTimeoutMs: Int): SSLSocket {
-        val sslFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        val sslFactory = getCompositeSslSocketFactory()
         val isDomain = host.isNotBlank() && !host.matches(Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$")) && !host.contains(':')
         val sslSocket = (sslFactory.createSocket(rawSocket, host, port, true) as SSLSocket).apply {
             soTimeout = readTimeoutMs
@@ -1718,6 +1995,8 @@ internal class PaluzzCentralClient(
         }
 
         fun runReadLoop(onTextJson: (JSONObject) -> Unit) {
+            var fragOpcode = 0
+            val fragBuffer = ByteArrayOutputStream()
             try {
                 while (!isClosed()) {
                     val b0 = input.read()
@@ -1725,6 +2004,7 @@ internal class PaluzzCentralClient(
                     val b1 = input.read()
                     if (b1 == -1) break
 
+                    val isFin = (b0 and 0x80) != 0
                     val opcode = b0 and 0x0F
                     val isMasked = (b1 and 0x80) != 0
                     var payloadLen = (b1 and 0x7F).toLong()
@@ -1737,7 +2017,7 @@ internal class PaluzzCentralClient(
                         for (i in 0 until 8) v = (v shl 8) or (lenBytes[i].toLong() and 0xFFL)
                         payloadLen = v
                     }
-                    if (payloadLen < 0L || payloadLen > 8 * 1024 * 1024L) break
+                    if (payloadLen < 0L || payloadLen > MAX_WS_MESSAGE_BYTES) break
 
                     val maskKey = if (isMasked) readExact(input, 4) else null
                     val payload = readExact(input, payloadLen.toInt())
@@ -1748,9 +2028,40 @@ internal class PaluzzCentralClient(
                     }
 
                     when (opcode) {
-                        0x08 -> break
+                        0x08 -> {
+                            sendMaskedFrame(0x08, ByteArray(0))
+                            break
+                        }
                         0x09 -> sendMaskedFrame(0x0A, payload)
-                        0x01 -> runCatching { onTextJson(JSONObject(String(payload, Charsets.UTF_8))) }
+                        0x0A -> Unit
+                        0x01, 0x02 -> {
+                            if (isFin) {
+                                fragOpcode = 0
+                                fragBuffer.reset()
+                                if (opcode == 0x01) {
+                                    runCatching { onTextJson(JSONObject(String(payload, Charsets.UTF_8))) }
+                                }
+                            } else {
+                                fragOpcode = opcode
+                                fragBuffer.reset()
+                                fragBuffer.write(payload)
+                            }
+                        }
+                        0x00 -> {
+                            if (fragOpcode != 0) {
+                                if (fragBuffer.size().toLong() + payload.size.toLong() > MAX_WS_MESSAGE_BYTES) break
+                                fragBuffer.write(payload)
+                                if (isFin) {
+                                    val completedOpcode = fragOpcode
+                                    val fullBytes = fragBuffer.toByteArray()
+                                    fragOpcode = 0
+                                    fragBuffer.reset()
+                                    if (completedOpcode == 0x01) {
+                                        runCatching { onTextJson(JSONObject(String(fullBytes, Charsets.UTF_8))) }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } catch (_: Throwable) {
@@ -1788,9 +2099,241 @@ internal class PaluzzCentralClient(
         private const val SCREENSHOT_STREAM_INTERVAL_MS = 2_000L
         private const val UDP_DISCOVER_INTERVAL_MS = 15_000L
         private const val TCP_CONNECT_TIMEOUT_MS = 3_800
-        private const val WS_READ_IDLE_TIMEOUT_MS = 28_000
+        private const val WS_READ_IDLE_TIMEOUT_MS = 38_000
         private const val HTTP_TIMEOUT_MS = 5_500
+        private const val MAX_WS_MESSAGE_BYTES = 8 * 1024 * 1024L
+        private const val MDNS_MULTICAST_GROUP = "224.0.0.251"
+        private const val MDNS_UDP_PORT = 5353
+        private const val DEFAULT_CENTRAL_LAN_PORT = 9090
+        private val ACCEPTED_CENTRAL_MDNS_HOSTS = setOf("cmis.local", "webtong.local", "serverchamcong.local")
         private val VALID_MODE_CODES = setOf("PALUZZ", "DIEMDANH", "DONTRA")
+
+        private const val ISRG_ROOT_X1_PEM =
+            "-----BEGIN CERTIFICATE-----\n" +
+                "MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw\n" +
+                "TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh\n" +
+                "cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4\n" +
+                "WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu\n" +
+                "ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY\n" +
+                "MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc\n" +
+                "h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+\n" +
+                "0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6U\n" +
+                "A5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+sW\n" +
+                "T8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3qyH\n" +
+                "B5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3x+UC\n" +
+                "B5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0SHzUv\n" +
+                "KBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0ahmbWn\n" +
+                "OlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk3SzynTn\n" +
+                "jh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWBfEbwrbw\n" +
+                "qHyGO0aoSCqI3Haadr8faqU9GY/rOPNk3sgrDQoo//fb4hVC1CLQJ13hef4Y53CI\n" +
+                "rU7m2Ys6xt0nUW7/vGT1M0NPAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNV\n" +
+                "HRMBAf8EBTADAQH/MB0GA1UdDgQWBBR5tFnme7bl5AFzgAiIyBpY9umbbjANBgkq\n" +
+                "hkiG9w0BAQsFAAOCAgEAVR9YqbyyqFDQDLHYGmkgJykIrGF1XIpu+ILlaS/V9lZL\n" +
+                "ubhzEFnTIZd+50xx+7LSYK05qAvqFyFWhfFQDlnrzuBZ6brJFe+GnY+EgPbk6ZGQ\n" +
+                "3BebYhtF8GaV0nxvwuo77x/Py9auJ/GpsMiu/X1+mvoiBOv/2X/qkSsisRcOj/KK\n" +
+                "NFtY2PwByVS5uCbMiogziUwthDyC3+6WVwW6LLv3xLfHTjuCvjHIInNzktHCgKQ5\n" +
+                "ORAzI4JMPJ+GslWYHb4phowim57iaztXOoJwTdwJx4nLCgdNbOhdjsnvzqvHu7Ur\n" +
+                "TkXWStAmzOVyyghqpZXjFaH3pO3JLF+l+/+sKAIuvtd7u+Nxe5AW0wdeRlN8NwdC\n" +
+                "jNPElpzVmbUq4JUagEiuTDkHzsxHpFKVK7q4+63SM1N95R1NbdWhscdCb+ZAJzVc\n" +
+                "oyi3B43njTOQ5yOf+1CceWxG1bQVs5ZufpsMljq4Ui0/1lvh+wjChP4kqKOJ2qxq\n" +
+                "4RgqsahDYVvTH9w7jXbyLeiNdd8XM2w9U/t7y0Ff/9yi0GE44Za4rF2LN9d11TPA\n" +
+                "mRGunUHBcnWEvgJBQl9nJEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57d\n" +
+                "emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=\n" +
+                "-----END CERTIFICATE-----"
+
+        private val compositeSslSocketFactory: SSLSocketFactory? by lazy {
+            runCatching {
+                val sysTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
+                    init(null as KeyStore?)
+                }
+                val sysTm = sysTmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull() ?: return@runCatching null
+                val cf = CertificateFactory.getInstance("X.509")
+                val isrgCert = ByteArrayInputStream(ISRG_ROOT_X1_PEM.toByteArray(Charsets.US_ASCII)).use {
+                    cf.generateCertificate(it) as X509Certificate
+                }
+                val extraKs = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+                    load(null, null)
+                    setCertificateEntry("isrg_root_x1", isrgCert)
+                }
+                val extraTm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
+                    init(extraKs)
+                }.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+
+                val mergedTm = object : X509TrustManager {
+                    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                        sysTm.checkClientTrusted(chain, authType)
+                    }
+                    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                        try {
+                            sysTm.checkServerTrusted(chain, authType)
+                        } catch (err: CertificateException) {
+                            if (extraTm != null) extraTm.checkServerTrusted(chain, authType) else throw err
+                        }
+                    }
+                    override fun getAcceptedIssuers(): Array<X509Certificate> =
+                        (sysTm.acceptedIssuers ?: emptyArray()) + (extraTm?.acceptedIssuers ?: emptyArray())
+                }
+                val ctx = runCatching { SSLContext.getInstance("TLSv1.2") }.getOrElse { SSLContext.getInstance("TLS") }
+                ctx.init(null, arrayOf<TrustManager>(mergedTm), SecureRandom())
+                ctx.socketFactory
+            }.getOrNull()
+        }
+
+        internal fun getCompositeSslSocketFactory(): SSLSocketFactory =
+            compositeSslSocketFactory ?: (SSLSocketFactory.getDefault() as SSLSocketFactory)
+
+        internal fun configureHttpsConnection(conn: HttpURLConnection) {
+            if (conn is HttpsURLConnection) {
+                compositeSslSocketFactory?.let { conn.sslSocketFactory = it }
+            }
+        }
+
+        internal fun resolveNormalizedUpdateStatus(upd: com.edusing.chamcongtvbox.domain.model.UpdateStateSnapshot): String = when {
+            upd.errorMessage != null -> "ERROR"
+            upd.isInstalling -> "INSTALLING"
+            upd.isDownloading -> "DOWNLOADING"
+            upd.isChecking -> "CHECKING"
+            upd.isDownloadedReady -> "READY_TO_INSTALL"
+            upd.availableRelease != null -> "UPDATE_AVAILABLE"
+            upd.statusMessage.isNotBlank() -> "UP_TO_DATE"
+            else -> "IDLE"
+        }
+
+        internal fun detectHardwareMacAddress(fallbackId: String = ""): String {
+            for (path in listOf("/sys/class/net/eth0/address", "/sys/class/net/wlan0/address")) {
+                val mac = runCatching {
+                    val f = File(path)
+                    if (f.isFile && f.canRead()) normalizeValidMac(f.readText()) else ""
+                }.getOrDefault("")
+                if (mac.isNotEmpty()) return mac
+            }
+            val nifMac = runCatching {
+                val list = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                val candidates = mutableListOf<Pair<Int, String>>()
+                for (nif in list) {
+                    val name = nif.name.orEmpty().lowercase(Locale.ROOT)
+                    if (name.startsWith("lo") || name.startsWith("tun") || name.startsWith("dummy")) continue
+                    val hw = runCatching { nif.hardwareAddress }.getOrNull() ?: continue
+                    if (hw.size != 6) continue
+                    val valid = normalizeValidMac(hw.joinToString(":") { "%02X".format(it) })
+                    if (valid.isNotEmpty()) {
+                        val rank = when {
+                            name.startsWith("eth") || name.startsWith("en") -> 0
+                            name.startsWith("wlan") -> 1
+                            else -> 2
+                        }
+                        candidates.add(rank to valid)
+                    }
+                }
+                candidates.minByOrNull { it.first }?.second.orEmpty()
+            }.getOrDefault("")
+            if (nifMac.isNotEmpty()) return nifMac
+
+            val seed = fallbackId.trim().ifEmpty { "paluzz-box" }
+            return runCatching {
+                val d = MessageDigest.getInstance("SHA-256").digest(seed.toByteArray(Charsets.UTF_8))
+                "02:FA:%02X:%02X:%02X:%02X".format(d[0].toInt() and 0xFF, d[1].toInt() and 0xFF, d[2].toInt() and 0xFF, d[3].toInt() and 0xFF)
+            }.getOrDefault("02:FA:00:00:00:01")
+        }
+
+        private fun normalizeValidMac(raw: String): String {
+            val clean = raw.trim().uppercase(Locale.ROOT).replace('-', ':')
+            if (!clean.matches(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$"))) return ""
+            if (clean == "02:00:00:00:00:00" || clean == "00:00:00:00:00:00" || clean == "FF:FF:FF:FF:FF:FF") return ""
+            return clean
+        }
+
+        internal fun buildMdnsCentralServerQueryPacket(txId: Int = 0x505A): ByteArray {
+            val out = ByteArrayOutputStream(64)
+            fun writeU16(v: Int) {
+                out.write((v ushr 8) and 0xFF)
+                out.write(v and 0xFF)
+            }
+            fun writeQName(fqdn: String) {
+                for (label in fqdn.split('.')) {
+                    if (label.isEmpty()) continue
+                    val b = label.toByteArray(Charsets.UTF_8)
+                    out.write(b.size and 0x3F)
+                    out.write(b)
+                }
+                out.write(0)
+            }
+            writeU16(txId and 0xFFFF)
+            writeU16(0x0000)
+            writeU16(2)
+            writeU16(0)
+            writeU16(0)
+            writeU16(0)
+            for (host in listOf("cmis.local", "webtong.local")) {
+                writeQName(host)
+                writeU16(1)
+                writeU16(0x8001)
+            }
+            return out.toByteArray()
+        }
+
+        internal fun parseMdnsCentralServerIpv4(data: ByteArray, offset: Int, length: Int): String? {
+            if (length < 24 || offset < 0 || offset + length > data.size) return null
+            val end = offset + length
+            fun u16(pos: Int): Int = ((data[pos].toInt() and 0xFF) shl 8) or (data[pos + 1].toInt() and 0xFF)
+
+            val flags = u16(offset + 2)
+            if ((flags and 0x8000) == 0 || (flags and 0x000F) != 0) return null
+            val qdCount = u16(offset + 4)
+            val anCount = u16(offset + 6)
+            if (anCount !in 1..24 || qdCount !in 0..24) return null
+
+            fun readName(startPos: Int): Pair<String, Int>? {
+                val labels = mutableListOf<String>()
+                var p = startPos
+                var nextPos = -1
+                var jumps = 0
+                while (p < end && jumps < 12) {
+                    val len = data[p].toInt() and 0xFF
+                    if (len == 0) {
+                        if (nextPos < 0) nextPos = p + 1
+                        return labels.joinToString(".").lowercase(Locale.ROOT) to nextPos
+                    }
+                    if ((len and 0xC0) == 0xC0) {
+                        if (p + 1 >= end) return null
+                        if (nextPos < 0) nextPos = p + 2
+                        val ptr = offset + (((len and 0x3F) shl 8) or (data[p + 1].toInt() and 0xFF))
+                        if (ptr < offset || ptr >= end) return null
+                        p = ptr
+                        jumps++
+                        continue
+                    }
+                    if ((len and 0xC0) != 0 || p + 1 + len > end) return null
+                    labels.add(String(data, p + 1, len, Charsets.UTF_8))
+                    p += 1 + len
+                }
+                return null
+            }
+
+            var pos = offset + 12
+            for (q in 0 until qdCount) {
+                val (_, afterName) = readName(pos) ?: return null
+                if (afterName + 4 > end) return null
+                pos = afterName + 4
+            }
+            for (a in 0 until anCount) {
+                val (rrName, afterName) = readName(pos) ?: return null
+                if (afterName + 10 > end) return null
+                val rrType = u16(afterName)
+                val rdLen = u16(afterName + 8)
+                val rdataPos = afterName + 10
+                if (rdataPos + rdLen > end) return null
+                if (rrType == 1 && rdLen == 4 && rrName in ACCEPTED_CENTRAL_MDNS_HOSTS) {
+                    val b0 = data[rdataPos].toInt() and 0xFF
+                    val b1 = data[rdataPos + 1].toInt() and 0xFF
+                    val b2 = data[rdataPos + 2].toInt() and 0xFF
+                    val b3 = data[rdataPos + 3].toInt() and 0xFF
+                    return "$b0.$b1.$b2.$b3"
+                }
+                pos = rdataPos + rdLen
+            }
+            return null
+        }
         private val BASE64_LOOKUP = IntArray(256) { -1 }.apply {
             for (i in BASE64_CHARS.indices) this[BASE64_CHARS[i].code] = i
         }

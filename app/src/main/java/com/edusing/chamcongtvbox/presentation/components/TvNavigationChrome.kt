@@ -67,11 +67,7 @@ fun TvSegmentedTabs(
             .padding(TammiSpacing.xs),
     ) {
         val segWidth = maxWidth / tabs.size
-        val thumbOffset by animateDpAsState(
-            targetValue = segWidth * safeIndex,
-            animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 440f),
-            label = "segThumbX",
-        )
+        val thumbOffset = segWidth * safeIndex
         // Viên kính trắng sắc nét viền Xanh Apple lướt mượt phía sau tab đang chọn
         Box(
             modifier = Modifier
