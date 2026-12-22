@@ -79,6 +79,15 @@ object AppVersionComparator {
         return verName to parsedCode
     }
 
+    fun syntheticVersionCode(verName: String): Int {
+        val parts = extractNumericParts(verName)
+        if (parts.isEmpty()) return 0
+        val major = parts.getOrElse(0) { 0 }.coerceIn(0, 999)
+        val minor = parts.getOrElse(1) { 0 }.coerceIn(0, 99)
+        val patch = parts.getOrElse(2) { 0 }.coerceIn(0, 99)
+        return major * 10_000 + minor * 100 + patch
+    }
+
     fun compareSemVer(a: String, b: String): Int {
         val pa = extractNumericParts(a)
         val pb = extractNumericParts(b)

@@ -146,7 +146,7 @@ class GitHubUpdateClient(
             val (verName, tagCode) = AppVersionComparator.parseGitHubTag(j.optString("tag_name", ""))
             if (verName.isBlank()) return null
             return UpdateReleaseInfo(
-                versionCode = tagCode ?: 0,
+                versionCode = tagCode ?: AppVersionComparator.syntheticVersionCode(verName),
                 versionName = verName,
                 apkUrl = apkUrl,
                 notes = j.optString("body", "").trim().take(240),
