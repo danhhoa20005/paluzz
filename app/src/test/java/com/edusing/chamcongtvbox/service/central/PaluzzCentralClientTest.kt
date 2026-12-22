@@ -271,6 +271,11 @@ class PaluzzCentralClientTest {
 
             waitUntil(timeoutMs = 8_000L) { client.state.value.connected }
             assertEquals("WEBSOCKET", client.state.value.transportMode)
+            assertTrue("Client phải nhận nhịp Heartbeat thích ứng từ Server (12s..48s)", client.getRecommendedHeartbeatMs() in 12_000L..48_000L)
+            val fullHelloObj = client.buildSyncPayloadJson("hello", forceFullLogs = true)
+            assertTrue("Gói hello phải đính kèm mảng logs", fullHelloObj.getJSONObject("status").has("logs"))
+            val deltaSyncObj = client.buildSyncPayloadJson("sync", forceFullLogs = false)
+            org.junit.Assert.assertFalse("Gói sync kế tiếp khi chưa có log mới phải lược mảng logs", deltaSyncObj.getJSONObject("status").has("logs"))
 
             // Đăng nhập Admin vào Server Trung Tâm
             val loginResp = JSONObject(

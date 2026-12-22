@@ -138,7 +138,22 @@ internal class PaluzzCentralClient(
     private var liveStateWatchJob: Job? = null
 
     @Volatile
-    private var lastLiveStateSig: String = ""
+    private var lastCriticalLiveSig: String = ""
+
+    @Volatile
+    private var lastHighFreqLiveSig: String = ""
+
+    @Volatile
+    private var serverRecommendedHeartbeatMs: Long = DEFAULT_HEARTBEAT_INTERVAL_MS
+
+    @Volatile
+    private var lastAnySyncSentAtMs: Long = 0L
+
+    @Volatile
+    private var lastSentLogsSig: String = ""
+
+    @Volatile
+    private var lastFullLogsSentAtMs: Long = 0L
 
     @Volatile
     private var discoveredLanServerUrl: String = ""
@@ -237,25 +252,37 @@ internal class PaluzzCentralClient(
                 val topEv = snap.events.firstOrNull()
                 val evSig = if (topEv != null) "${topEv.timeText}:${topEv.cardId}:${topEv.message.hashCode()}" else ""
                 val updCode = resolveNormalizedUpdateStatus(upd)
-                "${snap.isRunning}|${snap.connectedCount}|${snap.totalDeviceCount}|${snap.totalCheckInsToday}|${snap.pendingCheckInCount}|${snap.isInternetOnline}|${snap.isDiscovering}|${cfg.mode.code}|${cfg.isLoggedIn}|${cfg.orgName}|$updCode|$evSig"
-            }.collect { sig ->
+                val criticalSig = "${snap.isRunning}|${snap.connectedCount}|${snap.totalDeviceCount}|${snap.isInternetOnline}|${snap.isDiscovering}|${cfg.mode.code}|${cfg.isLoggedIn}|${cfg.orgName}|$updCode"
+                val highFreqSig = "${snap.totalCheckInsToday}|${snap.pendingCheckInCount}|$evSig"
+                criticalSig to highFreqSig
+            }.collect { (criticalSig, highFreqSig) ->
                 if (!running.get() || applyingServerConfig.get()) return@collect
-                if (sig == lastLiveStateSig) return@collect
-                lastLiveStateSig = sig
+                val criticalChanged = criticalSig != lastCriticalLiveSig
+                val highFreqChanged = highFreqSig != lastHighFreqLiveSig
+                if (!criticalChanged && !highFreqChanged) return@collect
+                lastCriticalLiveSig = criticalSig
+                lastHighFreqLiveSig = highFreqSig
                 val ws = activeWs ?: return@collect
                 if (ws.isClosed()) return@collect
                 if (livePushScheduled.compareAndSet(false, true)) {
+                    val delayMs = if (criticalChanged) {
+                        250L
+                    } else {
+                        // Gộp bão sự kiện chấm công giờ cao điểm (07:30 sáng): sự kiện đầu tiên lúc rảnh đẩy sau 320ms, loạt dồn dập gộp tối đa 1 gói / 2.8s
+                        val elapsed = (clockMs() - lastAnySyncSentAtMs).coerceAtLeast(0L)
+                        (RUSH_HOUR_COALESCE_WINDOW_MS - elapsed).coerceIn(320L, RUSH_HOUR_COALESCE_WINDOW_MS)
+                    }
                     runCatching {
                         exec.schedule({
                             livePushScheduled.set(false)
                             pushImmediateStatusIfConnected()
-                        }, 260L, TimeUnit.MILLISECONDS)
+                        }, delayMs, TimeUnit.MILLISECONDS)
                     }.onFailure { livePushScheduled.set(false) }
                 }
             }
         }
 
-        exec.scheduleWithFixedDelay({ periodicSyncTick() }, 4_000L, HEARTBEAT_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        exec.scheduleWithFixedDelay({ periodicSyncTick() }, HEARTBEAT_CHECK_TICK_MS, HEARTBEAT_CHECK_TICK_MS, TimeUnit.MILLISECONDS)
         exec.scheduleWithFixedDelay({ streamScreenshotTickIfWatched() }, 1_800L, SCREENSHOT_STREAM_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
 
@@ -546,10 +573,22 @@ internal class PaluzzCentralClient(
         val tcpReachableButUpgradeRejected: Boolean,
     )
 
+    internal fun getRecommendedHeartbeatMs(): Long = serverRecommendedHeartbeatMs
+
+    internal fun computeJitteredReconnectDelayMs(baseMs: Long, wasActiveSessionDrop: Boolean): Long {
+        if (allowLoopbackForTest) return baseMs
+        if (wasActiveSessionDrop) {
+            return baseMs + 600L + secureRandom.nextInt(3_701).toLong()
+        }
+        val factorPermille = 700L + secureRandom.nextInt(601).toLong()
+        return ((baseMs * factorPermille) / 1_000L).coerceAtLeast(1_200L)
+    }
+
     private fun runPersistentConnectionLoop() {
-        // Nhường 1.6s đầu tiên lúc mới mở máy cho sóng UDP/mDNS LAN tìm Server nội bộ trước khi tự nối Cloud cmis.io.vn
+        // Nhường 1.6s..3.2s đầu tiên lúc mới mở máy cho sóng UDP/mDNS LAN tìm Server nội bộ trước khi tự nối Cloud cmis.io.vn
         if (enableDefaultCloudFallback && enableUdpLanBeaconDiscovery && centralConfigProvider().serverUrl.isBlank()) {
-            waitInterruptibly(1_600L)
+            val startupWaitMs = if (allowLoopbackForTest) 1_600L else (1_600L + secureRandom.nextInt(1_601).toLong())
+            waitInterruptibly(startupWaitMs)
         }
         var failStreak = 0
         while (running.get() && !Thread.currentThread().isInterrupted) {
@@ -566,23 +605,26 @@ internal class PaluzzCentralClient(
                 val ws = attempt.connection
                 if (ws != null) {
                     activeWs = ws
+                    lastSentLogsSig = ""
                     failStreak = 0
                     connectedOnce = true
                     markCentralConnected(serverUrl, "WEBSOCKET")
 
-                    ws.sendJson(buildSyncPayloadJson("hello"))
+                    lastAnySyncSentAtMs = clockMs()
+                    ws.sendJson(buildSyncPayloadJson("hello", forceFullLogs = true))
                     ws.runReadLoop { incomingJson ->
                         handleServerWsMessage(serverUrl, ws, incomingJson)
                     }
 
                     if (activeWs === ws) activeWs = null
+                    lastSentLogsSig = ""
                     ws.closeQuietly()
                     break
                 } else if (attempt.tcpReachableButUpgradeRejected) {
                     if (performHttpSyncFallback(serverUrl)) {
                         failStreak = 0
                         connectedOnce = true
-                        waitInterruptibly(4_500L)
+                        waitInterruptibly(computeJitteredReconnectDelayMs(5_000L, wasActiveSessionDrop = false))
                         break
                     }
                 }
@@ -601,16 +643,17 @@ internal class PaluzzCentralClient(
                         message = "Server Trung Tâm tạm ngắt ($firstTarget) — TV Box vẫn trực chấm công độc lập 24/7, tự nối lại khi Server bật.",
                     )
                 }
-                val backoffMs = when (failStreak) {
+                val baseBackoffMs = when (failStreak) {
                     1 -> 2_000L
                     2 -> 4_000L
                     3 -> 6_000L
                     4 -> 9_000L
-                    else -> 12_000L
+                    5 -> 12_000L
+                    else -> 15_000L
                 }
-                waitInterruptibly(backoffMs)
+                waitInterruptibly(computeJitteredReconnectDelayMs(baseBackoffMs, wasActiveSessionDrop = false))
             } else {
-                waitInterruptibly(1_500L)
+                waitInterruptibly(computeJitteredReconnectDelayMs(1_500L, wasActiveSessionDrop = true))
             }
         }
     }
@@ -619,18 +662,24 @@ internal class PaluzzCentralClient(
         if (!running.get()) return
         val ws = activeWs
         if (ws != null && !ws.isClosed()) {
-            if (!ws.sendJson(buildSyncPayloadJson("sync"))) {
+            val now = clockMs()
+            if (pendingHttpAcks.isEmpty() && (now - lastAnySyncSentAtMs) < serverRecommendedHeartbeatMs) {
+                return
+            }
+            lastAnySyncSentAtMs = now
+            if (!ws.sendJson(buildSyncPayloadJson("sync", forceFullLogs = false))) {
                 ws.closeQuietly()
                 wakeWorkerNow()
             }
         }
     }
 
-    private fun pushImmediateStatusIfConnected() {
+    private fun pushImmediateStatusIfConnected(forceFullLogs: Boolean = false) {
         if (!running.get()) return
         val ws = activeWs
         if (ws != null && !ws.isClosed()) {
-            ws.sendJson(buildSyncPayloadJson("sync"))
+            lastAnySyncSentAtMs = clockMs()
+            ws.sendJson(buildSyncPayloadJson("sync", forceFullLogs = forceFullLogs))
         }
     }
 
@@ -677,7 +726,8 @@ internal class PaluzzCentralClient(
     // 3. Đóng gói dữ liệu trạng thái PALUZZ_BOX, Desired Config & Lệnh điều khiển
     // =========================================================================
 
-    private fun buildSyncPayloadJson(messageType: String): JSONObject {
+    internal fun buildSyncPayloadJson(messageType: String, forceFullLogs: Boolean = false): JSONObject {
+        val wallNow = clockMs()
         val central = centralConfigProvider()
         val cfg = configRepository.getConfig()
         val snap = attendanceEngine.state.value
@@ -713,34 +763,50 @@ internal class PaluzzCentralClient(
             }
         }
 
-        val logsArr = JSONArray().apply {
-            snap.events.take(40).forEach { e ->
-                val isCheckIn = e.cardId.isNotBlank() && e.cardId != "-"
-                val level = when (e.severity) {
-                    EventSeverity.SUCCESS -> "SUCCESS"
-                    EventSeverity.WARNING -> "WARN"
-                    EventSeverity.ERROR -> "ERROR"
-                    EventSeverity.INFO -> "INFO"
+        val recentEvents = snap.events.take(40)
+        val topEv = recentEvents.firstOrNull()
+        val currentLogsSig = if (topEv != null) "${recentEvents.size}:${topEv.timeText}:${topEv.cardId}:${topEv.message.hashCode()}" else "0"
+        val shouldIncludeLogs =
+            messageType == "hello" ||
+                forceFullLogs ||
+                wallNow < watchScreenUntilMs ||
+                currentLogsSig != lastSentLogsSig ||
+                (wallNow - lastFullLogsSentAtMs) >= FULL_LOGS_REFRESH_INTERVAL_MS
+
+        val logsArr: JSONArray? = if (shouldIncludeLogs) {
+            lastSentLogsSig = currentLogsSig
+            lastFullLogsSentAtMs = wallNow
+            JSONArray().apply {
+                recentEvents.forEach { e ->
+                    val isCheckIn = e.cardId.isNotBlank() && e.cardId != "-"
+                    val level = when (e.severity) {
+                        EventSeverity.SUCCESS -> "SUCCESS"
+                        EventSeverity.WARNING -> "WARN"
+                        EventSeverity.ERROR -> "ERROR"
+                        EventSeverity.INFO -> "INFO"
+                    }
+                    val formattedMsg = buildString {
+                        if (isCheckIn) append("[CHẤM CÔNG] ")
+                        if (e.deviceName.isNotBlank()) append("[${e.deviceName}] ")
+                        if (e.userName.isNotBlank()) append("${e.userName} ")
+                        if (isCheckIn) append("(${e.cardId}) ")
+                        append(e.message)
+                    }
+                    put(
+                        JSONObject()
+                            .put("time", e.timeText)
+                            .put("level", level)
+                            .put("message", formattedMsg)
+                            .put("isAttendance", isCheckIn)
+                            .put("personName", e.userName)
+                            .put("cardCode", e.cardId)
+                            .put("machineName", e.deviceName)
+                            .put("ok", e.severity != EventSeverity.ERROR)
+                    )
                 }
-                val formattedMsg = buildString {
-                    if (isCheckIn) append("[CHẤM CÔNG] ")
-                    if (e.deviceName.isNotBlank()) append("[${e.deviceName}] ")
-                    if (e.userName.isNotBlank()) append("${e.userName} ")
-                    if (isCheckIn) append("(${e.cardId}) ")
-                    append(e.message)
-                }
-                put(
-                    JSONObject()
-                        .put("time", e.timeText)
-                        .put("level", level)
-                        .put("message", formattedMsg)
-                        .put("isAttendance", isCheckIn)
-                        .put("personName", e.userName)
-                        .put("cardCode", e.cardId)
-                        .put("machineName", e.deviceName)
-                        .put("ok", e.severity != EventSeverity.ERROR)
-                )
             }
+        } else {
+            null
         }
 
         val acksArray = JSONArray()
@@ -812,7 +878,10 @@ internal class PaluzzCentralClient(
             .put("fkTerminalsTotal", snap.totalDeviceCount)
             .put("fkTerminalsConnected", snap.connectedCount)
             .put("fkTerminals", terminalsArr)
-            .put("logs", logsArr)
+
+        if (logsArr != null) {
+            statusObj.put("logs", logsArr)
+        }
 
         cachedDeviceUsersReport?.let { statusObj.put("cachedDeviceUsers", it) }
 
@@ -1022,6 +1091,11 @@ internal class PaluzzCentralClient(
         }
         val publicUrl = CentralConfigStore.normalizeSingleServerUrl(resp.optString("publicServerUrl", ""))
         if (publicUrl.isNotEmpty()) adoptServerPublicUrlIfAppropriate(publicUrl)
+
+        val serverHbSec = resp.optInt("heartbeatSeconds", 0)
+        if (serverHbSec in 10..120) {
+            serverRecommendedHeartbeatMs = (serverHbSec * 1_000L).coerceIn(MIN_ADAPTIVE_HEARTBEAT_MS, MAX_ADAPTIVE_HEARTBEAT_MS)
+        }
 
         val approved = resp.optBoolean("approved", true)
         if (resp.optBoolean("watchScreen", false)) {
@@ -2046,30 +2120,51 @@ internal class PaluzzCentralClient(
             val maskKey = ByteArray(4)
             rng.nextBytes(maskKey)
             val len = payload.size
+            val headerLen = when {
+                len < 126 -> 2
+                len < 65536 -> 4
+                else -> 10
+            }
+            val frame = ByteArray(headerLen + 4 + len)
+            frame[0] = (0x80 or (opcode and 0x0F)).toByte()
+            when {
+                len < 126 -> frame[1] = (0x80 or len).toByte()
+                len < 65536 -> {
+                    frame[1] = (0x80 or 126).toByte()
+                    frame[2] = ((len ushr 8) and 0xFF).toByte()
+                    frame[3] = (len and 0xFF).toByte()
+                }
+                else -> {
+                    frame[1] = (0x80 or 127).toByte()
+                    val bigLen = len.toLong()
+                    var p = 2
+                    for (shift in 56 downTo 0 step 8) {
+                        frame[p++] = ((bigLen ushr shift) and 0xFFL).toByte()
+                    }
+                }
+            }
+            System.arraycopy(maskKey, 0, frame, headerLen, 4)
+            val dataOffset = headerLen + 4
+            val m0 = maskKey[0].toInt()
+            val m1 = maskKey[1].toInt()
+            val m2 = maskKey[2].toInt()
+            val m3 = maskKey[3].toInt()
+            var i = 0
+            val fastLimit = len - 3
+            while (i < fastLimit) {
+                frame[dataOffset + i] = (payload[i].toInt() xor m0).toByte()
+                frame[dataOffset + i + 1] = (payload[i + 1].toInt() xor m1).toByte()
+                frame[dataOffset + i + 2] = (payload[i + 2].toInt() xor m2).toByte()
+                frame[dataOffset + i + 3] = (payload[i + 3].toInt() xor m3).toByte()
+                i += 4
+            }
+            while (i < len) {
+                frame[dataOffset + i] = (payload[i].toInt() xor maskKey[i and 3].toInt()).toByte()
+                i++
+            }
             synchronized(writeLock) {
                 return try {
-                    output.write(0x80 or (opcode and 0x0F))
-                    when {
-                        len < 126 -> output.write(0x80 or len)
-                        len < 65536 -> {
-                            output.write(0x80 or 126)
-                            output.write((len ushr 8) and 0xFF)
-                            output.write(len and 0xFF)
-                        }
-                        else -> {
-                            output.write(0x80 or 127)
-                            val bigLen = len.toLong()
-                            for (shift in 56 downTo 0 step 8) {
-                                output.write(((bigLen ushr shift) and 0xFFL).toInt())
-                            }
-                        }
-                    }
-                    output.write(maskKey)
-                    val masked = ByteArray(len)
-                    for (i in 0 until len) {
-                        masked[i] = (payload[i].toInt() xor maskKey[i and 3].toInt()).toByte()
-                    }
-                    if (len > 0) output.write(masked)
+                    output.write(frame)
                     output.flush()
                     true
                 } catch (_: Throwable) {
@@ -2180,11 +2275,16 @@ internal class PaluzzCentralClient(
 
         private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        private const val HEARTBEAT_INTERVAL_MS = 12_000L
+        private const val HEARTBEAT_CHECK_TICK_MS = 4_000L
+        private const val DEFAULT_HEARTBEAT_INTERVAL_MS = 18_000L
+        private const val MIN_ADAPTIVE_HEARTBEAT_MS = 12_000L
+        private const val MAX_ADAPTIVE_HEARTBEAT_MS = 48_000L
+        private const val RUSH_HOUR_COALESCE_WINDOW_MS = 2_800L
+        private const val FULL_LOGS_REFRESH_INTERVAL_MS = 120_000L
         private const val SCREENSHOT_STREAM_INTERVAL_MS = 2_000L
         private const val UDP_DISCOVER_INTERVAL_MS = 15_000L
         private const val TCP_CONNECT_TIMEOUT_MS = 3_800
-        private const val WS_READ_IDLE_TIMEOUT_MS = 38_000
+        private const val WS_READ_IDLE_TIMEOUT_MS = 78_000
         private const val HTTP_TIMEOUT_MS = 5_500
         private const val MAX_WS_MESSAGE_BYTES = 8 * 1024 * 1024L
         private const val MDNS_MULTICAST_GROUP = "224.0.0.251"
