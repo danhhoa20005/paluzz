@@ -1,18 +1,84 @@
 package com.edusing.chamcongtvbox.service.web
 
 import java.io.ByteArrayOutputStream
+import java.text.Normalizer
 import java.util.Locale
 
 internal data class MdnsMatchedQuery(
     val txId: Int,
     val wantUnicast: Boolean,
+    val matchedHost: String = MdnsHostnameResponder.DEFAULT_HOSTNAME,
 )
 
 /**
+ * Bộ sinh tên miền Localhost (`.local`) định danh riêng cho từng TV Box:
+ * - Gắn trực tiếp với `ID 001` và tên máy/trường (VD: `id-001-cong-chinh.local`, `id-001.local`).
+ * - Khi chưa gán mã trên Web Tổng vẫn sinh tên riêng theo mã phần cứng (`chamcong-cong-1-a1b2c3.local`),
+ *   tránh trùng lặp khi cắm nhiều TV Box trong cùng 1 mạng LAN của trường.
+ */
+internal object BoxLocalhostIdentity {
+    private val NON_ALNUM_REGEX = Regex("[^a-z0-9-]+")
+    private val MULTI_DASH_REGEX = Regex("-{2,}")
+    private val DIACRITIC_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+    fun slugifyDnsLabel(raw: String, maxLen: Int = 34): String {
+        if (raw.isBlank()) return ""
+        val deaccented = Normalizer.normalize(raw.trim(), Normalizer.Form.NFD)
+            .replace(DIACRITIC_REGEX, "")
+            .replace('đ', 'd')
+            .replace('Đ', 'd')
+            .lowercase(Locale.US)
+        return deaccented
+            .replace(NON_ALNUM_REGEX, "-")
+            .replace(MULTI_DASH_REGEX, "-")
+            .trim('-')
+            .take(maxLen)
+            .trim('-')
+    }
+
+    fun buildIdentityHosts(
+        shortId: String,
+        boxName: String,
+        orgOrGroup: String,
+        hwBoxId: String,
+        configuredHost: String,
+    ): List<String> {
+        val sidSlug = slugifyDnsLabel(shortId, 10)
+        val rawTitle = boxName.trim().ifBlank { orgOrGroup.trim() }
+        val cleanNameSlug = slugifyDnsLabel(rawTitle, 28)
+            .removePrefix("tv-box-")
+            .removePrefix("tvbox-")
+            .removePrefix("cham-cong-")
+            .removePrefix("chamcong-")
+            .trim('-')
+        val hwTail = slugifyDnsLabel(hwBoxId.removePrefix("TVB-"), 12).takeLast(6).ifBlank { "box" }
+        val baseCfg = slugifyDnsLabel(configuredHost.removeSuffix(".local"), 32).ifBlank { "chamcong" }
+
+        val hosts = LinkedHashSet<String>()
+        if (sidSlug.isNotEmpty()) {
+            if (cleanNameSlug.isNotEmpty()) {
+                hosts.add("id-$sidSlug-$cleanNameSlug.local")
+            }
+            hosts.add("id-$sidSlug.local")
+        } else {
+            if (cleanNameSlug.isNotEmpty()) {
+                hosts.add("chamcong-$cleanNameSlug-$hwTail.local")
+            } else {
+                hosts.add("chamcong-$hwTail.local")
+            }
+        }
+        hosts.add("chamcong-$hwTail.local")
+        hosts.add("$baseCfg.local")
+        hosts.add(MdnsHostnameResponder.DEFAULT_HOSTNAME)
+        return hosts.toList()
+    }
+}
+
+/**
  * Bộ mã hoá / giải mã gói tin mDNS chuẩn RFC 6762 / RFC 1035 (thuần Kotlin):
- * - Nhận truy vấn bản ghi `A` / `ANY` cho tên miền LAN cố định `chamcong.local` (hỗ trợ nén tên `0xC0`, nhiều câu hỏi).
+ * - Nhận truy vấn bản ghi `A` / `ANY` cho danh sách tên miền LAN của TV Box (`id-001-...local`, `chamcong.local`).
  * - Trả lời bản ghi `A` kèm cờ `AA` (`0x8400`) và `Cache-Flush` (`0x8001`) để Mac, Windows 10/11, iPhone, Android
- *   tự phân giải ngay `http://chamcong.local:8080` kể cả khi Router đổi IP TV Box.
+ *   tự phân giải ngay `http://id-001-cong-chinh.local:8080` kể cả khi Router đổi IP TV Box.
  */
 internal object MdnsPacketCodec {
 
@@ -23,7 +89,10 @@ internal object MdnsPacketCodec {
     private const val CLASS_MASK = 0x7FFF
     private const val FLAG_QU_OR_FLUSH = 0x8000
 
-    fun parseMatchingQuery(packet: ByteArray, length: Int, targetHost: String): MdnsMatchedQuery? {
+    fun parseMatchingQuery(packet: ByteArray, length: Int, targetHost: String): MdnsMatchedQuery? =
+        parseMatchingQuery(packet, length, listOf(targetHost))
+
+    fun parseMatchingQuery(packet: ByteArray, length: Int, targetHosts: Collection<String>): MdnsMatchedQuery? {
         if (length < 12 || length > packet.size) return null
         val txId = readU16(packet, 0)
         val flags = readU16(packet, 2)
@@ -33,9 +102,17 @@ internal object MdnsPacketCodec {
         val qdCount = readU16(packet, 4)
         if (qdCount <= 0 || qdCount > 32) return null
 
-        val normalizedTarget = targetHost.trim().trimEnd('.').lowercase(Locale.US)
+        val normalizedTargets = LinkedHashMap<String, String>()
+        for (h in targetHosts) {
+            val clean = h.trim().trimEnd('.')
+            if (clean.isNotEmpty()) {
+                normalizedTargets.putIfAbsent(clean.lowercase(Locale.US), clean.lowercase(Locale.US))
+            }
+        }
+        if (normalizedTargets.isEmpty()) return null
+
         var offset = 12
-        var matched = false
+        var matchedHost: String? = null
         var wantUnicast = false
 
         for (i in 0 until qdCount) {
@@ -46,15 +123,19 @@ internal object MdnsPacketCodec {
             offset = nextOffset + 4
 
             val qClass = rawClass and CLASS_MASK
-            val isTarget = name.lowercase(Locale.US) == normalizedTarget
+            val hit = normalizedTargets[name.lowercase(Locale.US)]
             val isIpv4Query = qType == TYPE_A || qType == TYPE_ANY
             val isInClass = qClass == CLASS_IN || qClass == CLASS_ANY
-            if (isTarget && isIpv4Query && isInClass) {
-                matched = true
+            if (hit != null && isIpv4Query && isInClass) {
+                if (matchedHost == null) matchedHost = hit
                 if ((rawClass and FLAG_QU_OR_FLUSH) != 0) wantUnicast = true
             }
         }
-        return if (matched) MdnsMatchedQuery(txId = txId, wantUnicast = wantUnicast) else null
+        return if (matchedHost != null) {
+            MdnsMatchedQuery(txId = txId, wantUnicast = wantUnicast, matchedHost = matchedHost)
+        } else {
+            null
+        }
     }
 
     fun buildARecordResponse(

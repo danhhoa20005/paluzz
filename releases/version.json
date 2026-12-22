@@ -1,7 +1,7 @@
 {
-  "versionCode": 30004,
-  "versionName": "3.0.4",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.4/ChamCong_DiemDanh_v3.0.4.apk",
-  "sha256": "96393b93702c5ba5954eeeb75806a214b5781727f153860e12950099e91d629d",
-  "notes": "PM Chấm công v3.0.4: Ẩn gọn toàn bộ thông tin phụ mặc định (chỉ hiện khi bấm nút Xem chi tiết) trên TV & Web LAN :8080, tích hợp kết nối xuyên DNS về cmis.io.vn."
+  "versionCode": 30005,
+  "versionName": "3.0.5",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.5/ChamCong_DiemDanh_v3.0.5.apk",
+  "sha256": "c67e32588e027873495e629c8fc426aefe3da0228c66de11920c384ba84a193b",
+  "notes": "PM Chấm công v3.0.5: Tên miền Localhost .local riêng biệt cho từng TV Box (id-001-...local:8080), khóa định danh & hộp xác nhận đa tầng chống đồng bộ nhầm nhân sự giữa các trường/máy."
 }

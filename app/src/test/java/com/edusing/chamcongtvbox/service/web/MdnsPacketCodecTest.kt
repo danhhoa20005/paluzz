@@ -110,4 +110,28 @@ class MdnsPacketCodecTest {
         val forPhone10 = LocalWebConsoleServer.selectIpv4ForPeer(candidates, byteArrayOf(10, 0, 25, 9))
         assertArrayEquals(office10, forPhone10)
     }
+
+    @Test
+    fun boxLocalhostIdentity_buildsPerBoxUniqueLocalHostnamesAndMatchesMultiAliasQueries() {
+        val hosts = BoxLocalhostIdentity.buildIdentityHosts(
+            shortId = "001",
+            boxName = "Cổng Chính",
+            orgOrGroup = "Trường TH Đông Hưng",
+            hwBoxId = "TVB-9A8B7C",
+            configuredHost = "chamcong",
+        )
+        assertEquals("id-001-cong-chinh.local", hosts.first())
+        assertTrue(hosts.contains("id-001.local"))
+        assertTrue(hosts.contains("chamcong.local"))
+
+        val qUnique = buildQueryPacket(host = "ID-001-CONG-CHINH.local", qType = 1, qClass = 0x8001, txId = 0x2211)
+        val hitUnique = MdnsPacketCodec.parseMatchingQuery(qUnique, qUnique.size, hosts)
+        assertNotNull(hitUnique)
+        assertEquals("id-001-cong-chinh.local", hitUnique!!.matchedHost)
+
+        val qShort = buildQueryPacket(host = "id-001.local", qType = 1)
+        val hitShort = MdnsPacketCodec.parseMatchingQuery(qShort, qShort.size, hosts)
+        assertNotNull(hitShort)
+        assertEquals("id-001.local", hitShort!!.matchedHost)
+    }
 }

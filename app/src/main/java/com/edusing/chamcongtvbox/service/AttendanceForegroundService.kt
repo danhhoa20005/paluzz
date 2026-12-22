@@ -64,7 +64,21 @@ class AttendanceForegroundService : Service() {
         webConsole = LocalWebConsoleServer(
             context = this,
             apiHandler = apiHandler,
-            hostProvider = { "${container.configRepository.getConfig().safeLocalHostName}.local" },
+            hostsProvider = {
+                val cfg = container.configRepository.getConfig()
+                val centralSnap = container.centralClient.state.value
+                val hw = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getFast(applicationContext)
+                val sid = centralSnap.shortId.ifBlank {
+                    com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getAssignedShortId(applicationContext)
+                }
+                com.edusing.chamcongtvbox.service.web.BoxLocalhostIdentity.buildIdentityHosts(
+                    shortId = sid,
+                    boxName = centralSnap.boxName,
+                    orgOrGroup = centralSnap.groupName.ifBlank { cfg.orgName.ifBlank { cfg.username } },
+                    hwBoxId = hw.hwBoxId,
+                    configuredHost = cfg.safeLocalHostName,
+                )
+            },
             onHikvisionWebhook = container::handleHikvisionWebhook,
             onPortBound = { port -> container.activeWebConsolePort = port },
             onListeningUrlChanged = engine::updateWebConsoleUrl,

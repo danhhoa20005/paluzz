@@ -34,13 +34,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class LocalWebConsoleServer(
     private val context: Context,
     private val apiHandler: WebConsoleApiHandler,
-    private val hostProvider: () -> String = { MdnsHostnameResponder.DEFAULT_HOSTNAME },
+    private val hostsProvider: () -> List<String> = { listOf(MdnsHostnameResponder.DEFAULT_HOSTNAME) },
     private val onHikvisionWebhook: (remoteIp: String, body: String) -> Boolean = { _, _ -> false },
     private val onPortBound: (Int) -> Unit = {},
     private val onListeningUrlChanged: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mdnsResponder = MdnsHostnameResponder(context, hostProvider = hostProvider)
+    private val mdnsResponder = MdnsHostnameResponder(context, hostsProvider = hostsProvider)
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
     private var pingJob: Job? = null
@@ -86,7 +86,7 @@ internal class LocalWebConsoleServer(
         val port = boundPort
         if (port <= 0) return
         val ip = detectLanIpv4()
-        val host = hostProvider().trim().ifBlank { MdnsHostnameResponder.DEFAULT_HOSTNAME }
+        val host = hostsProvider().firstOrNull { it.isNotBlank() }?.trim() ?: MdnsHostnameResponder.DEFAULT_HOSTNAME
         val url = if (ip.isNotBlank()) "http://$host:$port" else ""
         onListeningUrlChanged(url)
         if (ip.isNotBlank()) mdnsResponder.refreshNetwork()

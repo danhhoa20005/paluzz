@@ -101,6 +101,17 @@ internal class WebConsoleApiHandler(
         val devName = centralSnap?.boxName?.takeIf { it.isNotBlank() }
             ?: cfg.orgName.ifBlank { cfg.username }.ifBlank { "TV Box Chấm Công" }
         val groupName = centralSnap?.groupName.orEmpty()
+        val hwIdentity = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getFast(context.applicationContext)
+        val assignedSid = centralSnap?.shortId?.takeIf { it.isNotBlank() }
+            ?: com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getAssignedShortId(context.applicationContext)
+        val identityHosts = BoxLocalhostIdentity.buildIdentityHosts(
+            shortId = assignedSid,
+            boxName = centralSnap?.boxName.orEmpty(),
+            orgOrGroup = groupName.ifBlank { cfg.orgName.ifBlank { cfg.username } },
+            hwBoxId = hwIdentity.hwBoxId,
+            configuredHost = cfg.safeLocalHostName,
+        )
+        val primaryUniqueHost = identityHosts.firstOrNull().orEmpty().ifBlank { "${cfg.safeLocalHostName}.local" }
         return JSONObject()
             .put("ok", true)
             .put("app", "Paluzz")
@@ -109,11 +120,13 @@ internal class WebConsoleApiHandler(
             .put("softwareLabel", "Paluzz Chấm Công • ${cfg.mode.shortLabel}")
             .put("protocol", 2)
             .put("deviceId", devId)
+            .put("shortId", assignedSid)
+            .put("hwBoxId", hwIdentity.hwBoxId)
             .put("deviceName", devName)
             .put("schoolGroup", groupName)
             .put("ip", lanIp)
             .put("port", resolvedPort)
-            .put("uniqueHostname", "${cfg.safeLocalHostName}.local")
+            .put("uniqueHostname", primaryUniqueHost)
             .put("transport", if (snap.hasLanOrWifi) "LAN" else "NONE")
             .put("internetConnected", snap.internetStatus.name == "ONLINE")
             .put("currentScreen", if (snap.isRunning) "ATTENDANCE_24_7" else "ATTENDANCE_STOPPED")

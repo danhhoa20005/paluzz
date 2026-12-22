@@ -132,9 +132,13 @@ internal class WebConsoleStartupAndMembersHelper(
                 .put("hasPhoto", m.avatarUrl.isNotBlank())
             if (onDev) onArr.put(obj) else notOnArr.put(obj)
         }
+        val cfg = configRepository.getConfig()
         return jsonOk(
             JSONObject()
                 .put("ok", true)
+                .put("orgName", cfg.orgName.ifBlank { cfg.username })
+                .put("username", cfg.username)
+                .put("apiDomain", cfg.apiDomain)
                 .put("personLabel", branding.person)
                 .put("groupLabel", branding.group)
                 .put("totalServer", tree.members.size)
@@ -177,10 +181,13 @@ internal class WebConsoleStartupAndMembersHelper(
                 maxNameBytes = cfg.maxDeviceNameBytes,
             )
         }
-        val msg = "Đẩy xong: Mới ${summary.succeeded} • Đã có ${summary.skippedExisting} • Lỗi ${summary.failed}"
+        val orgLabel = cfg.orgName.ifBlank { cfg.username }.ifBlank { "Đơn vị" }
+        val msg = "[$orgLabel] Đẩy xong: Mới ${summary.succeeded} • Đã có ${summary.skippedExisting} • Lỗi ${summary.failed}"
         return jsonOk(
             JSONObject()
                 .put("ok", summary.failed == 0)
+                .put("orgName", orgLabel)
+                .put("username", cfg.username)
                 .put("message", msg)
                 .put("succeeded", summary.succeeded)
                 .put("skippedExisting", summary.skippedExisting)

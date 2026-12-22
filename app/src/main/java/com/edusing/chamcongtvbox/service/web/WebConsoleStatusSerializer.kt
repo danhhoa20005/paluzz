@@ -66,6 +66,16 @@ internal object WebConsoleStatusSerializer {
         val hwIdentity = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getFast(context.applicationContext)
         val assignedSid = centralSnap?.shortId?.takeIf { it.isNotBlank() }
             ?: com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getAssignedShortId(context.applicationContext)
+        val identityHosts = BoxLocalhostIdentity.buildIdentityHosts(
+            shortId = assignedSid,
+            boxName = centralSnap?.boxName.orEmpty(),
+            orgOrGroup = centralSnap?.groupName?.takeIf { it.isNotBlank() } ?: cfg.orgName.ifBlank { cfg.username },
+            hwBoxId = hwIdentity.hwBoxId,
+            configuredHost = cfg.safeLocalHostName,
+        )
+        val primaryUniqueHost = identityHosts.firstOrNull().orEmpty().ifBlank { "${cfg.safeLocalHostName}.local" }
+        val resolvedPort = runCatching { java.net.URI(snap.webConsoleUrl).port.takeIf { it in 1..65535 } }.getOrNull() ?: 8080
+        val aliasesArr = JSONArray().apply { identityHosts.forEach { put(it) } }
         return JSONObject()
             .put("ok", true)
             .put("appVersion", BuildConfig.VERSION_NAME)
@@ -74,7 +84,13 @@ internal object WebConsoleStatusSerializer {
             .put("hwSource", hwIdentity.hwSource)
             .put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             .put("lanIp", LocalWebConsoleServer.detectLanIpv4())
+            .put("lanPort", resolvedPort)
             .put("localHostName", cfg.safeLocalHostName)
+            .put("uniqueLocalHost", primaryUniqueHost)
+            .put("uniqueLocalUrl", "http://$primaryUniqueHost:$resolvedPort")
+            .put("localHostAliases", aliasesArr)
+            .put("boxDisplayName", centralSnap?.boxName?.takeIf { it.isNotBlank() } ?: cfg.orgName.ifBlank { "TV Box Chấm Công" })
+            .put("assignedSchoolGroup", centralSnap?.groupName.orEmpty())
             .put("mode", cfg.mode.code)
             .put("modeLabel", cfg.mode.shortLabel)
             .put("isLoggedIn", cfg.isLoggedIn)

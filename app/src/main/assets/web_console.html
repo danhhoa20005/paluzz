@@ -94,6 +94,16 @@
   /* Nhãn trạng thái & Huy hiệu đồng bộ toàn hệ sinh thái */
   .id-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;font-weight:800;letter-spacing:.02em;background:#0f172a;color:#f8fafc;border:1px solid #334155;white-space:nowrap}
   html[data-theme="dark"] .id-pill{background:#e2e8f0;color:#0f172a;border-color:#cbd5e1}
+  .lh-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;font-weight:700;background:var(--surface-2);color:var(--pri-tx);border:1px solid var(--border-strong);cursor:pointer;white-space:nowrap}
+  .lh-chip:hover{background:var(--pri-bg)}
+  .id-guard-box{margin-top:12px;padding:11px 14px;border-radius:11px;background:var(--surface-2);border:1.5px solid var(--border-strong);display:flex;flex-direction:column;gap:8px}
+  .id-guard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
+  .id-guard-cell{padding:7px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}
+  .id-guard-cell > span{display:block;font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:2px}
+  .id-guard-cell > b{display:block;font-size:13.5px;color:var(--tx);word-break:break-word}
+  .mismatch-alert{padding:9px 12px;border-radius:9px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger);font-size:12.5px;font-weight:700;line-height:1.45}
+  html.is-central-embed body{padding:10px}
+  html.is-central-embed .wrap{max-width:100%}
   .sw-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;border:1px solid transparent;white-space:nowrap}
   .sw-bio{background:#ecfdf5;color:#047857;border-color:#6ee7b7}
   html[data-theme="dark"] .sw-bio{background:rgba(5,150,105,.2);color:#6ee7b7;border-color:rgba(110,231,183,.4)}
@@ -212,7 +222,8 @@
             <span class="id-pill" id="topShortId" style="cursor:pointer" title="Mã ID gắn cố định với TV Box này (bấm để sao chép)">ID ---</span>
             <span class="sw-pill sw-bio">PM Chấm công</span>
             <h2 id="orgTitle">TV Box Chấm Công</h2>
-            <span class="badge-ver hide" id="topVerPill">v3.0.4</span>
+            <span class="lh-chip" id="topLocalhostChip" title="Địa chỉ Localhost riêng của TV Box này (bấm để sao chép)">http://chamcong.local:8080</span>
+            <span class="badge-ver hide" id="topVerPill">v3.0.5</span>
             <span class="pill solid" id="runStatePill">Đang tải...</span>
             <span class="pill soft hide" id="modePill">—</span>
             <span class="pill soft hide" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)">Mạng LAN</span>
@@ -222,7 +233,7 @@
         <div class="row">
           <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu</button>
           <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Dò LAN</button>
-          <button class="ghost" type="button" onclick="postAction('/api/autopush/run')">Đồng bộ</button>
+          <button class="ghost" type="button" onclick="confirmAutoPushRun()">Đồng bộ</button>
           <button id="btnToggleBoxDetails" class="ghost" type="button" onclick="toggleBoxDetails()">Xem chi tiết</button>
           <button class="ghost" type="button" onclick="refresh()">Làm mới</button>
           <button id="btnConsoleTheme" class="ghost" type="button" onclick="toggleConsoleTheme()">Nền tối</button>
@@ -523,6 +534,25 @@
         <button class="soft" type="button" onclick="exportMembersWordDoc()">Xuất danh sách Word (.doc)</button>
       </div>
 
+      <!-- Khóa định danh chống đồng bộ nhầm nhân sự giữa các TV Box / Trường -->
+      <div id="memIdentityGuardBox" class="id-guard-box">
+        <div class="id-guard-grid">
+          <div class="id-guard-cell">
+            <span>TV Box đang mở (Localhost)</span>
+            <b id="memGuardBoxLabel">ID --- · TV Box Chấm Công</b>
+          </div>
+          <div class="id-guard-cell">
+            <span>Nguồn nhân sự (Tài khoản trên Box)</span>
+            <b id="memGuardAccountLabel">Chưa đăng nhập đơn vị</b>
+          </div>
+          <div class="id-guard-cell">
+            <span>Đơn vị gán cho TV Box</span>
+            <b id="memGuardAssignedGroup">Chưa gán đơn vị</b>
+          </div>
+        </div>
+        <div id="memOrgMismatchWarn" class="mismatch-alert hide"></div>
+      </div>
+
       <!-- Nhánh 3A: Đồng bộ từ Web tổng + Lịch tự đẩy -->
       <div id="peopleSyncPane" style="margin-top:14px">
         <div class="sub" id="memSummaryLine">Chọn máy đích rồi bấm Tải danh sách Web tổng để đối chiếu</div>
@@ -686,7 +716,7 @@
       </div>
 
       <!-- Phần B-LAN: Các TV Box cùng mạng LAN -->
-      <div class="divider">
+      <div id="lanNeighborsDivider" class="divider">
         <div class="row sp">
           <div>
             <h3>TV Box cùng mạng LAN</h3>
@@ -804,6 +834,23 @@
   </div>
 </div>
 
+<!-- HỘP THOẠI XÁC NHẬN ĐỒNG BỘ NHÂN SỰ CHỐNG NHẦM LẪN -->
+<div id="confirmPushModal" class="modal-bg hide" onclick="if(event.target===this)closePushConfirmModal()">
+  <div class="modal-box" style="max-width:520px">
+    <div class="row sp">
+      <h3 style="color:var(--pri-tx)">Xác nhận đồng bộ nhân sự xuống máy</h3>
+      <span class="id-pill" id="cpmShortId">ID ---</span>
+    </div>
+    <div class="sub">Kiểm tra đúng <b>Mã TV Box</b>, <b>Đơn vị nguồn nhân sự</b> và <b>Máy chấm công đích</b> trước khi đẩy:</div>
+    <div id="cpmSummaryRows" style="display:flex;flex-direction:column;gap:7px;margin-top:4px"></div>
+    <div id="cpmMismatchBox" class="mismatch-alert hide"></div>
+    <div class="row sp" style="margin-top:6px;padding-top:12px;border-top:1px solid var(--line)">
+      <button class="ghost" type="button" onclick="closePushConfirmModal()">Huỷ</button>
+      <button id="btnCpmConfirm" type="button" onclick="executeConfirmedPush()">Xác nhận đẩy nhân sự</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -813,6 +860,17 @@ let consoleWs = null, consoleWsConnected = false, consoleWsSeq = 1, consoleWsWai
 let scheduleDirty = false, techDirty = false, startupDirty = false, centralDirty = false, activeSecTab = 'screen', peoplePane = 'sync';
 let pendingFaceTarget = null, camTimer = null, hikHealthLoadedKey = '', lastWebhookState = null;
 let serverMemNotOn = [], serverMemOn = [], serverClasses = [], memIsHik = false, memTab = 'not', selectedMemKeys = new Set(), logOnlyCheckIns = true;
+let loadedMemOrgName = '', loadedMemUsername = '', pendingPushAction = null;
+
+if (window.__CENTRAL_EMBEDDED_BOX__) {
+  document.documentElement.classList.add('is-central-embed');
+}
+window.addEventListener('DOMContentLoaded', () => {
+  if (window.__CENTRAL_PROXY_BOX__ || window.__CENTRAL_EMBEDDED_BOX__) {
+    const lanDiv = document.getElementById('lanNeighborsDivider');
+    if (lanDiv) lanDiv.classList.add('hide');
+  }
+});
 
 ['apOn','apCustomOn','apHour','apMin'].forEach(id => document.getElementById(id).addEventListener('change', () => scheduleDirty = true));
 ['tHost','tRepo','tPoll','tDedup','tPort','tUdp','tApiDom','tMachNo','tFkPass','tLic','tHb','tTo','tNameB'].forEach(id => document.getElementById(id).addEventListener('change', () => techDirty = true));
@@ -1224,18 +1282,95 @@ function exportMembersWordDoc(){
   const targetKey=document.getElementById('memDevSel').value||'ALL';
   window.open('/api/members/export-word?targetKey='+encodeURIComponent(targetKey)+'&token='+encodeURIComponent(token),'_blank');
 }
+function normOrgTokens(raw){
+  const stop = new Set(['truong','mam','non','mn','tieu','hoc','th','thcs','thpt','co','so','phan','hieu','diem','ubnd','xa','phuong','thi','tran','huyen','tinh','thanh','pho','tp','co','quan','don','vi','cong','ty','tv','box','cham','cong']);
+  return normVi(raw).replace(/[^a-z0-9]+/g,' ').split(/\s+/).filter(w => w && w.length > 1 && !stop.has(w));
+}
+function checkOrgMismatch(assignedGroup, loggedOrg){
+  const g = String(assignedGroup || '').trim();
+  const o = String(loggedOrg || '').trim();
+  if (!g || !o) return false;
+  const gNorm = normVi(g);
+  if (gNorm.includes('chua dat') || gNorm.includes('chua phan') || gNorm.includes('chua gan')) return false;
+  if (gNorm === normVi(o) || gNorm.includes(normVi(o)) || normVi(o).includes(gNorm)) return false;
+  const gt = normOrgTokens(g), ot = normOrgTokens(o);
+  if (!gt.length || !ot.length) return false;
+  const overlap = gt.filter(t => ot.includes(t)).length;
+  return overlap === 0;
+}
+function resolveBoxIdentitySnapshot(s){
+  const snap = s || lastStatus || {};
+  const cs = snap.centralServer || {};
+  const sid = snap.shortId || cs.shortId || '';
+  const port = snap.lanPort || 8080;
+  const uniqueHost = snap.uniqueLocalHost || ((snap.localHostName || 'chamcong') + '.local');
+  const localUrl = 'http://' + uniqueHost + ':' + port;
+  const boxName = (cs.boxName || '').trim();
+  const assignedGroup = (cs.groupName || snap.assignedSchoolGroup || '').trim();
+  const loggedOrg = (loadedMemOrgName || snap.orgName || snap.username || '').trim();
+  const loggedUser = (loadedMemUsername || snap.username || '').trim();
+  let headerTitle = '';
+  if (boxName && assignedGroup && normVi(boxName) !== normVi(assignedGroup) && !normVi(boxName).includes(normVi(assignedGroup))) {
+    headerTitle = boxName + ' — ' + assignedGroup;
+  } else if (boxName && loggedOrg && normVi(boxName) !== normVi(loggedOrg) && !normVi(boxName).includes(normVi(loggedOrg))) {
+    headerTitle = boxName + ' — ' + loggedOrg;
+  } else {
+    headerTitle = boxName || loggedOrg || assignedGroup || 'Chưa đăng nhập đơn vị';
+  }
+  const mismatch = snap.isLoggedIn !== false && checkOrgMismatch(assignedGroup, loggedOrg);
+  return { sid, port, uniqueHost, localUrl, boxName, assignedGroup, loggedOrg, loggedUser, headerTitle, isLoggedIn: !!snap.isLoggedIn, mismatch };
+}
+function updateMembersIdentityGuardUi(s){
+  const idInfo = resolveBoxIdentitySnapshot(s);
+  const boxLbl = document.getElementById('memGuardBoxLabel');
+  const accLbl = document.getElementById('memGuardAccountLabel');
+  const grpLbl = document.getElementById('memGuardAssignedGroup');
+  const warnBox = document.getElementById('memOrgMismatchWarn');
+  if (boxLbl) {
+    boxLbl.textContent = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle) + ' • ' + idInfo.uniqueHost + ':' + idInfo.port;
+  }
+  if (accLbl) {
+    if (!idInfo.isLoggedIn && !idInfo.loggedUser) {
+      accLbl.textContent = 'Chưa đăng nhập tài khoản đơn vị trên Box';
+      accLbl.style.color = 'var(--danger)';
+    } else {
+      accLbl.textContent = (idInfo.loggedOrg || idInfo.loggedUser) + (idInfo.loggedUser ? (' (TK: ' + idInfo.loggedUser + ')') : '');
+      accLbl.style.color = 'var(--pri-tx)';
+    }
+  }
+  if (grpLbl) {
+    grpLbl.textContent = idInfo.assignedGroup || (idInfo.loggedOrg ? ('Theo TK: ' + idInfo.loggedOrg) : 'Chưa gán trên Web Tổng');
+  }
+  if (warnBox) {
+    if (!idInfo.isLoggedIn && !idInfo.loggedUser) {
+      warnBox.classList.remove('hide');
+      warnBox.textContent = 'Chưa đăng nhập tài khoản đơn vị trên TV Box này — vui lòng vào mục Cài đặt đăng nhập đúng tài khoản trường trước khi tải/đẩy nhân sự.';
+    } else if (idInfo.mismatch) {
+      warnBox.classList.remove('hide');
+      warnBox.textContent = 'CẢNH BÁO LỆCH ĐƠN VỊ: TV Box đang gán cho "' + idInfo.assignedGroup + '" nhưng tài khoản đăng nhập trên Box lại là "' + idInfo.loggedOrg + '" (TK: ' + (idInfo.loggedUser || '—') + '). Hãy kiểm tra kỹ tránh đồng bộ nhầm nhân sự!';
+    } else {
+      warnBox.classList.add('hide');
+      warnBox.textContent = '';
+    }
+  }
+}
+
 async function loadServerMembers(){
   const targetKey=document.getElementById('memDevSel').value||'ALL';
   document.getElementById('memSummaryLine').textContent='Đang tải danh sách từ Web tổng...';
   try{
     const r=await api('/api/members/tree','POST',{targetKey});
     if(!r.ok){toast(r.error||'Tải thất bại');document.getElementById('memSummaryLine').textContent=r.error||'Không tải được';return;}
+    if (r.orgName) loadedMemOrgName = r.orgName;
+    if (r.username) loadedMemUsername = r.username;
+    updateMembersIdentityGuardUi(lastStatus);
     serverMemNotOn=r.notOnDevice||[]; serverMemOn=r.onDevice||[]; serverClasses=r.classes||[]; memIsHik=!!r.isHikvisionTarget;
     selectedMemKeys.clear();
     const clsSel=document.getElementById('memClassSel');
     clsSel.innerHTML='<option value="">Tất cả '+(r.groupLabel||'nhóm').toLowerCase()+' ('+serverClasses.length+')</option>'+
       serverClasses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-    document.getElementById('memSummaryLine').textContent='Tổng '+r.totalServer+' '+(r.personLabel||'nhân sự').toLowerCase()+' • Chưa có trên máy: '+r.notOnDeviceCount+' • Đã có: '+r.onDeviceCount;
+    const srcOrgTag = (r.orgName || r.username) ? ('[' + (r.orgName || r.username) + '] ') : '';
+    document.getElementById('memSummaryLine').textContent=srcOrgTag+'Tổng '+r.totalServer+' '+(r.personLabel||'nhân sự').toLowerCase()+' • Chưa có trên máy: '+r.notOnDeviceCount+' • Đã có: '+r.onDeviceCount;
     document.getElementById('btnMemNotOn').textContent='Chưa có trên máy ('+r.notOnDeviceCount+')';
     document.getElementById('btnMemOn').textContent='Đã có trên máy ('+r.onDeviceCount+')';
     renderServerMembers();
@@ -1270,15 +1405,99 @@ function renderServerMembers(){
     return `<div class="item-row"><label class="row" style="flex:1;cursor:pointer"><input type="checkbox" ${chk} ${dis} onchange="toggleMemSelect('${esc(m.pushKey)}')" /><div><b>${esc(m.name)}</b> <span class="sub num">#${esc(m.pushKey||m.rawCard)}${m.groupName?' • '+esc(m.groupName):''}</span>${fkTag}</div></label>${badge}</div>`;
   }).join('')||'<div class="sub" style="padding:10px 2px">Chưa có dữ liệu — bấm "Tải danh sách Web tổng".</div>';
 }
+function describeTargetTerminalsForPush(targetKey){
+  const s = lastStatus || {};
+  const idInfo = resolveBoxIdentitySnapshot(s);
+  const devs = s.devices || [];
+  const onlineWithIdx = devs.map((d, idx) => ({
+    ...d,
+    subCode: idInfo.sid ? (idInfo.sid + '-' + (idx + 1)) : ('#' + (idx + 1))
+  })).filter(d => d.connected);
+  if (!onlineWithIdx.length) return 'Chưa có máy chấm công online';
+  if (!targetKey || targetKey === 'ALL') {
+    return onlineWithIdx.map(d => d.subCode + ' · ' + d.name + ' (' + d.ip + ')').join('; ');
+  }
+  const hit = onlineWithIdx.find(d => d.key === targetKey);
+  return hit ? (hit.subCode + ' · ' + hit.name + ' (' + hit.ip + ')') : targetKey;
+}
+function openPushConfirmModal(opts){
+  const idInfo = resolveBoxIdentitySnapshot(lastStatus);
+  if (!idInfo.isLoggedIn && !idInfo.loggedUser) {
+    toast('TV Box chưa đăng nhập tài khoản đơn vị!');
+    return;
+  }
+  pendingPushAction = opts;
+  const sidLabel = idInfo.sid ? ('ID ' + idInfo.sid) : 'TV Box này';
+  const cpmSid = document.getElementById('cpmShortId');
+  if (cpmSid) cpmSid.textContent = sidLabel;
+  const rows = [
+    ['TV Box đang điều khiển', (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle) + ' (' + idInfo.uniqueHost + ':' + idInfo.port + ')'],
+    ['Đơn vị nguồn nhân sự', (idInfo.loggedOrg || idInfo.loggedUser || 'Chưa rõ') + (idInfo.loggedUser ? (' • Tài khoản: ' + idInfo.loggedUser) : '')],
+    ['Máy chấm công nhận dữ liệu', opts.targetDesc],
+    ['Phạm vi đồng bộ', opts.scopeDesc]
+  ];
+  document.getElementById('cpmSummaryRows').innerHTML = rows.map(p =>
+    `<div style="padding:8px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)"><div class="sub" style="font-size:11.5px">${esc(p[0])}</div><b class="num" style="font-size:13.5px">${esc(p[1])}</b></div>`
+  ).join('');
+  const mm = document.getElementById('cpmMismatchBox');
+  const btn = document.getElementById('btnCpmConfirm');
+  if (idInfo.mismatch) {
+    mm.classList.remove('hide');
+    mm.textContent = 'LƯU Ý QUAN TRỌNG: Tên trường gán cho Box ("' + idInfo.assignedGroup + '") đang KHÁC với tài khoản nhân sự đang đăng nhập ("' + idInfo.loggedOrg + '"). Chỉ bấm xác nhận nếu bạn chắc chắn muốn đẩy danh sách của "' + idInfo.loggedOrg + '" xuống ' + sidLabel + '!';
+    btn.className = 'err';
+    btn.textContent = 'Vẫn đẩy nhân sự xuống [' + sidLabel + ']';
+  } else {
+    mm.classList.add('hide');
+    mm.textContent = '';
+    btn.className = '';
+    btn.textContent = 'Xác nhận đẩy xuống [' + sidLabel + ']';
+  }
+  document.getElementById('confirmPushModal').classList.remove('hide');
+}
+function closePushConfirmModal(){
+  pendingPushAction = null;
+  document.getElementById('confirmPushModal').classList.add('hide');
+}
+async function executeConfirmedPush(){
+  const act = pendingPushAction;
+  closePushConfirmModal();
+  if (!act) return;
+  if (act.mode === 'autopush') {
+    toast('Đang đồng bộ nhân sự xuống máy...');
+    await postAction('/api/autopush/run');
+    return;
+  }
+  toast('Đang đẩy danh sách xuống máy...');
+  const r = await postAction('/api/members/push', {
+    targetKey: act.targetKey,
+    pushAllMissing: act.pushAllMissing,
+    pushKeys: act.pushKeys
+  });
+  if (r && r.ok) loadServerMembers();
+}
+function confirmAutoPushRun(){
+  openPushConfirmModal({
+    mode: 'autopush',
+    targetDesc: describeTargetTerminalsForPush('ALL'),
+    scopeDesc: 'Đồng bộ toàn bộ danh sách nhân sự của tài khoản đang đăng nhập xuống tất cả máy online thuộc Box này'
+  });
+}
 async function pushMembers(pushAllMissing){
   const targetKey=document.getElementById('memDevSel').value||'ALL';
   const pushKeys=Array.from(selectedMemKeys);
   if(!pushAllMissing && !pushKeys.length){toast('Tích chọn ít nhất 1 người để đẩy');return;}
-  const desc=pushAllMissing?'toàn bộ người chưa có trên máy':(pushKeys.length+' người đã chọn');
-  if(!confirm('Đẩy '+desc+' xuống '+(targetKey==='ALL'?'tất cả máy online':'máy đã chọn')+'?')) return;
-  toast('Đang đẩy danh sách xuống máy...');
-  const r=await postAction('/api/members/push',{targetKey,pushAllMissing,pushKeys});
-  if(r && r.ok) loadServerMembers();
+  const missingCnt = serverMemNotOn.length;
+  const scopeDesc = pushAllMissing
+    ? ('Toàn bộ người chưa có trên máy' + (missingCnt ? (' (' + missingCnt + ' người)') : ''))
+    : (pushKeys.length + ' người đã tích chọn');
+  openPushConfirmModal({
+    mode: 'selective',
+    targetKey,
+    pushAllMissing,
+    pushKeys,
+    targetDesc: describeTargetTerminalsForPush(targetKey),
+    scopeDesc
+  });
 }
 
 async function loadDeviceUsers(){
@@ -1543,10 +1762,30 @@ function applyStatusSnapshot(s){
   if(!s) return;
   try{
     lastStatus = s;
-    document.getElementById('orgTitle').textContent = s.orgName || 'Chưa đăng nhập đơn vị';
+    if (s.username && s.username !== loadedMemUsername) {
+      loadedMemOrgName = s.orgName || s.username || '';
+      loadedMemUsername = s.username || '';
+    }
+    const idInfo = resolveBoxIdentitySnapshot(s);
+    document.getElementById('orgTitle').textContent = idInfo.headerTitle;
+    document.title = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + idInfo.headerTitle + ' • ' + idInfo.uniqueHost + ':' + idInfo.port;
+    const lhChip = document.getElementById('topLocalhostChip');
+    if (lhChip) {
+      lhChip.textContent = idInfo.localUrl;
+      if (!lhChip._copyBound) {
+        lhChip._copyBound = true;
+        lhChip.onclick = () => {
+          const u = lhChip.textContent || '';
+          if (u && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(u).then(() => toast('Đã sao chép địa chỉ ' + u));
+          }
+        };
+      }
+    }
+    updateMembersIdentityGuardUi(s);
     const verEl = document.getElementById('topVerPill');
-    if (verEl) verEl.textContent = 'v' + (s.appVersion || '3.0.4');
-    const sidRaw = s.shortId || (s.centralServer && s.centralServer.shortId) || '';
+    if (verEl) verEl.textContent = 'v' + (s.appVersion || '3.0.5');
+    const sidRaw = idInfo.sid;
     const sidEl = document.getElementById('topShortId');
     if (sidEl) {
       sidEl.textContent = sidRaw ? ('ID ' + sidRaw) : 'ID ---';
@@ -1682,11 +1921,11 @@ function applyStatusSnapshot(s){
       const subCodes = devs.map((d, idx) => (sidRaw ? (sidRaw + '-' + (idx + 1)) : ('#' + (idx + 1))) + ' (' + d.ip + ':' + d.port + ')').join(', ') || 'Chưa gắn máy quét';
       const pairs = [
         ['Mã ID hiển thị', sidRaw ? ('ID ' + sidRaw) : 'ID ---'],
+        ['Tên miền Localhost riêng', idInfo.localUrl],
         ['Mã định danh cứng (lưu ngầm)', hwBoxId + (hwSrc ? (' · ' + hwSrc) : '')],
         ['Danh sách máy quét con', subCodes],
-        ['Địa chỉ LAN & Thời gian chạy', (s.lanIp ? (s.lanIp + ':8080 · ') : '') + upMin + ' phút'],
-        ['Mã ghép nối 6 số', cs.pairingCode || '---'],
-        ['Phiên bản & Web Tổng', 'v' + (s.appVersion || '3.0.4') + ' · ' + ((cs.connected && cs.approved) ? 'Đã nối Web Tổng' : 'Chế độ LAN')]
+        ['Địa chỉ LAN & Thời gian chạy', (s.lanIp ? (s.lanIp + ':' + idInfo.port + ' · ') : '') + upMin + ' phút'],
+        ['Phiên bản & Web Tổng', 'v' + (s.appVersion || '3.0.5') + ' · ' + ((cs.connected && cs.approved) ? 'Đã nối Web Tổng' : 'Chế độ LAN')]
       ];
       detBox.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">' +
         pairs.map(p => `<div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)"><div class="sub" style="font-size:11.5px">${esc(p[0])}</div><b class="num" style="font-size:13px">${esc(p[1])}</b></div>`).join('') +
@@ -1702,20 +1941,24 @@ function applyStatusSnapshot(s){
       <button class="err" type="button" onclick="if(confirm('Xoá máy ${esc(d.name)} khỏi danh sách?'))postAction('/api/devices/remove',{key:'${esc(d.key)}'})">Xoá</button></div></div>`
     ).join('') : '<div class="sub" style="padding:10px 2px">Chưa có máy — bấm "Dò Khuôn mặt", "Dò cả LAN" hoặc "+ Thêm".</div>';
 
-    const hikDevs=devs.filter(d=>d.protocol==='HIKVISION');
+    const devsWithCode = devs.map((d, idx) => ({
+      ...d,
+      subCode: sidRaw ? (sidRaw + '-' + (idx + 1)) : ('#' + (idx + 1))
+    }));
+    const hikDevs=devsWithCode.filter(d=>d.protocol==='HIKVISION');
     document.getElementById('hikCard').classList.toggle('hide', hikDevs.length===0);
     document.getElementById('btnToggleQuickEnroll').classList.toggle('hide', hikDevs.length===0);
     if(hikDevs.length){
       const hSel=document.getElementById('hikDevSel'), hPrev=hSel.value;
-      hSel.innerHTML=hikDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('');
+      hSel.innerHTML=hikDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.subCode)} · ${esc(d.name)} (${esc(d.ip)})</option>`).join('');
       if(hikDevs.some(d=>d.key===hPrev)) hSel.value=hPrev;
       if(hikHealthLoadedKey!==hSel.value) loadHikHealth();
     }
-    const sel=document.getElementById('userDevSel'), prev=sel.value, onlineDevs=devs.filter(d=>d.connected);
-    sel.innerHTML=onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="">Chưa có máy online</option>';
+    const sel=document.getElementById('userDevSel'), prev=sel.value, onlineDevs=devsWithCode.filter(d=>d.connected);
+    sel.innerHTML=onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.subCode)} · ${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="">Chưa có máy online</option>';
     if(onlineDevs.some(d=>d.key===prev)) sel.value=prev;
     const mSel=document.getElementById('memDevSel'), mPrev=mSel.value;
-    mSel.innerHTML=(onlineDevs.length>1?'<option value="ALL">Tất cả máy online ('+onlineDevs.length+')</option>':'')+(onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="ALL">Toàn bộ danh sách Web tổng</option>');
+    mSel.innerHTML=(onlineDevs.length>1?'<option value="ALL">Tất cả máy online của '+(sidRaw?('ID '+sidRaw):'Box này')+' ('+onlineDevs.length+')</option>':'')+(onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.subCode)} · ${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="ALL">Toàn bộ danh sách Web tổng</option>');
     if(mPrev && Array.from(mSel.options).some(o=>o.value===mPrev)) mSel.value=mPrev;
     renderLogs();
     if(s.remoteScreen) syncTvRemoteCapabilities(s.remoteScreen);

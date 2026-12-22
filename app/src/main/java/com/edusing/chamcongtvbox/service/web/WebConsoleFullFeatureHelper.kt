@@ -207,6 +207,9 @@ internal class WebConsoleFullFeatureHelper(
         }
         return jsonOk(
             JSONObject().put("ok", true).put("personLabel", branding.person).put("groupLabel", branding.group)
+                .put("orgName", cfg.orgName.ifBlank { cfg.username })
+                .put("username", cfg.username)
+                .put("apiDomain", cfg.apiDomain)
                 .put("isHikvisionTarget", useHikRules).put("totalServer", tree.members.size)
                 .put("notOnDeviceCount", notOnArr.length()).put("onDeviceCount", onArr.length())
                 .put("classes", classesArr).put("notOnDevice", notOnArr).put("onDevice", onArr).toString()

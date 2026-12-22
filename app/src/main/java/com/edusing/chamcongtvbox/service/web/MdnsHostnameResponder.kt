@@ -34,7 +34,7 @@ import java.net.StandardSocketOptions
  */
 internal class MdnsHostnameResponder(
     private val context: Context,
-    private val hostProvider: () -> String = { DEFAULT_HOSTNAME },
+    private val hostsProvider: () -> List<String> = { listOf(DEFAULT_HOSTNAME) },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -44,7 +44,8 @@ internal class MdnsHostnameResponder(
     private var announceLoopJob: Job? = null
     private var nsdListener: NsdManager.RegistrationListener? = null
     private val mdnsGroup: InetAddress by lazy { InetAddress.getByName(MDNS_GROUP_IP) }
-    private val currentHostname: String get() = hostProvider().trim().ifBlank { DEFAULT_HOSTNAME }
+    private val currentHostnames: List<String>
+        get() = hostsProvider().map { it.trim() }.filter { it.isNotEmpty() }.distinct().ifEmpty { listOf(DEFAULT_HOSTNAME) }
 
     fun start(httpPort: Int) {
         if (listenJob?.isActive == true) return
@@ -117,8 +118,8 @@ internal class MdnsHostnameResponder(
         LocalWebConsoleServer.listLanEndpoints().joinToString(",") { "${it.iface.name}:${it.address.hostAddress}/${it.prefixLength}" }
 
     private fun handleIncomingPacket(ms: MulticastSocket, pkt: DatagramPacket) {
-        val host = currentHostname
-        val query = MdnsPacketCodec.parseMatchingQuery(pkt.data, pkt.length, host) ?: return
+        val hosts = currentHostnames
+        val query = MdnsPacketCodec.parseMatchingQuery(pkt.data, pkt.length, hosts) ?: return
         val endpoints = LocalWebConsoleServer.listLanEndpoints()
         if (endpoints.isEmpty()) return
 
@@ -131,7 +132,7 @@ internal class MdnsHostnameResponder(
 
         val isLegacyUnicast = pkt.port != MDNS_PORT
         val reply = MdnsPacketCodec.buildARecordResponse(
-            host = host, ipv4Bytes = ipBytes,
+            host = query.matchedHost, ipv4Bytes = ipBytes,
             txId = if (isLegacyUnicast) query.txId else 0,
             cacheFlush = !isLegacyUnicast, ttlSeconds = RECORD_TTL_SEC,
         )
@@ -148,16 +149,18 @@ internal class MdnsHostnameResponder(
     private suspend fun announceNow(ms: MulticastSocket) {
         val endpoints = LocalWebConsoleServer.listLanEndpoints()
         if (endpoints.isEmpty()) return
-        val host = currentHostname
+        val hosts = currentHostnames
         repeat(2) { round ->
             for (ep in endpoints) {
-                val packet = MdnsPacketCodec.buildARecordResponse(
-                    host = host, ipv4Bytes = ep.address.address,
-                    txId = 0, cacheFlush = true, ttlSeconds = RECORD_TTL_SEC,
-                )
-                synchronized(ms) {
-                    runCatching { ms.networkInterface = ep.iface }
-                    runCatching { ms.send(DatagramPacket(packet, packet.size, mdnsGroup, MDNS_PORT)) }
+                for (host in hosts) {
+                    val packet = MdnsPacketCodec.buildARecordResponse(
+                        host = host, ipv4Bytes = ep.address.address,
+                        txId = 0, cacheFlush = true, ttlSeconds = RECORD_TTL_SEC,
+                    )
+                    synchronized(ms) {
+                        runCatching { ms.networkInterface = ep.iface }
+                        runCatching { ms.send(DatagramPacket(packet, packet.size, mdnsGroup, MDNS_PORT)) }
+                    }
                 }
             }
             if (round == 0) delay(750L)
