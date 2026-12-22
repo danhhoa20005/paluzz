@@ -115,6 +115,7 @@
                 <action android:name="com.intent.action.BOOT" />
                 <action android:name="android.intent.action.REBOOT" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.edusing.chamcongtvbox.ACTION_FORCE_BOOT_INTO_APP" />
             </intent-filter>
         </receiver>
 

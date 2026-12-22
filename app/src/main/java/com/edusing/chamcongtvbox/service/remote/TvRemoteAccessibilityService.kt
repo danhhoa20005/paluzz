@@ -43,6 +43,7 @@ class TvRemoteAccessibilityService : AccessibilityService() {
         val pkg = event?.packageName?.toString().orEmpty()
         if (pkg.isNotBlank()) lastActivePackage = pkg
         SelfOtaAutoConfirmer.tryAutoConfirmIfArmed(this, pkg)
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.tryAutoClickPowerMenuRebootIfArmed(this)
     }
     override fun onInterrupt() = Unit
     override fun onDestroy() {

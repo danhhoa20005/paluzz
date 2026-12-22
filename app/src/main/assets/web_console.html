@@ -694,6 +694,8 @@
         <div class="row" style="margin-top:10px">
           <button id="btnTvHome" type="button" onclick="toggleTvHome()">Đặt làm Màn hình chính TV</button>
           <button class="soft" type="button" onclick="postAction('/api/startup/bring-to-front');ensureTvViewerLive(true)">Đưa App lên màn hình TV</button>
+          <button class="soft" type="button" onclick="confirmSystemRestartApp()">Reset nhanh App (3s)</button>
+          <button class="err" type="button" onclick="confirmSystemRebootBox()">Khởi động lại Box &amp; Vào thẳng App</button>
           <button class="ghost" type="button" onclick="openPermOnTv('SYSTEM_SETTINGS')">Mở Cài đặt Android</button>
         </div>
       </div>
@@ -1982,6 +1984,18 @@ function toggleBoxDetails(){
   window._pzShowBoxDetails = !window._pzShowBoxDetails;
   if(lastStatus) applyStatusSnapshot(lastStatus);
   else refresh();
+}
+async function confirmSystemRestartApp(){
+  const idInfo = resolveBoxIdentitySnapshot(lastStatus);
+  const label = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle);
+  if (!confirm('Reset nhanh toàn bộ tiến trình ứng dụng & mở thẳng lại màn hình Chấm công trên ' + label + ' (mất khoảng 2–3 giây)?')) return;
+  await postAction('/api/system/restart-app', {});
+}
+async function confirmSystemRebootBox(){
+  const idInfo = resolveBoxIdentitySnapshot(lastStatus);
+  const label = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle);
+  if (!confirm('KHỞI ĐỘNG LẠI HỆ THỐNG TV BOX ' + label + '?\n\n• Hệ thống sẽ can thiệp khóa tự mở và khởi động lại TV Box.\n• Ngay khi vừa lên nguồn, Box sẽ bỏ qua màn hình TV bên ngoài để VÀO THẲNG APP & tự trực chấm công 24/7.')) return;
+  await postAction('/api/system/reboot', { lockSystemHome: true });
 }
 function startTvLoop(){
   stopTvLoop();

@@ -25,6 +25,8 @@ class BootReceiver : BroadcastReceiver() {
         if (!isBootAction(action)) return
 
         val appCtx = context.applicationContext
+        val forcedDirectOpen = SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(appCtx) ||
+            action == SystemRebootAndBootBridge.ACTION_FORCE_BOOT_INTO_APP
         if (!TvAutoBootHelper.isUserUnlocked(appCtx)) return
 
         val app = appCtx as? AttendanceTvApp ?: return
@@ -33,8 +35,8 @@ class BootReceiver : BroadcastReceiver() {
         if (isPackageReplaced) {
             SelfOtaAutoConfirmer.disarm()
         }
-        // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn để Web Console (:8080) & kết nối Web Tổng (cmis.io.vn) không bao giờ mất liên lạc từ xa
-        val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced
+        // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn; nếu có lệnh Reset/Reboot vào thẳng App thì mở bung ngay giao diện Trạm trực!
+        val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced || forcedDirectOpen
         AttendanceForegroundService.start(appCtx, fromBoot = shouldAutoOpenAndPoll)
         if (shouldAutoOpenAndPoll) {
             TvAutoBootHelper.launchMainActivitySafe(appCtx)
@@ -69,6 +71,7 @@ class BootReceiver : BroadcastReceiver() {
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON",
             "com.intent.action.BOOT",
+            SystemRebootAndBootBridge.ACTION_FORCE_BOOT_INTO_APP,
         )
 
         internal fun isBootAction(action: String): Boolean = action in BOOT_ACTIONS

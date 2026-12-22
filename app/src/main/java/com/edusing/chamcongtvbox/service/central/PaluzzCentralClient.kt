@@ -1244,12 +1244,12 @@ internal class PaluzzCentralClient(
                     appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reboot_device" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reboot_device" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1355,34 +1355,36 @@ internal class PaluzzCentralClient(
                 res
             }
 
-            "restart_app" -> {
+            "restart_app", "reset_app" -> {
+                val cur = configRepository.getConfig()
+                if (!cur.autoStartOnBoot || !cur.autoStartRunning) {
+                    configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
+                }
+                attendanceEngine.appendLog("Server Trung Tâm", "-", "Nhận lệnh Reset nhanh tiến trình App & mở thẳng lại giao diện", EventSeverity.WARNING)
                 val gateway = screenGatewayProvider()
                 val uiRes = gateway?.handleSystemAction("restart_app")
-                asyncScope.launch {
-                    if (configRepository.getConfig().isLoggedIn) {
-                        attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
-                    }
-                    pushImmediateStatusIfConnected()
-                }
-                scheduleImmediateScreenshotAfterInput(500L)
-                true to (uiRes?.second ?: "Đã làm mới ứng dụng & kết nối máy chấm công trên TV Box.")
+                uiRes ?: (true to "Đã nhận lệnh Reset nhanh ứng dụng trên TV Box Chấm Công.")
             }
 
             "reboot_device" -> {
-                attendanceEngine.appendLog("Server Trung Tâm", "-", "Nhận lệnh khởi động lại TV Box từ xa", EventSeverity.WARNING)
-                runCatching {
-                    scheduler?.schedule({
-                        val gateway = screenGatewayProvider()
-                        val hwOk = gateway?.handleSystemAction("reboot_device")?.first == true
-                        if (!hwOk && configRepository.getConfig().isLoggedIn) {
-                            asyncScope.launch {
-                                attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
-                                pushImmediateStatusIfConnected()
-                            }
-                        }
-                    }, 650L, TimeUnit.MILLISECONDS)
+                val lockHome = inner.optBoolean("lockSystemHome", true)
+                val cur = configRepository.getConfig()
+                if (!cur.autoStartOnBoot || !cur.autoStartRunning) {
+                    configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
                 }
-                true to "Đã nhận lệnh khởi động lại từ xa trên TV Box Chấm Công (tự thực thi sau 1 giây)."
+                attendanceEngine.appendLog("Server Trung Tâm", "-", "Nhận lệnh khởi động lại hệ thống TV Box & vào thẳng App", EventSeverity.WARNING)
+                val gateway = screenGatewayProvider()
+                val sysAct = if (lockHome) "reboot_device" else "reboot_device_keep_home"
+                val res = gateway?.handleSystemAction(sysAct)
+                res ?: (true to "Đã nhận lệnh khởi động lại hệ thống TV Box Chấm Công & tự vào thẳng App.")
+            }
+
+            "set_system_home" -> {
+                val enable = inner.optBoolean("enabled", true)
+                val gateway = screenGatewayProvider()
+                val res = gateway?.handleSystemAction(if (enable) "set_system_home_on" else "set_system_home_off")
+                pushImmediateStatusIfConnected()
+                res ?: (true to (if (enable) "Đã khóa App làm Màn hình chính hệ thống TV Box." else "Đã mở khóa Màn hình chính hệ thống TV Box."))
             }
 
             "switch_mode" -> {

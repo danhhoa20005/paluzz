@@ -87,38 +87,25 @@ internal class AndroidRemoteScreenGateway(
             val ok = controller.wakeScreen()
             ok to (if (ok) "Đã đánh thức màn hình TV Box" else "Không đánh thức được màn hình")
         }
-        "restart_app" -> {
+        "restart_app", "reset_app" -> {
             controller.wakeScreen()
-            val ok = TvAutoBootHelper.launchMainActivitySafe(context)
-            ok to (if (ok) "Đã khởi động làm mới màn hình ứng dụng Chấm công trên TV Box" else "Không mở lại được giao diện TV Box")
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestColdAppRestart(context)
         }
         "reboot_device" -> {
-            val dpmRebooted = runCatching {
-                val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
-                if (dpm?.isDeviceOwnerApp(context.packageName) == true) {
-                    dpm.reboot(android.content.ComponentName(context, com.edusing.chamcongtvbox.service.TvDeviceAdminReceiver::class.java))
-                    true
-                } else {
-                    false
-                }
-            }.getOrDefault(false)
-            if (dpmRebooted) {
-                true to "Đang khởi động lại TV Box (Device Owner)..."
-            } else {
-                val rootRebooted = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { p ->
-                    runCatching { java.io.File(p).let { it.exists() && it.canExecute() } }.getOrDefault(false)
-                } && runCatching {
-                    Runtime.getRuntime().exec(arrayOf("su", "-c", "svc power reboot || reboot"))
-                    true
-                }.getOrDefault(false)
-                if (rootRebooted) {
-                    true to "Đang khởi động lại TV Box (Root)..."
-                } else {
-                    controller.wakeScreen()
-                    TvAutoBootHelper.launchMainActivitySafe(context)
-                    false to "TV Box chưa có quyền Root/Device Owner để Reboot phần cứng — đã tự làm mới ứng dụng"
-                }
-            }
+            controller.wakeScreen()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestRemoteSystemReboot(context, lockSystemHome = true)
+        }
+        "reboot_device_keep_home" -> {
+            controller.wakeScreen()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestRemoteSystemReboot(context, lockSystemHome = false)
+        }
+        "set_system_home_on" -> {
+            controller.wakeScreen()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(context, enabled = true)
+        }
+        "set_system_home_off" -> {
+            controller.wakeScreen()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(context, enabled = false)
         }
         else -> false to "Lệnh hệ thống không hợp lệ"
     }

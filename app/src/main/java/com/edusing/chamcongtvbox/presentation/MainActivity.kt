@@ -92,6 +92,9 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as AttendanceTvApp).container
         val isTv = detectIsTvDevice(this, resources.configuration)
+        if (isTv || com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)) {
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.applyWakeAndDismissKeyguard(this)
+        }
         configureTvAlwaysAwake(isTv)
         observeKeepScreenOn(container, isTv)
 

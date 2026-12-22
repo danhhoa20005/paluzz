@@ -54,6 +54,21 @@ class TvAutoBootHelperTest {
         assertTrue(BootReceiver.isBootAction("android.intent.action.QUICKBOOT_POWERON"))
         assertTrue(BootReceiver.isBootAction("com.htc.intent.action.QUICKBOOT_POWERON"))
         assertTrue(BootReceiver.isBootAction("com.intent.action.BOOT"))
+        assertTrue(BootReceiver.isBootAction(SystemRebootAndBootBridge.ACTION_FORCE_BOOT_INTO_APP))
         assertFalse(BootReceiver.isBootAction(Intent.ACTION_AIRPLANE_MODE_CHANGED))
+    }
+
+    @Test
+    fun systemRebootPowerMenuMatcher_matchesRebootAndBlocksShutdownOrFactoryReset() {
+        assertTrue(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Khởi động lại"))
+        assertTrue(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Restart"))
+        assertTrue(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Reboot"))
+        assertFalse(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Tắt nguồn"))
+        assertFalse(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Power off"))
+        assertFalse(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Khôi phục cài đặt gốc"))
+        assertFalse(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Factory reset"))
+        assertFalse(SystemRebootAndBootBridge.isRebootMenuPositiveLabel("Huỷ"))
+        assertTrue(SystemRebootAndBootBridge.isRebootConfirmDialogLabel("OK", windowHasRebootContext = true))
+        assertFalse(SystemRebootAndBootBridge.isRebootConfirmDialogLabel("OK", windowHasRebootContext = false))
     }
 }

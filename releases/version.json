@@ -1,7 +1,7 @@
 {
-  "versionCode": 30005,
-  "versionName": "3.0.5",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.5/ChamCong_DiemDanh_v3.0.5.apk",
-  "sha256": "c67e32588e027873495e629c8fc426aefe3da0228c66de11920c384ba84a193b",
-  "notes": "PM Chấm công v3.0.5: Tên miền Localhost .local riêng biệt cho từng TV Box (id-001-...local:8080), khóa định danh & hộp xác nhận đa tầng chống đồng bộ nhầm nhân sự giữa các trường/máy."
+  "versionCode": 30006,
+  "versionName": "3.0.6",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.6/ChamCong_DiemDanh_v3.0.6.apk",
+  "sha256": "b98d985a6c289661a07901c49190f34b1c890688d1c0c6869c168b1bdd8c9429",
+  "notes": "PM Chấm công v3.0.6: Cơ chế Reset & Khởi động lại hệ thống TV Box từ xa đa tầng (Device Owner, Root, Trợ năng Power Menu, Cold Alarm) kèm can thiệp hệ thống khóa App làm Màn hình chính để vào thẳng App ngay khi vừa bật nguồn."
 }

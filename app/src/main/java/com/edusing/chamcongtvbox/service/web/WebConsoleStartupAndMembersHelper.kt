@@ -32,6 +32,8 @@ internal class WebConsoleStartupAndMembersHelper(
     suspend fun handle(method: String, path: String, rawBody: String): WebHttpResponse? = when {
         path == "/api/startup/config" && method == "POST" -> handleSaveStartupConfig(rawBody)
         path == "/api/startup/tv-home" && method == "POST" -> handleToggleTvHome(rawBody)
+        path == "/api/system/reboot" && method == "POST" -> handleSystemReboot(rawBody)
+        path == "/api/system/restart-app" && method == "POST" -> handleSystemRestartApp()
         path == "/api/startup/open-permission" && method == "POST" -> handleOpenPermission(rawBody)
         path == "/api/startup/bring-to-front" && method == "POST" -> {
             val ok = TvAutoBootHelper.launchMainActivitySafe(context)
@@ -64,15 +66,43 @@ internal class WebConsoleStartupAndMembersHelper(
         return jsonOk(JSONObject().put("ok", true).put("message", "Đã lưu cấu hình khởi động 24/7").toString())
     }
 
-    private fun handleToggleTvHome(rawBody: String): WebHttpResponse {
+    private suspend fun handleToggleTvHome(rawBody: String): WebHttpResponse {
         val enable = JSONObject(rawBody).optBoolean("enabled", true)
-        return if (enable) {
-            TvAutoBootHelper.enableTvHomeLauncherAndPrompt(context)
-            jsonOk("""{"ok":true,"message":"Đã bật chế độ Màn hình chính TV Box & mở hộp chọn trên màn hình TV"}""")
-        } else {
-            TvAutoBootHelper.disableTvHomeLauncher(context)
-            jsonOk("""{"ok":true,"message":"Đã tắt chế độ Màn hình chính TV Box (khôi phục màn hình Home gốc)"}""")
+        if (enable) {
+            val cur = configRepository.getConfig()
+            if (!cur.autoStartOnBoot) configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
         }
+        val (ok, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(
+            context,
+            enabled = enable,
+            allowInteractivePrompt = true,
+        )
+        return jsonOk(JSONObject().put("ok", ok).put("message", msg).toString())
+    }
+
+    private suspend fun handleSystemReboot(rawBody: String): WebHttpResponse {
+        val j = runCatching { JSONObject(rawBody) }.getOrDefault(JSONObject())
+        val lockHome = j.optBoolean("lockSystemHome", true)
+        val cur = configRepository.getConfig()
+        if (!cur.autoStartOnBoot || !cur.autoStartRunning) {
+            configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
+        }
+        attendanceEngine.appendLog("Hệ thống", "-", "Thực thi lệnh Khởi động lại TV Box & vào thẳng App từ xa", com.edusing.chamcongtvbox.domain.model.EventSeverity.WARNING)
+        val (ok, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestRemoteSystemReboot(
+            context,
+            lockSystemHome = lockHome,
+            delayMs = 850L,
+        )
+        return jsonOk(JSONObject().put("ok", ok).put("message", msg).toString())
+    }
+
+    private suspend fun handleSystemRestartApp(): WebHttpResponse {
+        val cur = configRepository.getConfig()
+        if (!cur.autoStartOnBoot || !cur.autoStartRunning) {
+            configRepository.saveConfig(cur.copy(autoStartOnBoot = true, autoStartRunning = true))
+        }
+        val (ok, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestColdAppRestart(context, delayMs = 650L)
+        return jsonOk(JSONObject().put("ok", ok).put("message", msg).toString())
     }
 
     private fun handleOpenPermission(rawBody: String): WebHttpResponse {
@@ -231,6 +261,7 @@ internal class WebConsoleStartupAndMembersHelper(
                 .put("isTvHomeAliasEnabled", runCatching { TvAutoBootHelper.isTvHomeAliasEnabled(context) }.getOrDefault(false))
                 .put("canSetHomeLauncher", snap?.canSetHomeLauncher ?: false)
                 .put("isDeviceOwner", isDeviceOwner)
+                .put("rebootCapability", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.detectRebootCapabilityMode(context))
                 .put("isAppInForeground", TvAutoBootHelper.isAppInForeground())
                 .put("allMandatoryGranted", snap?.allMandatoryGranted ?: false)
                 .put("grantedMandatoryCount", snap?.grantedMandatoryCount ?: 0)
