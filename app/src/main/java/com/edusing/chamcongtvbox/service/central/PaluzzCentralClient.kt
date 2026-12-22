@@ -1904,10 +1904,26 @@ internal class PaluzzCentralClient(
         }
     }
 
-    private fun connectIpv4FirstTcpSocket(host: String, port: Int, connectTimeoutMs: Int): Socket {
-        val addrs = runCatching {
-            InetAddress.getAllByName(host.trim()).sortedBy { if (it is Inet4Address) 0 else 1 }
+    private fun resolveAddressesWithCmisFallback(host: String): List<InetAddress> {
+        val clean = host.trim()
+        if (clean.isEmpty()) return emptyList()
+        val resolved = runCatching {
+            InetAddress.getAllByName(clean).sortedBy { if (it is Inet4Address) 0 else 1 }
         }.getOrDefault(emptyList())
+        if (resolved.isNotEmpty()) return resolved
+        if (clean.equals("cmis.io.vn", ignoreCase = true) || clean.equals("www.cmis.io.vn", ignoreCase = true)) {
+            return listOf(
+                byteArrayOf(104.toByte(), 21.toByte(), 44.toByte(), 99.toByte()),
+                byteArrayOf(172.toByte(), 67.toByte(), 198.toByte(), 135.toByte())
+            ).mapNotNull { octets ->
+                runCatching { InetAddress.getByAddress(clean, octets) }.getOrNull()
+            }
+        }
+        return emptyList()
+    }
+
+    private fun connectIpv4FirstTcpSocket(host: String, port: Int, connectTimeoutMs: Int): Socket {
+        val addrs = resolveAddressesWithCmisFallback(host)
         if (addrs.isEmpty()) {
             return Socket().apply {
                 tcpNoDelay = true

@@ -212,21 +212,24 @@
             <span class="id-pill" id="topShortId" style="cursor:pointer" title="Mã ID gắn cố định với TV Box này (bấm để sao chép)">ID ---</span>
             <span class="sw-pill sw-bio">PM Chấm công</span>
             <h2 id="orgTitle">TV Box Chấm Công</h2>
-            <span class="badge-ver" id="topVerPill">v3.0.3</span>
+            <span class="badge-ver hide" id="topVerPill">v3.0.4</span>
             <span class="pill solid" id="runStatePill">Đang tải...</span>
-            <span class="pill soft" id="modePill">—</span>
-            <span class="pill soft" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)">Mạng LAN</span>
+            <span class="pill soft hide" id="modePill">—</span>
+            <span class="pill soft hide" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)">Mạng LAN</span>
           </div>
-          <div class="sub" id="heroSub" style="margin-top:3px">Khuôn mặt &amp; Vân tay</div>
+          <div class="sub hide" id="heroSub" style="margin-top:3px">Khuôn mặt &amp; Vân tay</div>
         </div>
         <div class="row">
           <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu</button>
           <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Dò LAN</button>
           <button class="ghost" type="button" onclick="postAction('/api/autopush/run')">Đồng bộ</button>
+          <button id="btnToggleBoxDetails" class="ghost" type="button" onclick="toggleBoxDetails()">Xem chi tiết</button>
           <button class="ghost" type="button" onclick="refresh()">Làm mới</button>
           <button id="btnConsoleTheme" class="ghost" type="button" onclick="toggleConsoleTheme()">Nền tối</button>
         </div>
       </div>
+
+      <div id="boxTechDetailsDrawer" class="hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"></div>
 
       <div class="metrics-strip">
         <div class="metric-group">
@@ -235,7 +238,7 @@
           <div class="metric-item"><span>Chờ đẩy bù</span><b id="sPending">0</b></div>
           <div class="metric-item"><span>Lịch đồng bộ</span><b id="sNextPush">—</b></div>
         </div>
-        <span class="sub num" id="metaLine"></span>
+        <span class="sub num hide" id="metaLine"></span>
       </div>
 
       <div id="updBanner" class="row sp hide" style="padding-top:10px;border-top:1px solid var(--line)">
@@ -1542,7 +1545,7 @@ function applyStatusSnapshot(s){
     lastStatus = s;
     document.getElementById('orgTitle').textContent = s.orgName || 'Chưa đăng nhập đơn vị';
     const verEl = document.getElementById('topVerPill');
-    if (verEl) verEl.textContent = 'v' + (s.appVersion || '3.0.3');
+    if (verEl) verEl.textContent = 'v' + (s.appVersion || '3.0.4');
     const sidRaw = s.shortId || (s.centralServer && s.centralServer.shortId) || '';
     const sidEl = document.getElementById('topShortId');
     if (sidEl) {
@@ -1662,8 +1665,36 @@ function applyStatusSnapshot(s){
     }
 
     const devs = s.devices || [];
+    const showTech = !!window._pzShowBoxDetails;
+    ['topVerPill', 'modePill', 'topCentralPill', 'heroSub', 'metaLine', 'boxTechDetailsDrawer'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hide', !showTech);
+    });
+    const detBtn = document.getElementById('btnToggleBoxDetails');
+    if (detBtn) {
+      detBtn.textContent = showTech ? 'Ẩn chi tiết' : 'Xem chi tiết';
+      detBtn.className = showTech ? 'soft' : 'ghost';
+    }
+    const detBox = document.getElementById('boxTechDetailsDrawer');
+    if (detBox && showTech) {
+      const hwBoxId = s.hwBoxId || (cs && cs.hwBoxId) || 'TVB-000000';
+      const hwSrc = s.hwSource || '';
+      const subCodes = devs.map((d, idx) => (sidRaw ? (sidRaw + '-' + (idx + 1)) : ('#' + (idx + 1))) + ' (' + d.ip + ':' + d.port + ')').join(', ') || 'Chưa gắn máy quét';
+      const pairs = [
+        ['Mã ID hiển thị', sidRaw ? ('ID ' + sidRaw) : 'ID ---'],
+        ['Mã định danh cứng (lưu ngầm)', hwBoxId + (hwSrc ? (' · ' + hwSrc) : '')],
+        ['Danh sách máy quét con', subCodes],
+        ['Địa chỉ LAN & Thời gian chạy', (s.lanIp ? (s.lanIp + ':8080 · ') : '') + upMin + ' phút'],
+        ['Mã ghép nối 6 số', cs.pairingCode || '---'],
+        ['Phiên bản & Web Tổng', 'v' + (s.appVersion || '3.0.4') + ' · ' + ((cs.connected && cs.approved) ? 'Đã nối Web Tổng' : 'Chế độ LAN')]
+      ];
+      detBox.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">' +
+        pairs.map(p => `<div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)"><div class="sub" style="font-size:11.5px">${esc(p[0])}</div><b class="num" style="font-size:13px">${esc(p[1])}</b></div>`).join('') +
+        '</div>';
+    }
+
     document.getElementById('devList').innerHTML = devs.length ? devs.map((d, idx) =>
-      `<div class="item-row"><div><span class="id-pill" style="margin-right:6px">${esc(sidRaw ? (sidRaw+'-'+(idx+1)) : ('#'+(idx+1)))}</span><b>${esc(d.name)}</b> <span class="pill soft" style="margin-left:4px">${d.protocol==='HIKVISION'?'Khuôn mặt':'Vân tay'}</span> <span class="sub num">${esc(d.ip)}:${d.port}</span>
+      `<div class="item-row"><div><span class="id-pill" style="margin-right:6px">${esc(sidRaw ? (sidRaw+'-'+(idx+1)) : ('#'+(idx+1)))}</span><b>${esc(d.name)}</b> <span class="pill soft" style="margin-left:4px">${d.protocol==='HIKVISION'?'Khuôn mặt':'Vân tay'}</span>${showTech ? ` <span class="sub num">${esc(d.ip)}:${d.port}</span>` : ''}
       <span class="pill ${d.connected?'':'soft'}" style="margin-left:6px">${esc(d.statusText)}</span></div>
       <div class="row">${d.protocol==='HIKVISION'&&d.connected?`<button class="soft" type="button" onclick="postAction('/api/hikvision/door',{key:'${esc(d.key)}',cmd:'open'})">Mở cửa</button>`:''}
       <button class="ghost" type="button" onclick="openEditDeviceModal('${esc(d.key)}')">Sửa</button>
@@ -1704,6 +1735,11 @@ const SOURCE_LABELS = {
   PLACEHOLDER: 'Đang chạy nền'
 };
 
+function toggleBoxDetails(){
+  window._pzShowBoxDetails = !window._pzShowBoxDetails;
+  if(lastStatus) applyStatusSnapshot(lastStatus);
+  else refresh();
+}
 function startTvLoop(){
   stopTvLoop();
   if(!token || activeSecTab!=='screen' || tvIntervalMs<=0 || document.hidden) return;

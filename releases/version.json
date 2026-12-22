@@ -1,7 +1,7 @@
 {
-  "versionCode": 30003,
-  "versionName": "3.0.3",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.3/ChamCong_DiemDanh_v3.0.3.apk",
-  "sha256": "25218cf0ca8c51c7b523c76e73aad2c25b677425fc8dd522bb62d52f0313dd74",
-  "notes": "PM Chấm công v3.0.3: Lưu ngầm mã phần cứng bên trong để khóa máy, ngoài màn hình TV và Web LAN :8080 chỉ hiển thị gọn ID 001 gắn liền mã máy chấm công con 001-1, 001-2."
+  "versionCode": 30004,
+  "versionName": "3.0.4",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.4/ChamCong_DiemDanh_v3.0.4.apk",
+  "sha256": "96393b93702c5ba5954eeeb75806a214b5781727f153860e12950099e91d629d",
+  "notes": "PM Chấm công v3.0.4: Ẩn gọn toàn bộ thông tin phụ mặc định (chỉ hiện khi bấm nút Xem chi tiết) trên TV & Web LAN :8080, tích hợp kết nối xuyên DNS về cmis.io.vn."
 }

@@ -19,6 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,7 @@ internal fun DevicesPane(
     onBackfillToday: ((DeviceConfig) -> Unit)? = null,
     onOpenHikControl: ((DeviceConfig) -> Unit)? = null,
 ) {
+    var showTechDetails by remember { mutableStateOf(false) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = TammiSpacing.xs),
@@ -73,8 +77,17 @@ internal fun DevicesPane(
                 color = AppColors.Text,
                 modifier = Modifier.weight(1f),
             )
-            if (showQuickToolbar && !isRunning) {
-                Row(horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                if (devices.isNotEmpty()) {
+                    TammiOutlinedButton(
+                        text = if (showTechDetails) "Ẩn chi tiết" else "Xem chi tiết",
+                        enabled = true,
+                        compact = true,
+                        contentColor = AppColors.TextSecondary,
+                        onClick = { showTechDetails = !showTechDetails },
+                    )
+                }
+                if (showQuickToolbar && !isRunning) {
                     if (isDiscovering) {
                         TvActionButton(
                             text = "Dừng quét",
@@ -104,9 +117,9 @@ internal fun DevicesPane(
                     if (isTv && devices.size > 1 && !isDiscovering) {
                         TammiOutlinedButton(text = "Nối hết", enabled = !isBusy, compact = true, onClick = onReconnectAll)
                     }
+                } else if (devices.size > 1 && !isRunning && !isDiscovering) {
+                    TammiOutlinedButton(text = "Nối lại hết", enabled = !isBusy, compact = true, onClick = onReconnectAll)
                 }
-            } else if (devices.size > 1 && !isRunning && !isDiscovering) {
-                TammiOutlinedButton(text = "Nối lại hết", enabled = !isBusy, compact = true, onClick = onReconnectAll)
             }
         }
 
@@ -130,7 +143,7 @@ internal fun DevicesPane(
                 val isHikOnline = item.config.isHikvision && item.isConnected
                 val subCode = if (boxShortId.isNotBlank()) "$boxShortId-${idx + 1}" else "#${idx + 1}"
                 TerminalCard(
-                    item = item, subCode = subCode, isRunning = isRunning, isBusy = isBusy, isTv = isTv,
+                    item = item, subCode = subCode, showTechDetails = showTechDetails, isRunning = isRunning, isBusy = isBusy, isTv = isTv,
                     onRename = { onRename(item.config) }, onReconnect = { onReconnect(item.config) }, onDelete = { onDelete(item.config) },
                     onOpenDoor = if (isHikOnline && onOpenDoor != null) ({ onOpenDoor(item.config) }) else null,
                     onBackfillToday = if (isHikOnline && onBackfillToday != null) ({ onBackfillToday(item.config) }) else null,
@@ -145,6 +158,7 @@ internal fun DevicesPane(
 private fun TerminalCard(
     item: DeviceRuntimeStatus,
     subCode: String,
+    showTechDetails: Boolean,
     isRunning: Boolean,
     isBusy: Boolean,
     isTv: Boolean,
@@ -196,7 +210,8 @@ private fun TerminalCard(
                     Text(item.config.displayName, fontSize = if (isTv) 16.sp else 15.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val hwKind = if (item.config.isHikvision) "Khuôn mặt" else "Vân tay"
-                Text("$hwKind • ${item.config.ip}:${item.config.port}", fontFamily = FontFamily.Monospace, fontSize = if (isTv) 13.sp else 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val subText = if (showTechDetails) "$hwKind • ${item.config.ip}:${item.config.port}" else hwKind
+                Text(subText, fontFamily = FontFamily.Monospace, fontSize = if (isTv) 13.sp else 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(TammiSpacing.sm))
             TammiStatusPill(label = pillLabel, tone = pillTone)
@@ -249,7 +264,7 @@ internal fun TvLiveStatusPane(state: MainUiState, modifier: Modifier = Modifier)
                     Spacer(Modifier.width(TammiSpacing.md))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(dev.config.displayName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("$hwKind • ${dev.config.ip}", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = AppColors.TextSecondary)
+                        Text(hwKind, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = AppColors.TextSecondary)
                     }
                     Text(if (dev.isConnected) "Online" else "Offline", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (dev.isConnected) AppColors.GreenText else AppColors.RedText)
                 }
