@@ -69,12 +69,15 @@ internal fun CentralServerCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    val hwBoxId = remember {
+                        com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getCachedOrDefault().hwBoxId
+                    }
                     Text("Kết nối Web Tổng", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
                     Text(
                         text = if (centralSnapshot.pairingCode.isNotBlank()) {
-                            "Mã Box: ${centralSnapshot.pairingCode}"
+                            "Mã cứng: $hwBoxId · Ghép: ${centralSnapshot.pairingCode}"
                         } else {
-                            "Tự động đồng bộ từ xa"
+                            "Mã cứng TV Box: $hwBoxId"
                         },
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,

@@ -746,7 +746,8 @@ internal class PaluzzCentralClient(
             acksArray.put(ack)
         }
 
-        val hwMac = detectHardwareMacAddress(central.deviceId)
+        val hwIdentity = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getCachedOrDefault(central.deviceId)
+        val hwMac = hwIdentity.realMac.ifEmpty { detectHardwareMacAddress(central.deviceId) }
         val hwManufacturer = runCatching { Build.MANUFACTURER?.trim().orEmpty() }.getOrDefault("")
         val hwModel = runCatching { Build.MODEL?.trim().orEmpty() }.getOrDefault("")
         val hwAndroidVer = runCatching { Build.VERSION.RELEASE?.trim().orEmpty() }.getOrDefault("")
@@ -761,6 +762,9 @@ internal class PaluzzCentralClient(
             .put("modeLabel", cfg.mode.shortLabel)
             .put("apiDomain", cfg.apiDomain)
             .put("mac", hwMac)
+            .put("hwBoxId", hwIdentity.hwBoxId)
+            .put("hwFingerprint", hwIdentity.hwFingerprint)
+            .put("hwSource", hwIdentity.hwSource)
             .put("deviceModel", modelLabel)
             .put("deviceName", effectiveBoxName)
             .put("schoolGroup", effectiveGroup)
@@ -816,6 +820,9 @@ internal class PaluzzCentralClient(
             put("pairingCode", central.pairingCode)
             put("enrollmentKey", central.enrollmentKey)
             put("mac", hwMac)
+            put("hwBoxId", hwIdentity.hwBoxId)
+            put("hwFingerprint", hwIdentity.hwFingerprint)
+            put("hwSource", hwIdentity.hwSource)
             put("deviceModel", modelLabel)
             put(
                 "hardware",
@@ -823,6 +830,9 @@ internal class PaluzzCentralClient(
                     .put("manufacturer", hwManufacturer.ifEmpty { "Android" })
                     .put("model", hwModel.ifEmpty { modelLabel })
                     .put("androidVersion", hwAndroidVer.ifEmpty { "Android" })
+                    .put("hwBoxId", hwIdentity.hwBoxId)
+                    .put("hwFingerprint", hwIdentity.hwFingerprint)
+                    .put("hwSource", hwIdentity.hwSource)
             )
             put("deviceCategory", CATEGORY_PALUZZ_BOX)
             put("schoolGroup", effectiveGroup)

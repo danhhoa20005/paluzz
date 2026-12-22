@@ -139,12 +139,22 @@ internal fun TvSideNavigationRail(
             padding = PaddingValues(TammiSpacing.lg),
             tier = LiquidGlassTier.CHROME,
         ) {
+            val hwBoxId = remember {
+                com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getCachedOrDefault().hwBoxId
+            }
             Text(
                 text = "PM CHẤM CÔNG · v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
                 color = AppColors.GreenText,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 11.sp,
                 letterSpacing = 0.5.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = hwBoxId,
+                color = AppColors.TextSecondary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
                 maxLines = 1,
             )
             Spacer(Modifier.height(2.dp))

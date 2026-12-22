@@ -1,7 +1,7 @@
 {
-  "versionCode": 30000,
-  "versionName": "3.0.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.0/ChamCong_DiemDanh_v3.0.0.apk",
-  "sha256": "f3fe7e20dc8c2a0903c7ac887dd3cabf5c46897039aef81cbb266f154caca85f",
-  "notes": "PM Chấm công v3.0.0 (Bước nhảy vọt lớn): Hệ sinh thái đồng bộ v3.0.0, giao diện tối giản phân biệt rõ Khuôn mặt / Vân tay, tự động cập nhật OTA ngầm 4 tầng 0 hộp thoại."
+  "versionCode": 30001,
+  "versionName": "3.0.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.1/ChamCong_DiemDanh_v3.0.1.apk",
+  "sha256": "aab0005681ab0de7f83ed82415d6b03875899f2081f34400ce8a8c3afdc277f5",
+  "notes": "PM Chấm công v3.0.1: Gắn chết mã định danh phần cứng cố định TVB-XXXXXX theo từng TV Box (khớp chip mạng/SoC/DRM, không mất ID khi gỡ cài lại hoặc đổi IP)."
 }
