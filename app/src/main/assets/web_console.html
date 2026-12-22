@@ -1138,7 +1138,7 @@ function refreshSnapshot(){
 }
 function toggleCamAuto(){
   if(camTimer){clearInterval(camTimer);camTimer=null;document.getElementById('btnCamAuto').textContent='Tự tải 3s: Tắt';}
-  else{refreshSnapshot();camTimer=setInterval(refreshSnapshot,3000);document.getElementById('btnCamAuto').textContent='Tự tải 3s: Bật';}
+  else{refreshSnapshot();camTimer=setInterval(()=>{if(!document.hidden)refreshSnapshot();},3000);document.getElementById('btnCamAuto').textContent='Tự tải 3s: Bật';}
 }
 function compressImageToBase64(file){
   return new Promise((resolve,reject)=>{
@@ -2005,7 +2005,8 @@ function onTvNodeClick(ev, nodeId){
 (async ()=>{
   try{const a = await fetch('/api/auth-check',{headers:{'X-Console-Token':token}}).then(r=>r.json());if(a.authenticated) showApp(); else showLogin();}
   catch(_){showLogin();}
-  setInterval(()=>{ if(!consoleWsConnected) refresh(); }, 3500);
+  setInterval(()=>{ if(!document.hidden && !consoleWsConnected) refresh(); }, 3500);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && token) refresh(); });
 })();
 </script>
 </body>

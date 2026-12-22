@@ -72,7 +72,7 @@ internal fun DeviceUsersTableCard(
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(TammiSpacing.lg)) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.8.dp, color = AppColors.PrimaryText)
+                        CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(24.dp), strokeWidth = 2.8.dp, color = AppColors.PrimaryText)
                         Spacer(Modifier.width(TammiSpacing.md))
                         Text("Đang đọc bộ nhớ máy...", fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                     }

@@ -71,6 +71,19 @@ class AttendanceForegroundService : Service() {
         ).also { it.start() }
         container.centralClient.start()
 
+        // Vòng tự phục hồi phần cứng 24/7 mỗi 60 giây: giữ khóa thức CPU/Wi-Fi & tự khôi phục dịch vụ điều khiển từ xa nếu ROM thu hồi
+        serviceScope.launch(Dispatchers.IO) {
+            while (true) {
+                delay(60_000L)
+                runCatching {
+                    if (wakeLock?.isHeld != true || wifiLock?.isHeld != true) {
+                        acquireLocks()
+                    }
+                    container.centralClient.start()
+                }
+            }
+        }
+
         serviceScope.launch {
             var prevHadLan = false
             var prevInternetOnline = false
@@ -152,20 +165,19 @@ class AttendanceForegroundService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Nếu bị gạt tác vụ hoặc Android TV thu hồi tiến trình UI, tự hẹn khởi chạy lại sau 2 giây để giữ 24/7
+        // Nếu bị gạt tác vụ hoặc Android TV thu hồi tiến trình UI, luôn tự hẹn khởi chạy lại sau 2 giây để giữ kết nối 24/7
         runCatching {
             val cfg = (application as AttendanceTvApp).container.configRepository.getConfig()
-            if (cfg.autoStartOnBoot) {
-                val restart = Intent(applicationContext, AttendanceForegroundService::class.java).apply { action = ACTION_BOOT_AUTOSTART }
-                val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-                val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    PendingIntent.getForegroundService(applicationContext, RESTART_REQUEST_CODE, restart, flags)
-                } else {
-                    PendingIntent.getService(applicationContext, RESTART_REQUEST_CODE, restart, flags)
-                }
-                (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)
-                    ?.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 2_000L, pi)
+            val nextAction = if (cfg.autoStartOnBoot) ACTION_BOOT_AUTOSTART else ACTION_START
+            val restart = Intent(applicationContext, AttendanceForegroundService::class.java).apply { action = nextAction }
+            val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(applicationContext, RESTART_REQUEST_CODE, restart, flags)
+            } else {
+                PendingIntent.getService(applicationContext, RESTART_REQUEST_CODE, restart, flags)
             }
+            (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)
+                ?.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 2_000L, pi)
         }
         super.onTaskRemoved(rootIntent)
     }

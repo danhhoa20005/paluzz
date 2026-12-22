@@ -2141,43 +2141,8 @@ internal class PaluzzCentralClient(
                 "emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=\n" +
                 "-----END CERTIFICATE-----"
 
-        private val compositeSslSocketFactory: SSLSocketFactory? by lazy {
-            runCatching {
-                val sysTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
-                    init(null as KeyStore?)
-                }
-                val sysTm = sysTmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull() ?: return@runCatching null
-                val cf = CertificateFactory.getInstance("X.509")
-                val isrgCert = ByteArrayInputStream(ISRG_ROOT_X1_PEM.toByteArray(Charsets.US_ASCII)).use {
-                    cf.generateCertificate(it) as X509Certificate
-                }
-                val extraKs = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-                    load(null, null)
-                    setCertificateEntry("isrg_root_x1", isrgCert)
-                }
-                val extraTm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
-                    init(extraKs)
-                }.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
-
-                val mergedTm = object : X509TrustManager {
-                    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                        sysTm.checkClientTrusted(chain, authType)
-                    }
-                    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                        try {
-                            sysTm.checkServerTrusted(chain, authType)
-                        } catch (err: CertificateException) {
-                            if (extraTm != null) extraTm.checkServerTrusted(chain, authType) else throw err
-                        }
-                    }
-                    override fun getAcceptedIssuers(): Array<X509Certificate> =
-                        (sysTm.acceptedIssuers ?: emptyArray()) + (extraTm?.acceptedIssuers ?: emptyArray())
-                }
-                val ctx = runCatching { SSLContext.getInstance("TLSv1.2") }.getOrElse { SSLContext.getInstance("TLS") }
-                ctx.init(null, arrayOf<TrustManager>(mergedTm), SecureRandom())
-                ctx.socketFactory
-            }.getOrNull()
-        }
+        private val compositeSslSocketFactory: SSLSocketFactory?
+            get() = com.edusing.chamcongtvbox.data.remote.HttpClientFactory.compositeTlsBundle?.first
 
         internal fun getCompositeSslSocketFactory(): SSLSocketFactory =
             compositeSslSocketFactory ?: (SSLSocketFactory.getDefault() as SSLSocketFactory)

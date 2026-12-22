@@ -131,7 +131,7 @@ internal fun AddDeviceFormPane(
 
             if (state.isSaving) {
                 Row(Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.8.dp, color = AppColors.PrimaryText)
+                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(22.dp), strokeWidth = 2.8.dp, color = AppColors.PrimaryText)
                     Spacer(Modifier.width(TammiSpacing.md))
                     Text("Đang kết nối & nhận máy...", fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                 }

@@ -133,7 +133,7 @@ internal fun QuickAcceptDeviceDialog(
 
                 if (isSaving) {
                     Row(Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.6.dp, color = AppColors.Green)
+                        CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(20.dp), strokeWidth = 2.6.dp, color = AppColors.Green)
                         Spacer(Modifier.width(TammiSpacing.md))
                         Text("Đang kết nối & nhận máy...", fontWeight = FontWeight.Bold, color = AppColors.GreenText)
                     }

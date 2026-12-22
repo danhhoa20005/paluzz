@@ -128,7 +128,7 @@ internal fun HikvisionControlDialog(
                 TammiOutlinedButton("Đọc lại", enabled = !busy, compact = true, contentColor = AppColors.Primary, onClick = { reloadAll() })
             }
 
-            if (busy && faceProgress == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), color = AppColors.PrimaryText)
+            if (busy && faceProgress == null) LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = AppColors.PrimaryText)
 
             health?.let { h ->
                 Column(

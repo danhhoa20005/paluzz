@@ -161,7 +161,7 @@ fun AutoUpdateCountdownDialog(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.2.dp, color = AppColors.Green)
+                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(16.dp), strokeWidth = 2.2.dp, color = AppColors.Green)
                     Text(
                         text = if (isSilentMode) {
                             if (secondsLeft > 0) "Tự động cài đè âm thầm sau ${secondsLeft}s..." else "Đang cài đặt âm thầm..."

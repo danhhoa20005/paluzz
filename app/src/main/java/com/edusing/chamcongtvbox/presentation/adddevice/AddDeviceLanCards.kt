@@ -89,7 +89,7 @@ internal fun DetectedTerminalCard(
         if (!host.alreadyConfigured) {
             if (isConnecting) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.4.dp, color = AppColors.Green)
+                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(18.dp), strokeWidth = 2.4.dp, color = AppColors.Green)
                     Spacer(Modifier.width(8.dp))
                     Text("Đang kết nối & nhận máy...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.GreenText)
                 }

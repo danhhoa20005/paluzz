@@ -121,7 +121,7 @@ fun AppShellScaffold(
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 if (mainState.isBusy) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), color = AppColors.PrimaryText)
+                    LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = AppColors.PrimaryText)
                 }
                 if (updateState.shouldShowUpdateBanner) {
                     AutoUpdateReadyBanner(

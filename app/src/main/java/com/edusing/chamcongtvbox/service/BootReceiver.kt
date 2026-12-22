@@ -33,12 +33,11 @@ class BootReceiver : BroadcastReceiver() {
         if (isPackageReplaced) {
             SelfOtaAutoConfirmer.disarm()
         }
-        if (cfg.autoStartOnBoot || isPackageReplaced) {
-            // Truyền fromBoot = true cho cả sự kiện tự cập nhật gói để TV Box không màn hình vẫn tự dò & bật chấm công 24/7 ngay
-            AttendanceForegroundService.start(appCtx, fromBoot = true)
-            if (cfg.autoStartOnBoot || isPackageReplaced) {
-                TvAutoBootHelper.launchMainActivitySafe(appCtx)
-            }
+        // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn để Web Console (:8080) & kết nối Web Tổng (cmis.io.vn) không bao giờ mất liên lạc từ xa
+        val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced
+        AttendanceForegroundService.start(appCtx, fromBoot = shouldAutoOpenAndPoll)
+        if (shouldAutoOpenAndPoll) {
+            TvAutoBootHelper.launchMainActivitySafe(appCtx)
         }
     }
 
@@ -64,6 +63,7 @@ class BootReceiver : BroadcastReceiver() {
         private val BOOT_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_USER_UNLOCKED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_REBOOT,
             "android.intent.action.QUICKBOOT_POWERON",

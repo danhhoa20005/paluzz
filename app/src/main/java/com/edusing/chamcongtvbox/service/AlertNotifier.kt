@@ -21,11 +21,12 @@ import java.util.concurrent.TimeUnit
  */
 internal class AlertNotifier(
     private val store: AlertConfigStore,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
-        .build(),
+    private val httpClient: OkHttpClient = com.edusing.chamcongtvbox.data.remote.HttpClientFactory.applyCompositeTlsCompat(
+        OkHttpClient.Builder()
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+    ).build(),
 ) {
     fun getConfig(): AlertConfig = store.load()
     fun saveConfig(cfg: AlertConfig) = store.save(cfg)

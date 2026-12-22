@@ -90,9 +90,25 @@ class PaluzzCentralClientTest {
         val decoded = PaluzzCentralClient.decodeBase64(encoded)
         assertArrayEquals(binary, decoded)
 
-        // Kiểm chứng Composite SSL Factory (System CA + ISRG Root X1) & mDNS cmis.local codec
+        // Kiểm chứng Composite SSL Factory (System CA + ISRG Root X1) trên cả CentralClient lẫn HttpClientFactory (paluzz.com / diemdanhhs.com / dontrahs.com)
         val sslFactory = PaluzzCentralClient.getCompositeSslSocketFactory()
         org.junit.Assert.assertNotNull(sslFactory)
+        val tlsBundle = com.edusing.chamcongtvbox.data.remote.HttpClientFactory.compositeTlsBundle
+        org.junit.Assert.assertNotNull("HttpClientFactory phải có sẵn ISRG Root X1 cho Android 6-7.1 TV Box", tlsBundle)
+        val isrgIssuerFound = tlsBundle!!.second.acceptedIssuers.any {
+            it.subjectX500Principal.name.contains("ISRG Root X1", ignoreCase = true)
+        }
+        assertTrue("HttpClientFactory TrustManager phải tin cậy chứng chỉ gốc Let's Encrypt ISRG Root X1", isrgIssuerFound)
+        val isrgRoot = tlsBundle.second.acceptedIssuers.first {
+            it.subjectX500Principal.name.contains("ISRG Root X1", ignoreCase = true)
+        }
+        // Kiểm chứng thẩm định PKIX tại mốc giờ mạng chuẩn khi đồng hồ CMOS TV Box bị reset về 1970 sau mất điện
+        com.edusing.chamcongtvbox.data.remote.HttpClientFactory.validateChainWithPkixAtDate(
+            chain = arrayOf(isrgRoot),
+            acceptedRoots = listOf(isrgRoot),
+            validationDate = java.util.Date(1_766_000_000_000L),
+        )
+        assertTrue(com.edusing.chamcongtvbox.service.BootReceiver.isBootAction(android.content.Intent.ACTION_USER_UNLOCKED))
         val mac = PaluzzCentralClient.detectHardwareMacAddress("paluzz_test_01")
         assertTrue(mac.matches(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")))
     }

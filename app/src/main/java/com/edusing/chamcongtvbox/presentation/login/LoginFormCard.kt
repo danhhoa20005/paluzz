@@ -184,7 +184,7 @@ internal fun LoginFormCard(
             if (state.isLoading) {
                 val loadAccent = AppColors.readableAccent(accent)
                 Row(Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.8.dp, color = loadAccent)
+                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(22.dp), strokeWidth = 2.8.dp, color = loadAccent)
                     Spacer(Modifier.width(TammiSpacing.md))
                     Text("Đang đăng nhập...", fontWeight = FontWeight.Bold, color = loadAccent)
                 }

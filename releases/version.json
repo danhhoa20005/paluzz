@@ -1,7 +1,7 @@
 {
-  "versionCode": 38,
-  "versionName": "2.20.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.20.0/ChamCong_DiemDanh_v2.20.0.apk",
-  "sha256": "479482b212d1b9467f670155783970707249e5258b73123ad0888be3170fac9b",
-  "notes": "Hệ sinh thái CMIS Zero-Touch & Siêu nhẹ 24/7 v2.20.0: Tự kết nối cmis.io.vn / cmis.local ngay khi mở hộp (0 cần gõ IP), bỏ màn hình chặn cấp quyền trên Android TV Box, tự đồng bộ chéo với CardReader (:8686), tự cấp quyền ngầm Zero-Touch và gỡ bỏ 100% vòng lặp Animation 60fps / Blur / Shadow giúp CPU & GPU đứng yên ~0% chạy xuyên suốt 24/7."
+  "versionCode": 39,
+  "versionName": "2.20.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.20.1/ChamCong_DiemDanh_v2.20.1.apk",
+  "sha256": "d6bdf0ea7ac8039edd885df55b73a7d7018aabf00aa734eb222b2191e41e0715",
+  "notes": "Hệ sinh thái CMIS v2.20.1: Bổ sung ISRG Root X1 cho toàn bộ OkHttpClient (paluzz.com / diemdanhhs.com / dontrahs.com / GitHub OTA) trên Android 6.0-7.1.1, tự phục hồi kết nối HTTPS khi mất điện đồng hồ CMOS về 1970, luôn giữ dịch vụ điều khiển từ xa sau khi khởi động lại, gỡ 100% vòng quay chờ 60fps & windowAnimationStyle, và chống tắt Box theo Tivi (HDMI-CEC)."
 }
