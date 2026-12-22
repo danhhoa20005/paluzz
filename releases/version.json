@@ -1,7 +1,7 @@
 {
-  "versionCode": 30001,
-  "versionName": "3.0.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.1/ChamCong_DiemDanh_v3.0.1.apk",
-  "sha256": "aab0005681ab0de7f83ed82415d6b03875899f2081f34400ce8a8c3afdc277f5",
-  "notes": "PM Chấm công v3.0.1: Gắn chết mã định danh phần cứng cố định TVB-XXXXXX theo từng TV Box (khớp chip mạng/SoC/DRM, không mất ID khi gỡ cài lại hoặc đổi IP)."
+  "versionCode": 30002,
+  "versionName": "3.0.2",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.2/ChamCong_DiemDanh_v3.0.2.apk",
+  "sha256": "9e5dcdd2e1a0517028d76acb1ac532bef1bffcf43ecbb7fecb63a44b3f2c3003",
+  "notes": "PM Chấm công v3.0.2: Đồng bộ bảng màu, cặp huy hiệu PM Chấm công + mã cứng TVB-XXXXXX trên màn hình TV và cổng Web LAN :8080, dùng chung chế độ Sáng/Tối với Web Tổng."
 }

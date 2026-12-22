@@ -1,6 +1,8 @@
 package com.edusing.chamcongtvbox.presentation.main
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -142,22 +145,52 @@ internal fun TvSideNavigationRail(
             val hwBoxId = remember {
                 com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getCachedOrDefault().hwBoxId
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFECFDF5))
+                        .border(BorderStroke(1.dp, Color(0xFF6EE7B7)), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "PM CHẤM CÔNG",
+                        color = Color(0xFF047857),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFF1F5F9))
+                        .border(BorderStroke(1.dp, Color(0xFFCBD5E1)), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = hwBoxId,
+                        color = Color(0xFF0F172A),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.height(3.dp))
             Text(
-                text = "PM CHẤM CÔNG · v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
-                color = AppColors.GreenText,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 11.sp,
-                letterSpacing = 0.5.sp,
+                text = "Phiên bản v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
+                color = AppColors.Muted,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.5.sp,
                 maxLines = 1,
             )
-            Text(
-                text = hwBoxId,
-                color = AppColors.TextSecondary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = state.orgName.uppercase().ifBlank { state.activeMode.shortLabel.uppercase() },
                 color = AppColors.Text,

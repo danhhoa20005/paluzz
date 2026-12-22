@@ -63,9 +63,12 @@ internal object WebConsoleStatusSerializer {
                 )
             }
         }
+        val hwIdentity = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getFast(context.applicationContext)
         return JSONObject()
             .put("ok", true)
             .put("appVersion", BuildConfig.VERSION_NAME)
+            .put("hwBoxId", hwIdentity.hwBoxId)
+            .put("hwSource", hwIdentity.hwSource)
             .put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             .put("lanIp", LocalWebConsoleServer.detectLanIpv4())
             .put("localHostName", cfg.safeLocalHostName)
@@ -129,6 +132,7 @@ internal object WebConsoleStatusSerializer {
                     .put("discoveredLanUrl", centralSnap?.discoveredLanUrl.orEmpty())
                     .put("activeServerUrl", centralSnap?.activeServerUrl.orEmpty())
                     .put("deviceId", centralSnap?.deviceId.orEmpty())
+                    .put("hwBoxId", hwIdentity.hwBoxId)
                     .put("pairingCode", centralSnap?.pairingCode.orEmpty())
                     .put("boxName", centralSnap?.boxName.orEmpty())
                     .put("groupName", centralSnap?.groupName.orEmpty())
