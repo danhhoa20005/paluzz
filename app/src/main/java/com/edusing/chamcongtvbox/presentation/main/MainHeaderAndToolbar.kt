@@ -60,7 +60,7 @@ fun MainTopAppBar(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
                 Text(
-                    text = "PM CHẤM CÔNG",
+                    text = "PM CHẤM CÔNG · v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
                     color = AppColors.GreenText,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 10.5.sp,

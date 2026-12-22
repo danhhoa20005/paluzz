@@ -140,7 +140,7 @@ internal fun TvSideNavigationRail(
             tier = LiquidGlassTier.CHROME,
         ) {
             Text(
-                text = "PM CHẤM CÔNG",
+                text = "PM CHẤM CÔNG · v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
                 color = AppColors.GreenText,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 11.sp,
