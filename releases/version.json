@@ -1,7 +1,7 @@
 {
-  "versionCode": 39,
-  "versionName": "2.20.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.20.1/ChamCong_DiemDanh_v2.20.1.apk",
-  "sha256": "d6bdf0ea7ac8039edd885df55b73a7d7018aabf00aa734eb222b2191e41e0715",
-  "notes": "Hệ sinh thái CMIS v2.20.1: Bổ sung ISRG Root X1 cho toàn bộ OkHttpClient (paluzz.com / diemdanhhs.com / dontrahs.com / GitHub OTA) trên Android 6.0-7.1.1, tự phục hồi kết nối HTTPS khi mất điện đồng hồ CMOS về 1970, luôn giữ dịch vụ điều khiển từ xa sau khi khởi động lại, gỡ 100% vòng quay chờ 60fps & windowAnimationStyle, và chống tắt Box theo Tivi (HDMI-CEC)."
+  "versionCode": 40,
+  "versionName": "2.20.2",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.20.2/ChamCong_DiemDanh_v2.20.2.apk",
+  "sha256": "814fab690d5c23d8f3a8c30146e99d196485450c4bdc03914f7fdfd84d0a9bb2",
+  "notes": "Paluzz v2.20.2: Bỏ qua hoàn toàn hộp thoại 'Cài ngay / Để sau' và tự động cập nhật không cần bấm 'Cập nhật / Hủy' trên Android TV Box (cài ngầm 100% qua AOSP Root su 0 / Device Owner + Trợ năng tự bấm xác nhận chuẩn Android TV Leanback trong 0.35 giây)."
 }

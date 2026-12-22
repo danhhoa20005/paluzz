@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         } else {
-                            AttendanceTvRoot(container) {
+                            AttendanceTvRoot(container, isTvDevice = isTv) {
                                 if (!TvAutoBootHelper.isDefaultHomeLauncher(this@MainActivity)) moveTaskToBack(true)
                             }
                         }
@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AttendanceTvRoot(container: AppContainer, onMoveToBackground: () -> Unit) {
+private fun AttendanceTvRoot(container: AppContainer, isTvDevice: Boolean = false, onMoveToBackground: () -> Unit) {
     val factory = remember(container) { AppViewModelFactory(container) }
     val uiScope = rememberCoroutineScope()
     val engineSnap by container.attendanceEngine.state.collectAsStateWithLifecycle()
@@ -265,13 +265,21 @@ private fun AttendanceTvRoot(container: AppContainer, onMoveToBackground: () -> 
 
     if (updateSnap.shouldAutoPromptNow) {
         val verCode = updateSnap.availableRelease?.versionCode ?: 0
-        AutoUpdateCountdownDialog(
-            updateState = updateSnap,
-            onInstallNow = {
+        if (isTvDevice || updateSnap.installMode.isSilentCapable) {
+            // Trên Android TV Box: bỏ qua hoàn toàn hộp thoại hỏi "Cài ngay / Để sau", tự động kích hoạt cài đặt ngay lập tức!
+            LaunchedEffect(verCode) {
                 container.appUpdateCoordinator.markAutoPrompted(verCode)
-                uiScope.launch { container.appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true) }
-            },
-            onSnooze = { container.appUpdateCoordinator.dismissUpdateBanner(verCode) },
-        )
+                container.appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
+            }
+        } else {
+            AutoUpdateCountdownDialog(
+                updateState = updateSnap,
+                onInstallNow = {
+                    container.appUpdateCoordinator.markAutoPrompted(verCode)
+                    uiScope.launch { container.appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true) }
+                },
+                onSnooze = { container.appUpdateCoordinator.dismissUpdateBanner(verCode) },
+            )
+        }
     }
 }

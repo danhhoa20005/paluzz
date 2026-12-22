@@ -173,11 +173,16 @@ class AndroidApkInstaller(
     }.getOrDefault(false)
 
     private fun installViaRootSu(apkFile: File): Boolean = runCatching {
+        val pkg = appContext.packageName
         val safePath = apkFile.absolutePath.replace("'", "'\\''")
-        val cmd = "cp '$safePath' /data/local/tmp/chamcong_ota.apk && pm install -r -g /data/local/tmp/chamcong_ota.apk && rm -f /data/local/tmp/chamcong_ota.apk"
-        val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
-        val exitCode = proc.waitFor()
-        exitCode == 0
+        val cmd = buildString {
+            append("cp '$safePath' /data/local/tmp/chamcong_ota.apk && ")
+            append("chmod 644 /data/local/tmp/chamcong_ota.apk && ")
+            append("(nohup sh -c \"sleep 4; monkey -p $pkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || am start -n $pkg/.presentation.MainActivity >/dev/null 2>&1\" >/dev/null 2>&1 &) && ")
+            append("(pm install -r -g -d /data/local/tmp/chamcong_ota.apk || pm install -r -g /data/local/tmp/chamcong_ota.apk || cmd package install -r -g /data/local/tmp/chamcong_ota.apk) && ")
+            append("rm -f /data/local/tmp/chamcong_ota.apk")
+        }
+        runRootShellCommand(cmd, timeoutSec = 90L)
     }.getOrDefault(false)
 
     private fun launchInteractiveInstallIntent(apkFile: File): Boolean = runCatching {
@@ -190,11 +195,127 @@ class AndroidApkInstaller(
         true
     }.getOrDefault(false)
 
-    private fun hasRootSuBinary(): Boolean =
-        SU_PATHS.any { runCatching { File(it).exists() && File(it).canExecute() }.getOrDefault(false) }
+    private fun hasRootSuBinary(): Boolean = probeRootSuAvailable()
 
     companion object {
         const val ACTION_PACKAGE_INSTALL_STATUS = "com.edusing.chamcongtvbox.ACTION_PACKAGE_INSTALL_STATUS"
-        private val SU_PATHS = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su", "/system/su/bin/su")
+        private val SU_CANDIDATES = listOf(
+            "/system/xbin/su",
+            "/system/bin/su",
+            "/sbin/su",
+            "/vendor/bin/su",
+            "/product/bin/su",
+            "/su/bin/su",
+            "/system/su/bin/su",
+            "su",
+        )
+
+        @Volatile
+        private var cachedRootSuAvailable: Boolean? = null
+
+        internal fun runRootShellCommand(
+            script: String,
+            timeoutSec: Long = 10L,
+            requireOutputToken: String? = null,
+        ): Boolean {
+            for (suBin in SU_CANDIDATES) {
+                if (suBin.startsWith("/") && !runCatching { File(suBin).exists() }.getOrDefault(false)) continue
+                val invocations = listOf<Pair<Array<String>, String?>>(
+                    arrayOf(suBin, "0", "sh", "-c", script) to null,
+                    arrayOf(suBin, "-c", script) to null,
+                    arrayOf(suBin) to "$script\nexit\n",
+                )
+                for ((cmdArr, stdinPayload) in invocations) {
+                    var proc: Process? = null
+                    try {
+                        proc = Runtime.getRuntime().exec(cmdArr)
+                        if (stdinPayload != null) {
+                            proc.outputStream.use { out ->
+                                out.write(stdinPayload.toByteArray(Charsets.UTF_8))
+                                out.flush()
+                            }
+                        } else {
+                            runCatching { proc.outputStream.close() }
+                        }
+                        val finished = proc.waitFor(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)
+                        if (!finished) {
+                            proc.destroyForcibly()
+                            continue
+                        }
+                        if (proc.exitValue() == 0) {
+                            if (requireOutputToken == null) return true
+                            val stdout = runCatching { proc.inputStream.bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
+                            if (stdout.contains(requireOutputToken)) return true
+                        }
+                    } catch (_: Throwable) {
+                        runCatching { proc?.destroyForcibly() }
+                    }
+                }
+            }
+            return false
+        }
+
+        internal fun probeRootSuAvailable(): Boolean {
+            cachedRootSuAvailable?.let { return it }
+            val hasCandidate = SU_CANDIDATES.any { it == "su" || runCatching { File(it).exists() }.getOrDefault(false) }
+            if (!hasCandidate) {
+                cachedRootSuAvailable = false
+                return false
+            }
+            val ok = runRootShellCommand("id", timeoutSec = 3L, requireOutputToken = "uid=0")
+            cachedRootSuAvailable = ok
+            return ok
+        }
+
+        /**
+         * Tự động cấp ngầm trọn bộ quyền cài đặt OTA & Trợ năng trên các dòng Android TV Box có Root (kể cả AOSP `su 0` Rockchip/Allwinner/Amlogic)
+         * để cập nhật từ GitHub 100% không hiện bảng "Cập nhật / Hủy".
+         */
+        fun autoProvisionZeroTouchPermissionsAsync(context: Context) {
+            val appCtx = context.applicationContext
+            Thread({
+                runCatching {
+                    if (!probeRootSuAvailable()) return@Thread
+                    val pkg = appCtx.packageName
+                    val ownA11y = "$pkg/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
+                    val siblingCardPkg = "com.example.cardreader"
+                    val siblingCardInstalled = runCatching { appCtx.packageManager.getPackageInfo(siblingCardPkg, 0) != null }.getOrDefault(false)
+                    val siblingA11y = "$siblingCardPkg/com.example.cardreader.CardReaderAccessibilityService"
+
+                    val curServices = runCatching {
+                        Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+                    }.getOrDefault("")
+                    val parts = curServices.split(':').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                    if (parts.none { it.equals(ownA11y, ignoreCase = true) }) parts.add(ownA11y)
+                    if (siblingCardInstalled && parts.none { it.equals(siblingA11y, ignoreCase = true) }) parts.add(siblingA11y)
+                    val nextServices = parts.joinToString(":")
+
+                    val cmds = buildString {
+                        append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
+                        append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
+                        append("appops set $pkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
+                        append("appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
+                        if (siblingCardInstalled) {
+                            append("dumpsys deviceidle whitelist +$siblingCardPkg >/dev/null 2>&1; ")
+                            append("appops set $siblingCardPkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
+                            append("appops set $siblingCardPkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
+                            append("appops set $siblingCardPkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            append("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; ")
+                        }
+                        append("settings put secure enabled_accessibility_services '$nextServices' >/dev/null 2>&1; ")
+                        append("settings put secure accessibility_enabled 1 >/dev/null 2>&1; ")
+                        append("settings put secure screensaver_enabled 0 >/dev/null 2>&1; ")
+                        append("settings put global hdmi_control_auto_device_off_enabled 0 >/dev/null 2>&1; ")
+                        append("settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1; ")
+                        append("settings put global window_animation_scale 0 >/dev/null 2>&1; ")
+                        append("settings put global transition_animation_scale 0 >/dev/null 2>&1; ")
+                        append("settings put global animator_duration_scale 0 >/dev/null 2>&1")
+                    }
+                    runRootShellCommand(cmds, timeoutSec = 8L)
+                }
+            }, "Paluzz-ZeroTouchProvision").apply { isDaemon = true }.start()
+        }
     }
 }

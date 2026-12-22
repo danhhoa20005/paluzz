@@ -112,6 +112,19 @@ class AutoUpdateAndEnhancementsTest {
         assertEquals("Chấm công thành công", AttendanceVoiceAnnouncer.formatGreeting("", "-"))
     }
 
+    @Test
+    fun `SelfOtaAutoConfirmer matches positive Android TV install labels and rejects cancel labels`() {
+        assertTrue(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Cập nhật"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("CẬP NHẬT"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Cài đặt"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Update"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Mở"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Hủy"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Huỷ"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Cancel"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer.isPositiveLabelMatch("Gỡ cài đặt"))
+    }
+
     private class FakeCfgRepo : ConfigRepository {
         private val flow = MutableStateFlow(AppConfig(apiDomain = "api.paluzz.com", autoUpdateEnabled = true))
         override val configFlow: StateFlow<AppConfig> = flow
