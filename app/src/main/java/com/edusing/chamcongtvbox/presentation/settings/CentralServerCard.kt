@@ -20,7 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edusing.chamcongtvbox.presentation.components.LiquidGlassChip
 import com.edusing.chamcongtvbox.presentation.components.TammiBadgeTone
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
@@ -70,12 +69,12 @@ internal fun CentralServerCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Server Trung Tâm (Từ xa)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
+                    Text("Kết nối Web Tổng", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
                     Text(
                         text = if (centralSnapshot.pairingCode.isNotBlank()) {
-                            "Mã Box: ${centralSnapshot.pairingCode} • Server tắt Box vẫn chấm 24/7"
+                            "Mã Box: ${centralSnapshot.pairingCode}"
                         } else {
-                            "Server tắt Box vẫn trực chấm công độc lập 24/7"
+                            "Tự động đồng bộ từ xa"
                         },
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
@@ -87,56 +86,9 @@ internal fun CentralServerCard(
                 TammiStatusPill(label = pillLabel, tone = pillTone)
             }
 
-            if (centralSnapshot.message.isNotBlank()) {
-                Text(
-                    text = centralSnapshot.message,
-                    fontSize = 12.sp,
-                    color = if (centralSnapshot.connected) AppColors.PrimaryText else AppColors.TextSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            var urlFocused by remember { mutableStateOf(false) }
             var nameFocused by remember { mutableStateOf(false) }
             var groupFocused by remember { mutableStateOf(false) }
             val ui = rememberDeviceUiSpec()
-
-            OutlinedTextField(
-                value = serverUrlInput,
-                onValueChange = onServerUrlChange,
-                label = { Text("Địa chỉ Server CMIS (trống = tự dò LAN)", maxLines = 1) },
-                placeholder = { Text("VD: https://cmis.io.vn hoặc cmis.local:9090", maxLines = 1) },
-                singleLine = true,
-                shape = TammiRadii.inputShape,
-                colors = tammiFieldColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { urlFocused = it.isFocused }
-                    .tvFocusRing(urlFocused, 14),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LiquidGlassChip(
-                    label = "cmis.io.vn",
-                    selected = serverUrlInput.trim().equals("https://cmis.io.vn", ignoreCase = true),
-                    onClick = { onServerUrlChange("https://cmis.io.vn") },
-                )
-                LiquidGlassChip(
-                    label = "cmis.local:9090",
-                    selected = serverUrlInput.trim().equals("http://cmis.local:9090", ignoreCase = true),
-                    onClick = { onServerUrlChange("http://cmis.local:9090") },
-                )
-                LiquidGlassChip(
-                    label = "Tự dò LAN",
-                    selected = serverUrlInput.isBlank(),
-                    onClick = { onServerUrlChange("") },
-                )
-            }
 
             if (ui.isTwoPane) {
                 Row(
@@ -146,8 +98,8 @@ internal fun CentralServerCard(
                     OutlinedTextField(
                         value = boxNameInput,
                         onValueChange = onBoxNameChange,
-                        label = { Text("Tên riêng TV Box", maxLines = 1) },
-                        placeholder = { Text("VD: Máy Khuôn Mặt Cổng 1", maxLines = 1) },
+                        label = { Text("Tên TV Box", maxLines = 1) },
+                        placeholder = { Text("VD: Cổng 1", maxLines = 1) },
                         singleLine = true,
                         shape = TammiRadii.inputShape,
                         colors = tammiFieldColors(),
@@ -159,8 +111,8 @@ internal fun CentralServerCard(
                     OutlinedTextField(
                         value = groupNameInput,
                         onValueChange = onGroupNameChange,
-                        label = { Text("Nhóm phân loại / Trường", maxLines = 1) },
-                        placeholder = { Text("VD: Trường TH Đông Hưng", maxLines = 1) },
+                        label = { Text("Trường / Đơn vị", maxLines = 1) },
+                        placeholder = { Text("VD: TH Đông Hưng", maxLines = 1) },
                         singleLine = true,
                         shape = TammiRadii.inputShape,
                         colors = tammiFieldColors(),
@@ -174,8 +126,8 @@ internal fun CentralServerCard(
                 OutlinedTextField(
                     value = boxNameInput,
                     onValueChange = onBoxNameChange,
-                    label = { Text("Tên hiển thị TV Box (chọn theo tên)", maxLines = 1) },
-                    placeholder = { Text("VD: Máy Vân Tay Khu A", maxLines = 1) },
+                    label = { Text("Tên TV Box", maxLines = 1) },
+                    placeholder = { Text("VD: Cổng 1", maxLines = 1) },
                     singleLine = true,
                     shape = TammiRadii.inputShape,
                     colors = tammiFieldColors(),
@@ -188,8 +140,8 @@ internal fun CentralServerCard(
                 OutlinedTextField(
                     value = groupNameInput,
                     onValueChange = onGroupNameChange,
-                    label = { Text("Nhóm phân loại / Trường / Khu vực", maxLines = 1) },
-                    placeholder = { Text("VD: Trường MN Thần Khê - Cơ sở 1", maxLines = 1) },
+                    label = { Text("Trường / Đơn vị", maxLines = 1) },
+                    placeholder = { Text("VD: TH Đông Hưng", maxLines = 1) },
                     singleLine = true,
                     shape = TammiRadii.inputShape,
                     colors = tammiFieldColors(),
@@ -201,7 +153,7 @@ internal fun CentralServerCard(
             }
 
             TvActionButton(
-                text = "Lưu Định Danh & Kết nối Web Tổng",
+                text = "Lưu định danh",
                 containerColor = AppColors.Primary,
                 compact = true,
                 onClick = onSaveClick,

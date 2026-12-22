@@ -173,17 +173,18 @@
       <div class="row sp">
         <div>
           <div class="row">
+            <span class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700">PM Chấm công</span>
             <h2 id="orgTitle">TV Box Chấm Công</h2>
             <span class="pill solid" id="runStatePill">Đang tải...</span>
             <span class="pill soft" id="modePill">—</span>
-            <span class="pill soft" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)" title="Bấm để đặt Tên riêng, Nhóm phân loại &amp; kết nối Web Tổng">🏠 Localhost LAN</span>
+            <span class="pill soft" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)">Mạng LAN</span>
           </div>
-          <div class="sub" id="heroSub" style="margin-top:3px">Đang kết nối tới TV Box...</div>
+          <div class="sub" id="heroSub" style="margin-top:3px">Khuôn mặt &amp; Vân tay</div>
         </div>
         <div class="row">
-          <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu trực 24/7</button>
-          <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Quét &amp; Nối LAN</button>
-          <button class="ghost" type="button" onclick="postAction('/api/autopush/run')">Đồng bộ ngay</button>
+          <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu</button>
+          <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Dò LAN</button>
+          <button class="ghost" type="button" onclick="postAction('/api/autopush/run')">Đồng bộ</button>
           <button class="ghost" type="button" onclick="refresh()">Làm mới</button>
         </div>
       </div>
@@ -209,11 +210,11 @@
 
     <!-- Thanh điều hướng 5 phân khu độc lập -->
     <nav class="nav-tabs" role="tablist" aria-label="Phân khu quản trị TV Box">
-      <button type="button" role="tab" class="nav-tab active" data-sec="screen" onclick="setSectionTab('screen')">Màn hình TV</button>
-      <button type="button" role="tab" class="nav-tab" data-sec="devices" onclick="setSectionTab('devices')">Máy chấm công</button>
+      <button type="button" role="tab" class="nav-tab active" data-sec="screen" onclick="setSectionTab('screen')">Màn hình</button>
+      <button type="button" role="tab" class="nav-tab" data-sec="devices" onclick="setSectionTab('devices')">Máy quét</button>
       <button type="button" role="tab" class="nav-tab" data-sec="members" onclick="setSectionTab('members')">Nhân sự</button>
       <button type="button" role="tab" class="nav-tab" data-sec="logs" onclick="setSectionTab('logs')">Nhật ký</button>
-      <button type="button" role="tab" class="nav-tab" data-sec="system" onclick="setSectionTab('system')">Hệ thống &amp; Tài khoản</button>
+      <button type="button" role="tab" class="nav-tab" data-sec="system" onclick="setSectionTab('system')">Cài đặt</button>
     </nav>
 
     <!-- KHU 1: MÀN HÌNH TV BOX & ĐIỀU KHIỂN TRỰC TIẾP -->
@@ -335,14 +336,14 @@
     <section class="panel tab-pane hide" data-group="devices">
       <div class="row sp">
         <div>
-          <h3>Danh sách máy chấm công</h3>
-          <div class="sub">Dò tìm tự động hoặc thêm thủ công máy Hikvision &amp; máy FK trong mạng nội bộ</div>
+          <h3>Máy chấm công</h3>
+          <div class="sub">Máy khuôn mặt &amp; Máy vân tay trong mạng LAN</div>
         </div>
         <div class="row">
-          <button type="button" onclick="scanHikSadp()">Quét Hikvision</button>
-          <button class="soft" type="button" onclick="toggleFullLanBox()">Dò toàn mạng</button>
-          <button class="ghost" type="button" onclick="postAction('/api/devices/connect-all')">Nối lại tất cả</button>
-          <button class="ghost" type="button" onclick="toggleManualAdd()">Thêm thủ công</button>
+          <button type="button" onclick="scanHikSadp()">Dò Khuôn mặt</button>
+          <button class="soft" type="button" onclick="toggleFullLanBox()">Dò cả LAN</button>
+          <button class="ghost" type="button" onclick="postAction('/api/devices/connect-all')">Nối lại</button>
+          <button class="ghost" type="button" onclick="toggleManualAdd()">+ Thêm</button>
         </div>
       </div>
 
@@ -367,8 +368,8 @@
         <div id="freeIpBanner" class="sub hide" style="margin-bottom:8px;color:var(--pri-tx)"></div>
         <div class="row">
           <select id="addProto" onchange="onProtoChange()" style="width:205px">
-            <option value="HIKVISION">Hikvision ISAPI (Mặt / Thẻ)</option>
-            <option value="FK">Máy FK (Cổng 5005)</option>
+            <option value="HIKVISION">Máy khuôn mặt (Hikvision)</option>
+            <option value="FK">Máy vân tay (FK 5005)</option>
           </select>
           <input id="addIp" placeholder="Địa chỉ IP (VD: 192.168.1.8)" style="flex:2;min-width:165px" />
           <input id="addPort" type="number" value="80" placeholder="Cổng" style="width:88px" />
@@ -585,11 +586,11 @@
         </div>
 
         <div class="row" style="margin-top:10px">
-          <input id="accUser" placeholder="Tài khoản Web tổng" style="flex:1;min-width:145px" />
+          <input id="accUser" placeholder="Tài khoản" style="flex:1;min-width:145px" />
           <input id="accPass" type="password" placeholder="Mật khẩu" style="flex:1;min-width:145px" />
           <button class="ghost" type="button" onclick="togglePwVis('accPass',this)" style="width:64px">Hiện</button>
-          <input id="accDomain" placeholder="Địa chỉ API (trống = mặc định)" style="flex:1;min-width:165px" />
-          <button type="button" onclick="remoteLogin()">Đăng nhập &amp; Lưu</button>
+          <input id="accDomain" class="hide" placeholder="Địa chỉ API" />
+          <button type="button" onclick="remoteLogin()">Đăng nhập</button>
         </div>
 
         <div id="savedAccWrap" class="drawer hide">
@@ -625,73 +626,68 @@
         </div>
       </div>
 
-      <!-- Phần B-Central: Kết nối Server Trung Tâm (Điều khiển từ xa xuyên mạng) -->
+      <!-- Phần B-Central: Kết nối Web Tổng -->
       <div class="divider">
         <div class="row sp">
           <div>
-            <h3>Server Trung Tâm (Điều khiển từ xa tại nhà)</h3>
-            <div class="sub" id="centralMetaLine">Nếu Server Trung Tâm tắt, TV Box vẫn trực quét chấm công độc lập 24/7</div>
+            <h3>Định danh &amp; Web Tổng</h3>
+            <div class="sub" id="centralMetaLine">Tự động đồng bộ từ xa</div>
           </div>
           <span class="pill soft" id="centralStatePill">Tự dò LAN</span>
         </div>
         <div class="row" style="margin-top:10px;align-items:flex-end">
-          <label class="field" style="flex:2;min-width:220px"><span>Địa chỉ Server Trung Tâm CMIS (trống = tự dò LAN UDP &amp; mDNS cmis.local)</span><input id="cSrvUrl" placeholder="VD: https://cmis.io.vn hoặc cmis.local:9090" /></label>
-          <label class="field" style="flex:1;min-width:160px"><span>Tên hiển thị Box</span><input id="cBoxName" placeholder="VD: TV Box Cổng Chính" /></label>
-          <label class="field" style="flex:1;min-width:140px"><span>Nhóm / Cơ sở</span><input id="cGroupName" placeholder="VD: Trường / Cơ quan" /></label>
-          <button type="button" onclick="saveCentralCfg()">Lưu &amp; Kết nối</button>
-        </div>
-        <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
-          <button class="ghost" type="button" style="font-size:12px;padding:5px 10px" onclick="document.getElementById('cSrvUrl').value='https://cmis.io.vn';centralDirty=true">🌐 Điền nhanh: https://cmis.io.vn</button>
-          <button class="ghost" type="button" style="font-size:12px;padding:5px 10px" onclick="document.getElementById('cSrvUrl').value='http://cmis.local:9090';centralDirty=true">🏠 LAN: cmis.local:9090</button>
-          <button class="ghost" type="button" style="font-size:12px;padding:5px 10px" onclick="document.getElementById('cSrvUrl').value='';centralDirty=true">📡 Tự dò LAN tự động</button>
+          <input id="cSrvUrl" type="hidden" />
+          <label class="field" style="flex:1;min-width:160px"><span>Tên TV Box</span><input id="cBoxName" placeholder="VD: Cổng 1" /></label>
+          <label class="field" style="flex:1;min-width:140px"><span>Trường / Đơn vị</span><input id="cGroupName" placeholder="VD: TH Đông Hưng" /></label>
+          <button type="button" onclick="saveCentralCfg()">Lưu</button>
         </div>
       </div>
 
-      <!-- Phần B-LAN: Nhánh Cây Các TV Box Trong Cùng Mạng LAN (Paluzz :8080 & CardReader :8686) -->
+      <!-- Phần B-LAN: Các TV Box cùng mạng LAN -->
       <div class="divider">
         <div class="row sp">
           <div>
-            <h3>🌳 Nhánh Cây Các TV Box Trong Cùng Mạng LAN</h3>
-            <div class="sub" id="lanPeersMetaLine">Tự động nhận diện cả các máy chạy Paluzz (:8080) và CardReader Quẹt Thẻ (:8686) cắm chung Switch mạng</div>
+            <h3>TV Box cùng mạng LAN</h3>
+            <div class="sub" id="lanPeersMetaLine">Phân biệt rõ PM Chấm công (:8080) và PM Quẹt thẻ (:8686)</div>
           </div>
           <div class="row">
             <span class="pill soft" id="lanPeersCountPill">LAN</span>
-            <button class="soft" type="button" id="btnScanLanBoxes" onclick="loadLanBoxTree(true)">🔄 Quét các Box trong LAN</button>
+            <button class="soft" type="button" id="btnScanLanBoxes" onclick="loadLanBoxTree(true)">Quét LAN</button>
           </div>
         </div>
         <div id="lanBoxTreeBox" class="list-box" style="margin-top:10px">
-          <div class="sub" style="padding:8px 2px">Bấm "Quét các Box trong LAN" để hiển thị nhánh cây các TV Box và phần mềm lân cận.</div>
+          <div class="sub" style="padding:8px 2px">Bấm "Quét LAN" để xem danh sách TV Box.</div>
         </div>
       </div>
 
-      <!-- Phần C: Mạng LAN, Cập nhật OTA & Thông số kỹ thuật gọn gàng -->
+      <!-- Phần C: Cập nhật & Thông số -->
       <div class="divider">
         <div class="row sp">
           <div>
-            <h3>Mạng nội bộ, Cập nhật OTA &amp; Kỹ thuật</h3>
-            <div class="sub num" id="updStatusLine">Kiểm tra phiên bản phần mềm từ GitHub</div>
+            <h3>Cập nhật phần mềm</h3>
+            <div class="sub num" id="updStatusLine">Tự động cập nhật không hộp thoại</div>
           </div>
           <div class="row">
-            <button class="ghost" type="button" onclick="testServer()">Kiểm tra mạng máy chủ</button>
+            <button class="ghost" type="button" onclick="testServer()">Kiểm tra mạng</button>
             <button class="soft" type="button" onclick="postAction('/api/update/check')">Kiểm tra bản mới</button>
-            <button type="button" onclick="postAction('/api/update/install')">Tải &amp; Cài OTA</button>
+            <button type="button" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
           </div>
         </div>
         <div id="diagResult" class="sub" style="margin-top:6px"></div>
         <div id="crashLine" class="sub" style="color:var(--pri-tx);margin-top:4px"></div>
 
         <div class="row" style="margin-top:10px;align-items:flex-end">
-          <label class="field" style="flex:1;min-width:165px"><span>Tên miền nội bộ (.local)</span><input id="tHost" placeholder="chamcong" /></label>
-          <label class="field" style="flex:1;min-width:190px"><span>Kho cập nhật GitHub</span><input id="tRepo" placeholder="danhhoa20005/paluzz" /></label>
-          <label class="field" style="width:115px"><span>Chu kỳ quét (giây)</span><input id="tPoll" type="number" min="3" max="60" /></label>
-          <label class="field" style="width:125px"><span>Chống trùng (giây)</span><input id="tDedup" type="number" min="0" max="3600" /></label>
-          <button type="button" onclick="saveTech()">Lưu thông số</button>
+          <input id="tHost" type="hidden" />
+          <input id="tRepo" type="hidden" />
+          <label class="field" style="width:135px"><span>Chu kỳ quét (giây)</span><input id="tPoll" type="number" min="3" max="60" /></label>
+          <label class="field" style="width:135px"><span>Chống trùng (giây)</span><input id="tDedup" type="number" min="0" max="3600" /></label>
+          <button type="button" onclick="saveTech()">Lưu</button>
         </div>
 
         <details style="margin-top:10px">
-          <summary>Thông số kỹ thuật nâng cao (Máy FK &amp; API)</summary>
+          <summary>Thông số máy vân tay (FK)</summary>
           <div class="row" style="margin-top:10px;align-items:flex-end">
-            <label class="field" style="flex:2;min-width:200px"><span>Địa chỉ API máy chủ</span><input id="tApiDom" placeholder="https://api.paluzz.com" /></label>
+            <input id="tApiDom" type="hidden" />
             <label class="field" style="width:92px"><span>Cổng FK</span><input id="tPort" type="number" min="1" max="65535" /></label>
             <label class="field" style="width:88px"><span>Số máy</span><input id="tMachNo" type="number" min="1" max="255" /></label>
             <label class="field" style="width:88px"><span>MK FK</span><input id="tFkPass" type="number" min="0" /></label>
@@ -704,17 +700,17 @@
         </details>
       </div>
 
-      <!-- Phần D: Cảnh báo sự cố Telegram / Webhook & Sao lưu cấu hình mã hóa AES-256 -->
+      <!-- Phần D: Sao lưu & Cảnh báo -->
       <div class="divider">
         <div class="row sp">
           <div>
-            <h3>Cảnh báo sự cố (Telegram / Webhook) &amp; Sao lưu cấu hình AES-256</h3>
-            <div class="sub">Tự báo tin nhắn khi rớt máy chấm công / cậy vỏ Hikvision và sao lưu toàn bộ cấu hình 3 chế độ</div>
+            <h3>Sao lưu &amp; Cảnh báo</h3>
+            <div class="sub">Xuất/khôi phục cấu hình và báo rớt mạng</div>
           </div>
           <div class="row">
-            <button class="soft" type="button" onclick="exportEncryptedBackup()">💾 Xuất sao lưu (.json)</button>
+            <button class="soft" type="button" onclick="exportEncryptedBackup()">Xuất sao lưu</button>
             <input id="pzBackupFile" type="file" accept=".json,application/json" class="hide" onchange="importEncryptedBackupFile(this)" />
-            <button class="ghost" type="button" onclick="document.getElementById('pzBackupFile').value='';document.getElementById('pzBackupFile').click()">📂 Khôi phục sao lưu</button>
+            <button class="ghost" type="button" onclick="document.getElementById('pzBackupFile').value='';document.getElementById('pzBackupFile').click()">Khôi phục</button>
           </div>
         </div>
         <div class="row" style="margin-top:10px;align-items:flex-end">
@@ -1019,7 +1015,7 @@ function openEditDeviceModal(key){
   const isHik = d.protocol === 'HIKVISION';
   document.getElementById('edOldKey').value = d.key;
   document.getElementById('edIsHik').value = isHik ? '1' : '0';
-  document.getElementById('edProtoPill').textContent = isHik ? 'Hikvision ISAPI' : 'Máy FK';
+  document.getElementById('edProtoPill').textContent = isHik ? 'Khuôn mặt' : 'Vân tay';
   document.getElementById('edName').value = d.rawName || d.name || '';
   document.getElementById('edIp').value = d.ip || '';
   document.getElementById('edPort').value = d.port || (isHik ? 80 : 5005);
@@ -1407,19 +1403,19 @@ async function loadLanBoxTree(forceScan){
     let html = '';
     byIp.forEach((items, ip) => {
       const titleName = (items.find(x => x.deviceName) || {}).deviceName || ('TV Box ' + ip);
-      html += `<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:rgba(15,23,42,0.22)">` +
-        `<div class="row sp" style="margin-bottom:6px"><b>📺 Máy ${esc(titleName)} (${esc(ip)})</b><span class="pill soft">${items.length} phần mềm</span></div>`;
+      html += `<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:var(--surface-2)">` +
+        `<div class="row sp" style="margin-bottom:6px"><b>${esc(titleName)} (${esc(ip)})</b><span class="pill soft">${items.length} phần mềm</span></div>`;
       items.forEach(sw => {
         const isPz = String(sw.appType || '').toUpperCase() === 'PALUZZ';
-        const badge = isPz ? '🟩 Paluzz :' + (sw.port || 8080) : '🟦 CardReader :' + (sw.port || 8686);
+        const badge = isPz ? 'PM Chấm công :' + (sw.port || 8080) : 'PM Quẹt thẻ :' + (sw.port || 8686);
         const detail = isPz
-          ? ((sw.attendanceRunning ? 'Trực 24/7' : 'Tạm dừng') + ' • Máy chấm: ' + (sw.terminalsConnected || 0) + '/' + (sw.terminalsTotal || 0))
-          : (sw.loggedInUser ? ('TK: ' + sw.loggedInUser) : 'Quẹt thẻ USB');
+          ? ((sw.attendanceRunning ? 'Đang trực' : 'Tạm dừng') + ' • Máy: ' + (sw.terminalsConnected || 0) + '/' + (sw.terminalsTotal || 0))
+          : (sw.loggedInUser ? ('TK: ' + sw.loggedInUser) : 'Thẻ USB');
         const actionHtml = sw.isSelf
-          ? `<span class="pill ok">Đang mở máy này</span>`
-          : `<a href="${esc(sw.url || ('http://'+ip+':'+sw.port))}" target="_blank" rel="noopener" style="text-decoration:none;padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--pri-tx);font-size:12px;font-weight:700">↗ Mở Localhost LAN</a>`;
+          ? `<span class="pill">Máy này</span>`
+          : `<a href="${esc(sw.url || ('http://'+ip+':'+sw.port))}" target="_blank" rel="noopener" style="text-decoration:none;padding:5px 10px;border-radius:8px;border:1px solid var(--border);color:var(--pri-tx);font-size:12px;font-weight:700">Mở LAN</a>`;
         html += `<div class="row sp" style="padding:6px 8px;margin-left:10px;border-left:2px solid var(--line)">` +
-          `<div><b>${esc(badge)}</b> — ${esc(sw.softwareLabel || '')} <span class="sub">(${esc(detail)}${sw.versionName ? ' • v'+esc(sw.versionName) : ''})</span></div>` +
+          `<div><b>${esc(badge)}</b> <span class="sub">(${esc(detail)}${sw.versionName ? ' • v'+esc(sw.versionName) : ''})</span></div>` +
           `${actionHtml}</div>`;
       });
       html += `</div>`;
@@ -1517,11 +1513,11 @@ function applyStatusSnapshot(s){
     }
     document.getElementById('heroSub').textContent = s.statusHint || ((s.isRunning ? 'Đang trực quét 24/7 • ' : 'Đang dừng • ') + (s.internetDetail||''));
     const startBtn = document.getElementById('btnStartStop');
-    startBtn.textContent = s.isRunning ? 'Tạm dừng' : 'Bắt đầu trực 24/7';
+    startBtn.textContent = s.isRunning ? 'Tạm dừng' : 'Bắt đầu';
     startBtn.className = s.isRunning ? 'ghost' : '';
     const discBtn = document.getElementById('btnDiscoverLan');
     if (discBtn) {
-      discBtn.textContent = s.isDiscovering ? '⏹ Dừng quét LAN' : 'Quét & Nối LAN';
+      discBtn.textContent = s.isDiscovering ? 'Dừng dò' : 'Dò LAN';
       discBtn.className = s.isDiscovering ? 'err' : 'soft';
     }
     document.getElementById('sToday').textContent = s.totalCheckInsToday ?? 0;
@@ -1529,7 +1525,7 @@ function applyStatusSnapshot(s){
     document.getElementById('sPending').textContent = s.pendingCheckInCount ?? 0;
     document.getElementById('sNextPush').textContent = s.nextAutoPushText || '—';
     const upMin = Math.floor((s.uptimeSec||0)/60);
-    document.getElementById('metaLine').textContent = (consoleWsConnected ? '⚡ WS • ' : '')+(s.webConsoleUrl||s.lanIp||'')+' • v'+(s.appVersion||'')+' • '+upMin+' phút';
+    document.getElementById('metaLine').textContent = (consoleWsConnected ? 'WS • ' : '')+(s.lanIp||'')+' • v'+(s.appVersion||'')+' • '+upMin+'p';
     document.getElementById('lastPushPill').textContent = s.lastAutoPushText ? ('Gần nhất: ' + s.lastAutoPushText) : '06:00 • 12:00 • 20:00';
     document.getElementById('lastPollLine').textContent = s.lastPollTimeText ? ('Lần quét gần nhất: ' + s.lastPollTimeText) : 'Theo dõi lượt quét mặt/thẻ theo thời gian thực';
     document.getElementById('crashLine').textContent = s.lastCrashSummary ? ('Tự khôi phục gần nhất: ' + s.lastCrashSummary) : '';
@@ -1557,17 +1553,17 @@ function applyStatusSnapshot(s){
     const topCsPill=document.getElementById('topCentralPill');
     if(cs.connected && cs.approved){
       csPill.className='pill solid';csPill.textContent='Đã kết nối';
-      if(topCsPill){topCsPill.className='pill';topCsPill.textContent='🌐 Web Tổng: Đã nối'+(cs.groupName?(' • '+cs.groupName):(cs.pairingCode?(' • Mã '+cs.pairingCode):''));}
+      if(topCsPill){topCsPill.className='pill';topCsPill.textContent='Web Tổng: Đã nối'+(cs.groupName?(' • '+cs.groupName):'');}
     }
     else if(cs.connected){
       csPill.className='pill err';csPill.textContent='Chờ duyệt '+(cs.pairingCode||'');
-      if(topCsPill){topCsPill.className='pill err';topCsPill.textContent='⏳ Web Tổng: Chờ duyệt '+(cs.pairingCode||'');}
+      if(topCsPill){topCsPill.className='pill err';topCsPill.textContent='Chờ duyệt '+(cs.pairingCode||'');}
     }
     else{
-      csPill.className='pill soft';csPill.textContent=cs.pairingCode?('Mã Box: '+cs.pairingCode):'Tự dò LAN';
-      if(topCsPill){topCsPill.className='pill soft';topCsPill.textContent='🏠 Localhost LAN'+(cs.groupName?(' • '+cs.groupName):(cs.pairingCode?(' • Mã '+cs.pairingCode):''));}
+      csPill.className='pill soft';csPill.textContent=cs.pairingCode?('Mã: '+cs.pairingCode):'Tự dò LAN';
+      if(topCsPill){topCsPill.className='pill soft';topCsPill.textContent='Mạng LAN'+(cs.groupName?(' • '+cs.groupName):'');}
     }
-    document.getElementById('centralMetaLine').textContent=(cs.pairingCode?('Mã ghép nối: '+cs.pairingCode+' • '):'')+(cs.message||'Nếu Server tắt, TV Box vẫn trực quét độc lập 24/7');
+    document.getElementById('centralMetaLine').textContent=(cs.pairingCode?('Mã Box: '+cs.pairingCode):'Tự động đồng bộ từ xa');
 
     const st=s.startup||{};
     if(!startupDirty){
@@ -1612,13 +1608,13 @@ function applyStatusSnapshot(s){
 
     const devs = s.devices || [];
     document.getElementById('devList').innerHTML = devs.length ? devs.map(d =>
-      `<div class="item-row"><div><b>${esc(d.name)}</b> <span class="sub num">${esc(d.ip)}:${d.port} • ${d.protocol==='HIKVISION'?'Hikvision':'Máy FK #'+(d.machineNo||1)}</span>
+      `<div class="item-row"><div><b>${esc(d.name)}</b> <span class="pill soft" style="margin-left:4px">${d.protocol==='HIKVISION'?'Khuôn mặt':'Vân tay'}</span> <span class="sub num">${esc(d.ip)}:${d.port}</span>
       <span class="pill ${d.connected?'':'soft'}" style="margin-left:6px">${esc(d.statusText)}</span></div>
       <div class="row">${d.protocol==='HIKVISION'&&d.connected?`<button class="soft" type="button" onclick="postAction('/api/hikvision/door',{key:'${esc(d.key)}',cmd:'open'})">Mở cửa</button>`:''}
       <button class="ghost" type="button" onclick="openEditDeviceModal('${esc(d.key)}')">Sửa</button>
       <button class="ghost" type="button" onclick="postAction('/api/devices/reconnect',{key:'${esc(d.key)}'})">Nối lại</button>
       <button class="err" type="button" onclick="if(confirm('Xoá máy ${esc(d.name)} khỏi danh sách?'))postAction('/api/devices/remove',{key:'${esc(d.key)}'})">Xoá</button></div></div>`
-    ).join('') : '<div class="sub" style="padding:10px 2px">Chưa có máy chấm công nào — bấm "Quét Hikvision", "Dò toàn mạng" hoặc "Thêm thủ công".</div>';
+    ).join('') : '<div class="sub" style="padding:10px 2px">Chưa có máy — bấm "Dò Khuôn mặt", "Dò cả LAN" hoặc "+ Thêm".</div>';
 
     const hikDevs=devs.filter(d=>d.protocol==='HIKVISION');
     document.getElementById('hikCard').classList.toggle('hide', hikDevs.length===0);

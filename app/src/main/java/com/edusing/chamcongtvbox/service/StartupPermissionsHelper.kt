@@ -46,6 +46,9 @@ object StartupPermissionsHelper {
         } else true
         val a11yGranted = TvRemoteAccessibilityService.isEnabled(context)
         val canResolveA11y = canResolve(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+        val isDo = runCatching { dpm?.isDeviceOwnerApp(context.packageName) == true }.getOrDefault(false)
+        val hasSilentRootOrDo = isDo || com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.probeRootSuAvailable()
 
         return evaluateForCapabilities(
             sdkInt = sdk,
@@ -61,6 +64,7 @@ object StartupPermissionsHelper {
             canResolveInstall = sdk >= Build.VERSION_CODES.O && canResolveInstallSources(context),
             a11yGranted = a11yGranted,
             canResolveA11y = canResolveA11y,
+            hasSilentRootOrDeviceOwner = hasSilentRootOrDo,
         )
     }
 
@@ -78,6 +82,7 @@ object StartupPermissionsHelper {
         canResolveInstall: Boolean,
         a11yGranted: Boolean = true,
         canResolveA11y: Boolean = false,
+        hasSilentRootOrDeviceOwner: Boolean = true,
     ): StartupPermissionsSnapshot {
         val items = mutableListOf<StartupPermissionItem>()
         // 1. Quyền tự động bật app khi mất điện có lại / mở máy (luôn đặt trên cùng)
@@ -131,15 +136,15 @@ object StartupPermissionsHelper {
             )
         }
 
-        // 5. Trợ năng điều khiển màn hình từ xa & tự xác nhận cập nhật OTA không chạm (khuyên bật 1 lần trên TV Box)
+        // 5. Trợ năng điều khiển màn hình từ xa & tự xác nhận cập nhật OTA không chạm trên TV Box chưa Root / chưa Device Owner
         if (canResolveA11y || a11yGranted) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.REMOTE_ACCESSIBILITY,
-                title = "Trợ năng Điều khiển & Tự cài OTA từ xa",
-                description = "Bật 1 lần để điều khiển toàn bộ màn hình TV Box từ xa qua Web Tổng và tự bấm xác nhận cập nhật OTA không cần Remote.",
-                actionLabel = "Bật Trợ năng TV Box",
+                title = "Trợ năng điều khiển & tự cập nhật",
+                description = "Bật 1 lần để điều khiển từ xa và tự xác nhận cập nhật phần mềm không cần hộp thoại.",
+                actionLabel = "Bật Trợ năng",
                 granted = a11yGranted,
-                required = false,
+                required = isTvDevice && canResolveA11y && !hasSilentRootOrDeviceOwner,
             )
         }
 
@@ -185,42 +190,7 @@ object StartupPermissionsHelper {
                 }
             }
         }
-        val hasSu = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { p ->
-            runCatching { java.io.File(p).let { it.exists() && it.canExecute() } }.getOrDefault(false)
-        }
-        if (!hasSu) return
-        runCatching {
-            val a11yComp = "$pkg/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
-            val curServices = runCatching {
-                Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-            }.getOrDefault("")
-            val nextServices = when {
-                curServices.contains(a11yComp) -> curServices
-                curServices.isBlank() -> a11yComp
-                else -> "$curServices:$a11yComp"
-            }
-            val cmds = buildString {
-                append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
-                append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
-                append("appops set $pkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
-                append("appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    append("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; ")
-                }
-                append("settings put secure enabled_accessibility_services '$nextServices' >/dev/null 2>&1; ")
-                append("settings put secure accessibility_enabled 1 >/dev/null 2>&1; ")
-                append("settings put secure screensaver_enabled 0 >/dev/null 2>&1; ")
-                append("settings put global hdmi_control_auto_device_off_enabled 0 >/dev/null 2>&1; ")
-                append("settings put global wifi_sleep_policy 2 >/dev/null 2>&1; ")
-                append("settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1; ")
-                append("settings put global auto_time 1 >/dev/null 2>&1; ")
-                append("settings put global auto_time_zone 1 >/dev/null 2>&1; ")
-                append("settings put global window_animation_scale 0 >/dev/null 2>&1; ")
-                append("settings put global transition_animation_scale 0 >/dev/null 2>&1; ")
-                append("settings put global animator_duration_scale 0 >/dev/null 2>&1")
-            }
-            Runtime.getRuntime().exec(arrayOf("su", "-c", cmds)).waitFor(4, java.util.concurrent.TimeUnit.SECONDS)
-        }
+        com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.autoProvisionZeroTouchPermissionsAsync(appCtx)
     }
 
     /** Mở màn hình bỏ giới hạn pin (hỗ trợ Oppo/Realme/OnePlus và mọi máy Android 6–15). */

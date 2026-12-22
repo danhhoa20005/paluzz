@@ -110,13 +110,13 @@ internal fun DevicesPane(
             TammiGlassPanel(modifier = Modifier.fillMaxWidth()) {
                 TammiEmptyStateView(
                     accentColor = AppColors.OrbTeal,
-                    title = if (isDiscovering) "Đang dò máy chấm công trong LAN..." else "Chưa có máy chấm công",
+                    title = if (isDiscovering) "Đang dò máy trong LAN..." else "Chưa có máy chấm công",
                     subtitle = if (isDiscovering) {
-                        "Bạn có thể đợi vài giây hoặc bấm Dừng quét / + Thêm để nhập thẳng địa chỉ IP máy chấm công."
+                        "Đợi vài giây hoặc bấm + Thêm để nhập IP máy."
                     } else {
-                        "Bấm Tìm & Nhận máy để tự quét Hikvision & FK trong LAN rồi chạm 1 lần để nhận."
+                        "Tự dò máy Khuôn mặt & Vân tay trong mạng LAN."
                     },
-                    actionLabel = if (isDiscovering) "Dừng quét ngay" else "Tìm & Nhận máy",
+                    actionLabel = if (isDiscovering) "Dừng dò" else "Dò máy",
                     onAction = if (isDiscovering) onDiscover else (onAddDevice ?: onDiscover),
                 )
             }
@@ -171,9 +171,8 @@ private fun TerminalCard(
             Spacer(Modifier.width(TammiSpacing.md))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
                 Text(item.config.displayName, fontSize = if (isTv) 16.sp else 15.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val protoHint = item.firmwareProfile.ifBlank { if (item.config.isHikvision) "Hikvision ISAPI" else "" }
-                val fw = if (protoHint.isNotBlank()) " • $protoHint" else ""
-                Text("${item.config.ip}:${item.config.port}$fw", fontFamily = FontFamily.Monospace, fontSize = if (isTv) 13.sp else 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val hwKind = if (item.config.isHikvision) "Khuôn mặt" else "Vân tay"
+                Text("$hwKind • ${item.config.ip}:${item.config.port}", fontFamily = FontFamily.Monospace, fontSize = if (isTv) 13.sp else 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(TammiSpacing.sm))
             TammiStatusPill(label = pillLabel, tone = pillTone)
@@ -208,24 +207,25 @@ private fun TerminalCard(
 internal fun TvLiveStatusPane(state: MainUiState, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
         TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg), borderColor = AppColors.Green.copy(alpha = 0.34f)) {
-            Text("Lượt chấm hôm nay", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary)
+            Text("Hôm nay", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary)
             Spacer(Modifier.height(TammiSpacing.xs))
             Text("${state.totalCheckInsToday}", fontSize = 44.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, letterSpacing = (-1).sp, color = AppColors.GreenText)
             val pollShort = state.lastPollTimeText.substringBefore(" ")
-            Text(if (pollShort.isNotBlank()) "Quét gần nhất: $pollShort" else "Đang lắng nghe máy chấm công...", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary)
+            Text(if (pollShort.isNotBlank()) "Gần nhất: $pollShort" else "Đang trực...", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary)
         }
         TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg)) {
-            Text("Thiết bị đang trực (${state.connectedCount}/${state.totalDeviceCount})", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = AppColors.Text)
+            Text("Máy quét (${state.connectedCount}/${state.totalDeviceCount})", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = AppColors.Text)
             Spacer(Modifier.height(TammiSpacing.md))
             state.devices.forEachIndexed { idx, dev ->
                 if (idx > 0) HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
                 val dot = if (dev.isConnected) AppColors.GreenBright else AppColors.Red
+                val hwKind = if (dev.config.isHikvision) "Khuôn mặt" else "Vân tay"
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dot))
                     Spacer(Modifier.width(TammiSpacing.md))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(dev.config.displayName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(dev.config.ip, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = AppColors.TextSecondary)
+                        Text("$hwKind • ${dev.config.ip}", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = AppColors.TextSecondary)
                     }
                     Text(if (dev.isConnected) "Online" else "Offline", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (dev.isConnected) AppColors.GreenText else AppColors.RedText)
                 }

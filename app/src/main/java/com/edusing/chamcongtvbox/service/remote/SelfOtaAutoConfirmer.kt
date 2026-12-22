@@ -1,7 +1,10 @@
 package com.edusing.chamcongtvbox.service.remote
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Context
+import android.graphics.Path
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +33,9 @@ object SelfOtaAutoConfirmer {
     @Volatile
     private var lastClickElapsedMs: Long = 0L
 
+    @Volatile
+    private var confirmAttemptCount: Int = 0
+
     private val pollHandler: Handler? by lazy {
         runCatching { Looper.getMainLooper()?.let(::Handler) }.getOrNull()
     }
@@ -41,7 +47,7 @@ object SelfOtaAutoConfirmer {
                 tryAutoConfirmIfArmed(svc, svc.lastActivePackage)
             }
             if (isArmedNow()) {
-                pollHandler?.postDelayed(this, 350L)
+                pollHandler?.postDelayed(this, 240L)
             }
         }
     }
@@ -51,6 +57,8 @@ object SelfOtaAutoConfirmer {
         "apkinstaller",
         "permissioncontroller",
         "appinstaller",
+        "appinstall",
+        "pkginstall",
         "installer",
     )
 
@@ -107,13 +115,15 @@ object SelfOtaAutoConfirmer {
     fun arm(context: Context, durationMs: Long = 90_000L) {
         expectedPackageName = context.packageName
         expectedAppLabel = runCatching { context.getString(R.string.app_name).trim() }.getOrDefault("Chấm công")
+        confirmAttemptCount = 0
         armedUntilElapsedMs = SystemClock.elapsedRealtime() + durationMs.coerceIn(15_000L, 180_000L)
         pollHandler?.removeCallbacks(pollRunnable)
-        pollHandler?.postDelayed(pollRunnable, 200L)
+        pollHandler?.postDelayed(pollRunnable, 160L)
     }
 
     fun disarm() {
         armedUntilElapsedMs = 0L
+        confirmAttemptCount = 0
         pollHandler?.removeCallbacks(pollRunnable)
     }
 
@@ -142,8 +152,10 @@ object SelfOtaAutoConfirmer {
 
         for (root in collectCandidateRoots(service)) {
             val pkg = (root.packageName?.toString()?.ifBlank { activePackage } ?: activePackage).lowercase(Locale.ROOT)
-            val isInstaller = INSTALLER_PKG_HINTS.any { pkg.contains(it) }
-            val isUnknownSourcesSettings = pkg.contains("settings") && windowMentionsTargetApp(root, labelHint, pkgHint)
+            if (pkgHint.isNotBlank() && pkg == pkgHint) continue
+            val mentionsApp = windowMentionsTargetApp(root, labelHint, pkgHint)
+            val isInstaller = INSTALLER_PKG_HINTS.any { pkg.contains(it) } || (mentionsApp && windowHasSystemInstallPrompt(root))
+            val isUnknownSourcesSettings = pkg.contains("settings") && mentionsApp
 
             if (!isInstaller && !isUnknownSourcesSettings) continue
 
@@ -156,10 +168,12 @@ object SelfOtaAutoConfirmer {
                 continue
             }
 
-            if (!windowMentionsTargetApp(root, labelHint, pkgHint)) continue
+            if (!mentionsApp) continue
 
             val targetButton = findConfirmButton(root) ?: continue
-            if (clickOrDpadConfirmNode(service, targetButton)) {
+            val attempt = confirmAttemptCount
+            if (clickOrTapConfirmNode(service, targetButton, preferGestureTap = attempt >= 1)) {
+                confirmAttemptCount = attempt + 1
                 lastClickElapsedMs = now
                 return
             }
@@ -211,7 +225,27 @@ object SelfOtaAutoConfirmer {
         return false
     }
 
-    private fun extractDirectOrChildLabel(node: AccessibilityNodeInfo, maxDepth: Int = 2): String {
+    private fun windowHasSystemInstallPrompt(root: AccessibilityNodeInfo): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 120) {
+            val node = queue.removeFirst()
+            visited++
+            val txt = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().lowercase(Locale.ROOT)
+            if (txt.contains("cập nhật ứng dụng này") || txt.contains("cài đặt ứng dụng này") ||
+                txt.contains("update this app") || txt.contains("install this app")
+            ) {
+                return true
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let(queue::add)
+            }
+        }
+        return false
+    }
+
+    private fun extractDirectOrChildLabel(node: AccessibilityNodeInfo, maxDepth: Int = 3): String {
         val direct = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim()
         if (direct.isNotEmpty()) return direct
         if (maxDepth <= 0) return ""
@@ -237,9 +271,11 @@ object SelfOtaAutoConfirmer {
     private fun findConfirmButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         for (id in CONFIRM_BUTTON_IDS) {
             val matches = runCatching { root.findAccessibilityNodeInfosByViewId(id) }.getOrNull().orEmpty()
+            val requireExplicitLabel = id.contains("guidedactions")
             for (node in matches) {
                 val label = extractDirectOrChildLabel(node).lowercase(Locale.ROOT)
-                if (node.isEnabled && label !in NEGATIVE_LABELS && (label.isEmpty() || isPositiveLabelMatch(label))) {
+                val okLabel = if (requireExplicitLabel) isPositiveLabelMatch(label) else (label.isEmpty() || isPositiveLabelMatch(label))
+                if (node.isEnabled && label !in NEGATIVE_LABELS && okLabel) {
                     return node
                 }
             }
@@ -276,8 +312,42 @@ object SelfOtaAutoConfirmer {
         return false
     }
 
-    private fun clickOrDpadConfirmNode(service: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+    private fun tapNodeBoundsCenter(service: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+        val rect = Rect()
+        var cur: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (cur != null && depth < 6) {
+            cur.getBoundsInScreen(rect)
+            if (rect.width() > 4 && rect.height() > 4 && (cur.isClickable || cur.isFocusable || cur === node)) {
+                if (cur.isClickable || cur.isFocusable) break
+            }
+            cur = cur.parent
+            depth++
+        }
+        if (rect.width() <= 4 || rect.height() <= 4) {
+            node.getBoundsInScreen(rect)
+        }
+        val cx = rect.exactCenterX()
+        val cy = rect.exactCenterY()
+        if (cx <= 2f || cy <= 2f) return false
+        return runCatching {
+            val path = Path().apply { moveTo(cx, cy) }
+            val stroke = GestureDescription.StrokeDescription(path, 0L, 55L)
+            service.dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        }.getOrDefault(false)
+    }
+
+    private fun clickOrTapConfirmNode(
+        service: AccessibilityService,
+        node: AccessibilityNodeInfo,
+        preferGestureTap: Boolean,
+    ): Boolean {
+        if (preferGestureTap && tapNodeBoundsCenter(service, node)) {
+            clickNodeOrClickableParent(node)
+            return true
+        }
         if (clickNodeOrClickableParent(node)) return true
+        if (tapNodeBoundsCenter(service, node)) return true
         var cur: AccessibilityNodeInfo? = node
         var depth = 0
         while (cur != null && depth < 6) {
@@ -285,7 +355,8 @@ object SelfOtaAutoConfirmer {
                 cur.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                 cur.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
                 if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                val focusedNow = runCatching { cur.refresh(); cur.isFocused }.getOrDefault(false)
+                if (focusedNow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DPAD_CENTER)
                 ) {
                     return true

@@ -140,6 +140,15 @@ internal fun TvSideNavigationRail(
             tier = LiquidGlassTier.CHROME,
         ) {
             Text(
+                text = "PM CHẤM CÔNG",
+                color = AppColors.GreenText,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 11.sp,
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
                 text = state.orgName.uppercase().ifBlank { state.activeMode.shortLabel.uppercase() },
                 color = AppColors.Text,
                 fontWeight = FontWeight.Black,
@@ -197,22 +206,19 @@ internal fun TvSideNavigationRail(
 
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                 val (netLabel, netTone) = when (state.internetStatus) {
-                    InternetStatus.ONLINE -> "Internet OK" to TammiBadgeTone.SUCCESS
-                    InternetStatus.OFFLINE -> "Mất Internet" to TammiBadgeTone.DANGER
-                    InternetStatus.RECOVERING -> "Đang nối lại..." to TammiBadgeTone.WARNING
-                    InternetStatus.CHECKING -> "Kiểm tra mạng" to TammiBadgeTone.INFO
+                    InternetStatus.ONLINE -> "Mạng OK" to TammiBadgeTone.SUCCESS
+                    InternetStatus.OFFLINE -> "Mất mạng" to TammiBadgeTone.DANGER
+                    InternetStatus.RECOVERING -> "Đang nối..." to TammiBadgeTone.WARNING
+                    InternetStatus.CHECKING -> "Kiểm tra" to TammiBadgeTone.INFO
                 }
                 TammiStatusPill(netLabel, Modifier.fillMaxWidth(), netTone)
                 TammiStatusPill(
-                    "${state.connectedCount}/${state.totalDeviceCount} máy Online",
+                    "${state.connectedCount}/${state.totalDeviceCount} máy",
                     Modifier.fillMaxWidth(),
                     if (state.connectedCount > 0) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
                 )
                 if (!state.isRunning) {
-                    TammiOutlinedButton("Đổi tài khoản", onLogoutClick, Modifier.fillMaxWidth(), compact = true, contentColor = AppColors.TextSecondary)
-                }
-                if (ui.isTvDevice) {
-                    Text("D-Pad: Di chuyển • OK: Chọn", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TammiOutlinedButton("Đổi TK", onLogoutClick, Modifier.fillMaxWidth(), compact = true, contentColor = AppColors.TextSecondary)
                 }
             }
         }

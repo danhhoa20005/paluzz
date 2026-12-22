@@ -291,6 +291,7 @@ class AndroidApkInstaller(
                     val nextServices = parts.joinToString(":")
 
                     val cmds = buildString {
+                        append("dpm set-device-owner $pkg/.service.TvDeviceAdminReceiver >/dev/null 2>&1; ")
                         append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
                         append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
                         append("appops set $pkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")

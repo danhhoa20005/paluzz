@@ -144,25 +144,25 @@ internal fun SettingsScreen(
 private fun DailyEssentialsCard(state: SettingsUiState, viewModel: SettingsViewModel) {
     TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Tiện ích hằng ngày", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
+            Text("Tùy chọn", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
             Spacer(Modifier.height(4.dp))
             TammiSwitchRow(
-                title = "Đọc lời chào qua loa",
-                subtitle = "Phát tiếng Việt mỗi khi có người chấm công",
+                title = "Đọc lời chào",
+                subtitle = "Phát loa khi chấm công",
                 checked = state.voiceGreetingEnabled,
                 onCheckedChange = viewModel::onVoiceGreetingChange,
             )
             HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
             TammiSwitchRow(
-                title = "Tự mở khi bật nguồn",
-                subtitle = "Tự khởi chạy lại sau khi cúp điện có lại",
+                title = "Tự mở khi có điện",
+                subtitle = "Tự chạy lại sau mất điện",
                 checked = state.autoStartOnBoot,
                 onCheckedChange = viewModel::onAutoStartOnBootChange,
             )
             HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
             TammiSwitchRow(
-                title = "Tự đẩy ${state.personLower} (06:00 • 12:00 • 20:00)",
-                subtitle = if (state.autoPushEnabled) "Lịch kế tiếp: ${state.nextAutoPushText} • Chỉ đẩy người mới" else "Đang tạm tắt lịch tự động",
+                title = "Tự đẩy ${state.personLower}",
+                subtitle = if (state.autoPushEnabled) "Kế tiếp: ${state.nextAutoPushText}" else "Đang tắt",
                 checked = state.autoPushEnabled,
                 onCheckedChange = viewModel::onAutoPushEnabledChange,
             )
@@ -193,8 +193,8 @@ private fun AdvancedSettingsAccordion(state: SettingsUiState, viewModel: Setting
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Cài đặt nâng cao", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
-                Text("Giờ đẩy thứ 4 • Chu kỳ quét • TV Launcher • Kỹ thuật FK", fontSize = 12.sp, color = AppColors.TextSecondary)
+                Text("Nâng cao", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
+                Text("Chu kỳ quét • Máy vân tay • Màn hình chính", fontSize = 12.sp, color = AppColors.TextSecondary)
             }
             Text(text = if (expanded) "Thu gọn" else "Mở", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = AppColors.PrimaryText)
         }
@@ -225,11 +225,7 @@ private fun AdvancedSettingsAccordion(state: SettingsUiState, viewModel: Setting
                     NumField("Tên máy (byte)", state.maxNameBytes, viewModel::onMaxNameBytesChange, Modifier.weight(1f))
                 }
                 NumField("Timeout kết nối (ms)", state.connectTimeoutMs, viewModel::onTimeoutChange, Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    value = state.apiDomain, onValueChange = viewModel::onApiDomainChange, label = { Text("Địa chỉ API") },
-                    singleLine = true, shape = TammiRadii.inputShape, colors = tammiFieldColors(), modifier = Modifier.fillMaxWidth(),
-                )
-                TvActionButton("Lưu thông số nâng cao", AppColors.Primary, onClick = viewModel::saveSettings, compact = true, modifier = Modifier.fillMaxWidth())
+                TvActionButton("Lưu thông số", AppColors.Primary, onClick = viewModel::saveSettings, compact = true, modifier = Modifier.fillMaxWidth())
                 TvHomeLauncherAdvancedSection()
             }
         }

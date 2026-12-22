@@ -60,6 +60,14 @@ fun MainTopAppBar(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
                 Text(
+                    text = "PM CHẤM CÔNG",
+                    color = AppColors.GreenText,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                )
+                Text(
                     text = state.orgName.uppercase().ifBlank { state.activeMode.shortLabel.uppercase() },
                     color = AppColors.Text,
                     fontWeight = FontWeight.Black,
@@ -99,31 +107,30 @@ internal fun GatewayHeroPanel(
     val isNetOffline = state.internetStatus == InternetStatus.OFFLINE
     val isNetRecovering = state.internetStatus == InternetStatus.RECOVERING || state.isDiscovering
     val headline = when {
-        isWifiOff -> "Wi-Fi đang tắt"
-        isLanLost -> "Mất kết nối Wi-Fi / LAN"
-        isNetOffline -> "Mất mạng Internet"
-        isNetRecovering -> "Đang tự dò máy chấm công..."
-        state.isRunning -> "Đang chờ quét 24/7"
-        state.connectedCount > 0 -> "Sẵn sàng chấm công"
-        else -> "Đang tìm máy chấm công"
+        isWifiOff -> "Wi-Fi tắt"
+        isLanLost -> "Mất mạng LAN"
+        isNetOffline -> "Mất Internet"
+        isNetRecovering -> "Đang dò máy..."
+        state.isRunning -> "Đang trực 24/7"
+        state.connectedCount > 0 -> "Sẵn sàng"
+        else -> "Chờ kết nối máy"
     }
     val pollShort = state.lastPollTimeText.substringBefore(" ")
     val statsLine = when {
-        isWifiOff -> "Bật Wi-Fi để tự nối lại mạng & quét máy chấm công"
-        isLanLost -> "Đang tự kiểm tra & kết nối lại Wi-Fi mỗi 3.5 giây..."
-        isNetOffline -> "${state.internetDetail.ifBlank { "Đang kiểm tra mạng" }} • Tự nối lại & dò máy khi có mạng"
-        isNetRecovering -> state.statusHint.ifBlank { "Đã có Internet — tự kết nối máy quét mặt..." }
+        isWifiOff -> "Bật Wi-Fi để kết nối máy chấm công"
+        isLanLost -> "Đang tự nối lại mạng..."
+        isNetOffline -> "Tự đẩy bù ngay khi có mạng"
+        isNetRecovering -> state.statusHint.ifBlank { "Đang kết nối máy khuôn mặt & vân tay..." }
         else -> buildString {
-            append("${state.totalCheckInsToday} lượt hôm nay • ${state.connectedCount}/${state.totalDeviceCount} Online")
-            if (state.internetStatus == InternetStatus.ONLINE) append(" • Internet OK")
+            append("${state.totalCheckInsToday} lượt • ${state.connectedCount}/${state.totalDeviceCount} máy")
             if (pollShort.isNotBlank()) append(" • $pollShort")
         }
     }
     val ctaText = when {
-        isWifiOff -> "Bật Wi-Fi ngay"
-        state.isDiscovering -> "Dừng quét"
-        state.isRunning -> "Dừng chấm công"
-        else -> "Bắt đầu chấm công"
+        isWifiOff -> "Bật Wi-Fi"
+        state.isDiscovering -> "Dừng dò"
+        state.isRunning -> "Tạm dừng"
+        else -> "Bắt đầu"
     }
     val ctaBgColor = when {
         isWifiOff -> AppColors.Amber
@@ -166,7 +173,7 @@ internal fun GatewayHeroPanel(
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = if (ui.isTvDevice) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TvActionButton(ctaText, ctaBgColor, ctaAction, enabled = ctaEnabled)
-                    TammiOutlinedButton("Kiosk 24/7", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
+                    TammiOutlinedButton("Kiosk", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.lg)) {
