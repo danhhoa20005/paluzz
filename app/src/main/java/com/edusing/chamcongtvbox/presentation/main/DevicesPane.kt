@@ -13,12 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,10 +125,12 @@ internal fun DevicesPane(
                 )
             }
         } else {
-            devices.forEach { item ->
+            val boxShortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsState()
+            devices.forEachIndexed { idx, item ->
                 val isHikOnline = item.config.isHikvision && item.isConnected
+                val subCode = if (boxShortId.isNotBlank()) "$boxShortId-${idx + 1}" else "#${idx + 1}"
                 TerminalCard(
-                    item = item, isRunning = isRunning, isBusy = isBusy, isTv = isTv,
+                    item = item, subCode = subCode, isRunning = isRunning, isBusy = isBusy, isTv = isTv,
                     onRename = { onRename(item.config) }, onReconnect = { onReconnect(item.config) }, onDelete = { onDelete(item.config) },
                     onOpenDoor = if (isHikOnline && onOpenDoor != null) ({ onOpenDoor(item.config) }) else null,
                     onBackfillToday = if (isHikOnline && onBackfillToday != null) ({ onBackfillToday(item.config) }) else null,
@@ -138,6 +144,7 @@ internal fun DevicesPane(
 @Composable
 private fun TerminalCard(
     item: DeviceRuntimeStatus,
+    subCode: String,
     isRunning: Boolean,
     isBusy: Boolean,
     isTv: Boolean,
@@ -170,7 +177,24 @@ private fun TerminalCard(
             Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(accentColor))
             Spacer(Modifier.width(TammiSpacing.md))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
-                Text(item.config.displayName, fontSize = if (isTv) 16.sp else 15.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF0F172A))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = subCode,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = if (isTv) 11.5.sp else 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFF8FAFC),
+                            maxLines = 1,
+                        )
+                    }
+                    Text(item.config.displayName, fontSize = if (isTv) 16.sp else 15.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 val hwKind = if (item.config.isHikvision) "Khuôn mặt" else "Vân tay"
                 Text("$hwKind • ${item.config.ip}:${item.config.port}", fontFamily = FontFamily.Monospace, fontSize = if (isTv) 13.sp else 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

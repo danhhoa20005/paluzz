@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,15 +70,15 @@ internal fun CentralServerCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    val hwBoxId = remember {
-                        com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getCachedOrDefault().hwBoxId
-                    }
+                    val shortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsState()
+                    val effShortId = centralSnapshot.shortId.ifBlank { shortId }
+                    val idLabel = if (effShortId.isNotBlank()) "ID $effShortId" else "Chờ cấp ID"
                     Text("Kết nối Web Tổng", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
                     Text(
                         text = if (centralSnapshot.pairingCode.isNotBlank()) {
-                            "Mã cứng: $hwBoxId · Ghép: ${centralSnapshot.pairingCode}"
+                            "Mã máy: $idLabel · Ghép: ${centralSnapshot.pairingCode}"
                         } else {
-                            "Mã cứng TV Box: $hwBoxId"
+                            "Mã máy: $idLabel"
                         },
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,

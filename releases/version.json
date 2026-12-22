@@ -1,7 +1,7 @@
 {
-  "versionCode": 30002,
-  "versionName": "3.0.2",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.2/ChamCong_DiemDanh_v3.0.2.apk",
-  "sha256": "9e5dcdd2e1a0517028d76acb1ac532bef1bffcf43ecbb7fecb63a44b3f2c3003",
-  "notes": "PM Chấm công v3.0.2: Đồng bộ bảng màu, cặp huy hiệu PM Chấm công + mã cứng TVB-XXXXXX trên màn hình TV và cổng Web LAN :8080, dùng chung chế độ Sáng/Tối với Web Tổng."
+  "versionCode": 30003,
+  "versionName": "3.0.3",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.3/ChamCong_DiemDanh_v3.0.3.apk",
+  "sha256": "25218cf0ca8c51c7b523c76e73aad2c25b677425fc8dd522bb62d52f0313dd74",
+  "notes": "PM Chấm công v3.0.3: Lưu ngầm mã phần cứng bên trong để khóa máy, ngoài màn hình TV và Web LAN :8080 chỉ hiển thị gọn ID 001 gắn liền mã máy chấm công con 001-1, 001-2."
 }

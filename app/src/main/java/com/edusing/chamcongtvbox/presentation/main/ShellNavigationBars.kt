@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -142,14 +143,29 @@ internal fun TvSideNavigationRail(
             padding = PaddingValues(TammiSpacing.lg),
             tier = LiquidGlassTier.CHROME,
         ) {
-            val hwBoxId = remember {
-                com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getCachedOrDefault().hwBoxId
-            }
+            val shortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsState()
+            val idBadgeText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFF0F172A))
+                        .border(BorderStroke(1.dp, Color(0xFF334155)), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = idBadgeText,
+                        color = Color(0xFFF8FAFC),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -161,22 +177,6 @@ internal fun TvSideNavigationRail(
                         text = "PM CHẤM CÔNG",
                         color = Color(0xFF047857),
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFFF1F5F9))
-                        .border(BorderStroke(1.dp, Color(0xFFCBD5E1)), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = hwBoxId,
-                        color = Color(0xFF0F172A),
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
                         maxLines = 1,
                     )

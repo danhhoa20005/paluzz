@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.MediaDrm
 import android.os.Build
 import com.edusing.chamcongtvbox.service.central.PaluzzCentralClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.net.NetworkInterface
 import java.security.MessageDigest
@@ -34,6 +37,7 @@ object HardwareBoxIdentity {
     private const val KEY_HW_FINGERPRINT = "hw_fingerprint"
     private const val KEY_HW_SOURCE = "hw_source"
     private const val KEY_REAL_MAC = "hw_real_mac"
+    private const val KEY_ASSIGNED_SHORT_ID = "assigned_short_id"
 
     private val WIDEVINE_UUID = UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
     private val GENERIC_SERIALS = setOf(
@@ -44,6 +48,45 @@ object HardwareBoxIdentity {
 
     @Volatile
     private var cachedInfo: HardwareBoxIdInfo? = null
+
+    @Volatile
+    private var appContextRef: Context? = null
+
+    private val _assignedShortIdFlow = MutableStateFlow("")
+    val assignedShortIdFlow: StateFlow<String> = _assignedShortIdFlow.asStateFlow()
+
+    fun onServerAssignedShortId(rawShortId: String) {
+        val clean = rawShortId.trim().removePrefix("ID").trim()
+        if (clean.isEmpty() || !clean.all { it.isDigit() }) return
+        val normalized = clean.padStart(3, '0')
+        _assignedShortIdFlow.value = normalized
+        val ctx = appContextRef ?: return
+        runCatching {
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_ASSIGNED_SHORT_ID, normalized)
+                .apply()
+        }
+    }
+
+    fun getAssignedShortId(context: Context? = null): String {
+        val ctx = context?.applicationContext ?: appContextRef
+        if (ctx != null && appContextRef == null) {
+            appContextRef = ctx
+        }
+        val cur = _assignedShortIdFlow.value
+        if (cur.isNotEmpty()) return cur
+        val saved = runCatching {
+            ctx?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                ?.getString(KEY_ASSIGNED_SHORT_ID, null)
+                ?.trim()
+                .orEmpty()
+        }.getOrDefault("")
+        if (saved.isNotEmpty()) {
+            _assignedShortIdFlow.value = saved
+        }
+        return _assignedShortIdFlow.value
+    }
 
     fun getCachedOrDefault(fallbackSeed: String = ""): HardwareBoxIdInfo {
         cachedInfo?.let { return it }
@@ -64,6 +107,8 @@ object HardwareBoxIdentity {
     fun getFast(context: Context, fallbackSeed: String = ""): HardwareBoxIdInfo {
         cachedInfo?.let { if (it.hwSource != "FALLBACK") return it }
         val appCtx = context.applicationContext
+        appContextRef = appCtx
+        getAssignedShortId(appCtx)
         val prefs = runCatching { appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }.getOrNull()
         val savedId = prefs?.getString(KEY_HW_BOX_ID, null)?.trim().orEmpty()
         val savedFp = prefs?.getString(KEY_HW_FINGERPRINT, null)?.trim().orEmpty()
@@ -95,6 +140,8 @@ object HardwareBoxIdentity {
     /** Chạy nền 1 lần lúc mở App để đọc cả MAC qua Root `su 0` (Android 11–15) hoặc khóa cứng Widevine DRM. */
     fun warmUpAsync(context: Context, fallbackSeed: String = "") {
         val appCtx = context.applicationContext
+        appContextRef = appCtx
+        getAssignedShortId(appCtx)
         Thread({
             runCatching {
                 resolveDeepBlocking(appCtx, fallbackSeed)
@@ -105,6 +152,8 @@ object HardwareBoxIdentity {
     fun resolveDeepBlocking(context: Context, fallbackSeed: String = ""): HardwareBoxIdInfo {
         cachedInfo?.let { if (it.hwSource in setOf("MAC", "SOC", "DRM")) return it }
         val appCtx = context.applicationContext
+        appContextRef = appCtx
+        getAssignedShortId(appCtx)
 
         // Tầng 1: MAC chip mạng vật lý (trực tiếp hoặc qua Root su 0 trên TV Box AOSP Android 11–15)
         val directOrRootMac = readDirectBurnedInMac() ?: readRootBurnedInMac()

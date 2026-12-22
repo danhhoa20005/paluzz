@@ -64,9 +64,12 @@ internal object WebConsoleStatusSerializer {
             }
         }
         val hwIdentity = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getFast(context.applicationContext)
+        val assignedSid = centralSnap?.shortId?.takeIf { it.isNotBlank() }
+            ?: com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getAssignedShortId(context.applicationContext)
         return JSONObject()
             .put("ok", true)
             .put("appVersion", BuildConfig.VERSION_NAME)
+            .put("shortId", assignedSid)
             .put("hwBoxId", hwIdentity.hwBoxId)
             .put("hwSource", hwIdentity.hwSource)
             .put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
@@ -132,6 +135,7 @@ internal object WebConsoleStatusSerializer {
                     .put("discoveredLanUrl", centralSnap?.discoveredLanUrl.orEmpty())
                     .put("activeServerUrl", centralSnap?.activeServerUrl.orEmpty())
                     .put("deviceId", centralSnap?.deviceId.orEmpty())
+                    .put("shortId", assignedSid)
                     .put("hwBoxId", hwIdentity.hwBoxId)
                     .put("pairingCode", centralSnap?.pairingCode.orEmpty())
                     .put("boxName", centralSnap?.boxName.orEmpty())

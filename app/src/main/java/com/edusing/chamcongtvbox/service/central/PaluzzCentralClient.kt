@@ -83,6 +83,7 @@ data class CentralConnectionSnapshot(
     val discoveredLanUrl: String = "",
     val activeServerUrl: String = "",
     val deviceId: String = "",
+    val shortId: String = "",
     val pairingCode: String = "",
     val boxName: String = "",
     val groupName: String = "",
@@ -176,6 +177,7 @@ internal class PaluzzCentralClient(
         return CentralConnectionSnapshot(
             configuredUrl = c.serverUrl,
             deviceId = c.deviceId,
+            shortId = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getAssignedShortId(),
             pairingCode = c.pairingCode,
             boxName = c.boxName,
             groupName = c.groupName,
@@ -999,6 +1001,14 @@ internal class PaluzzCentralClient(
             return
         }
 
+        val returnedShortId = resp.optString("shortId", "").trim()
+        if (returnedShortId.isNotEmpty()) {
+            com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.onServerAssignedShortId(returnedShortId)
+            val cleanSid = com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.getAssignedShortId()
+            if (cleanSid.isNotEmpty()) {
+                _state.update { it.copy(shortId = cleanSid) }
+            }
+        }
         val returnedToken = resp.optString("deviceToken", "").trim()
         val returnedCode = CentralConfigStore.sanitizePairingCode(resp.optString("pairingCode", ""))
         if (returnedToken.length >= 16 || returnedCode.isNotEmpty()) {
