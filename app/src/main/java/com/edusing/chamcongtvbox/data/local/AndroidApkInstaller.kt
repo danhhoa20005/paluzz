@@ -204,14 +204,21 @@ class AndroidApkInstaller(
             "/system/bin/su",
             "/sbin/su",
             "/vendor/bin/su",
+            "/vendor/xbin/su",
             "/product/bin/su",
+            "/system_ext/bin/su",
+            "/system_ext/xbin/su",
+            "/odm/bin/su",
             "/su/bin/su",
             "/system/su/bin/su",
+            "/system/xbin/su0",
+            "/system/xbin/daemonsu",
+            "/system/bin/.ext/.su",
             "su",
         )
 
         @Volatile
-        private var cachedRootSuAvailable: Boolean? = null
+        private var cachedRootSuConfirmed: Boolean = false
 
         internal fun runRootShellCommand(
             script: String,
@@ -221,8 +228,10 @@ class AndroidApkInstaller(
             for (suBin in SU_CANDIDATES) {
                 if (suBin.startsWith("/") && !runCatching { File(suBin).exists() }.getOrDefault(false)) continue
                 val invocations = listOf<Pair<Array<String>, String?>>(
-                    arrayOf(suBin, "0", "sh", "-c", script) to null,
+                    arrayOf(suBin, "0", "/system/bin/sh", "-c", script) to null,
+                    arrayOf(suBin, "root", "/system/bin/sh", "-c", script) to null,
                     arrayOf(suBin, "-c", script) to null,
+                    arrayOf(suBin, "0", "sh", "-c", script) to null,
                     arrayOf(suBin) to "$script\nexit\n",
                 )
                 for ((cmdArr, stdinPayload) in invocations) {
@@ -255,15 +264,38 @@ class AndroidApkInstaller(
             return false
         }
 
-        internal fun probeRootSuAvailable(): Boolean {
-            cachedRootSuAvailable?.let { return it }
-            val hasCandidate = SU_CANDIDATES.any { it == "su" || runCatching { File(it).exists() }.getOrDefault(false) }
-            if (!hasCandidate) {
-                cachedRootSuAvailable = false
-                return false
+        internal fun runDirectRootExec(
+            directArgs: Array<String>,
+            timeoutSec: Long = 3L,
+        ): Boolean {
+            if (directArgs.isEmpty()) return false
+            for (suBin in SU_CANDIDATES) {
+                if (suBin.startsWith("/") && !runCatching { File(suBin).exists() }.getOrDefault(false)) continue
+                for (prefix in listOf(arrayOf(suBin, "0"), arrayOf(suBin, "root"), arrayOf(suBin))) {
+                    var proc: Process? = null
+                    try {
+                        proc = Runtime.getRuntime().exec(prefix + directArgs)
+                        runCatching { proc.outputStream.close() }
+                        val finished = proc.waitFor(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)
+                        if (!finished) {
+                            proc.destroyForcibly()
+                            continue
+                        }
+                        if (proc.exitValue() == 0) return true
+                    } catch (_: Throwable) {
+                        runCatching { proc?.destroyForcibly() }
+                    }
+                }
             }
-            val ok = runRootShellCommand("id", timeoutSec = 3L, requireOutputToken = "uid=0")
-            cachedRootSuAvailable = ok
+            return false
+        }
+
+        internal fun probeRootSuAvailable(): Boolean {
+            if (cachedRootSuConfirmed) return true
+            val hasCandidate = SU_CANDIDATES.any { it == "su" || runCatching { File(it).exists() }.getOrDefault(false) }
+            if (!hasCandidate) return false
+            val ok = runRootShellCommand("/system/bin/id || id", timeoutSec = 3L, requireOutputToken = "uid=0")
+            if (ok) cachedRootSuConfirmed = true
             return ok
         }
 

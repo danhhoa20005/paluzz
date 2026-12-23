@@ -859,6 +859,12 @@ internal class PaluzzCentralClient(
             .put("pendingCheckInCount", snap.pendingCheckInCount)
             .put("offlinePendingCards", snap.pendingCheckInCount)
             .put("uptimeSeconds", ((clockMs() - startedAtMs) / 1000L).coerceAtLeast(0L))
+            .put("osUptimeSeconds", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readOsUptimeSeconds())
+            .put("bootId", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readKernelBootId())
+            .put(
+                "rebootCapability",
+                appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.detectRebootCapabilityMode(it) } ?: "JVM",
+            )
             .put("lastPollTimeText", snap.lastPollTimeText)
             .put("lastAutoPushText", snap.lastAutoPushText)
             .put("nextAutoPushText", cfg.autoPushSchedule.nextSlotText(nowMs))

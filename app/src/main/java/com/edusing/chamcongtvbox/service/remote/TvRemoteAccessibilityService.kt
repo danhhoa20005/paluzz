@@ -38,7 +38,24 @@ class TvRemoteAccessibilityService : AccessibilityService() {
     var lastActivePackage: String = ""
         private set
 
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        // Kích hoạt sớm ngay khi SystemUI vừa khởi chạy sau khi bật nguồn TV Box (nhanh hơn BOOT_COMPLETED 15–25s)
+        if (android.os.SystemClock.elapsedRealtime() < 180_000L ||
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)
+        ) {
+            runCatching {
+                val cfg = (application as? com.edusing.chamcongtvbox.AttendanceTvApp)?.container?.configRepository?.getConfig()
+                val shouldOpen = cfg?.autoStartOnBoot != false ||
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)
+                com.edusing.chamcongtvbox.service.AttendanceForegroundService.start(applicationContext, fromBoot = shouldOpen)
+                if (shouldOpen) {
+                    com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(applicationContext)
+                }
+            }
+        }
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString().orEmpty()
         if (pkg.isNotBlank()) lastActivePackage = pkg
@@ -155,6 +172,18 @@ class TvRemoteAccessibilityService : AccessibilityService() {
             runCatching { hwBmp?.recycle() }
             runCatching { buffer.close() }
         }
+    }
+
+    fun dispatchTapPixelAsync(px: Float, py: Float): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val (w, h) = readDisplaySize()
+        val safeX = px.coerceIn(1f, (w - 1).coerceAtLeast(1).toFloat())
+        val safeY = py.coerceIn(1f, (h - 1).coerceAtLeast(1).toFloat())
+        val path = Path().apply { moveTo(safeX, safeY) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 55L))
+            .build()
+        return runCatching { dispatchGesture(gesture, null, null) }.getOrDefault(false)
     }
 
     suspend fun dispatchTap(normX: Float, normY: Float, longPress: Boolean = false): Boolean {

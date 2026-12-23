@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -27,14 +28,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
 
 /**
  * Cầu nối can thiệp hệ thống Android TV Box để:
- * 1. **Reset / Khởi động lại từ xa đa tầng** (Device Owner `dpm.reboot` -> Root `su` -> `PowerManager` -> Trợ năng Power Menu -> Cold Alarm Restart).
+ * 1. **Khởi động lại nguồn phần cứng TV Box từ xa đa tầng** (Device Owner `dpm.reboot` -> Root `su` `/system/bin/sh` + `sys.powerctl`
+ *    -> Loopback ADB `127.0.0.1:5555` `reboot:` -> `PowerManager` -> Trợ năng Menu nguồn hệ thống Android TV).
+ *    Tuyệt đối không dùng `exitProcess(0)` giả làm khởi động lại nguồn.
  * 2. **Vào thẳng App ngay khi vừa lên nguồn** (Direct-Boot Protected Flag + Khóa App làm Màn hình chính hệ thống `TvHomeLauncherAlias` +
- *    Tắt màn hình khóa Keyguard + 5 đợt gọi tiền cảnh liên hoàn 0s..20s chống Launcher TV đè lên).
+ *    Tắt màn hình khóa Keyguard + kích hoạt sớm từ `AccessibilityService.onServiceConnected` + 7 đợt gọi tiền cảnh 0s..30s).
  */
 object SystemRebootAndBootBridge {
 
@@ -52,6 +56,12 @@ object SystemRebootAndBootBridge {
     @Volatile
     private var lastPowerMenuClickElapsedMs: Long = 0L
 
+    @Volatile
+    private var powerMenuClicksPerformed: Int = 0
+
+    @Volatile
+    private var cachedKernelBootId: String = ""
+
     private val mainHandler: Handler? by lazy {
         runCatching { Looper.getMainLooper()?.let(::Handler) }.getOrNull()
     }
@@ -64,7 +74,7 @@ object SystemRebootAndBootBridge {
                 tryAutoClickPowerMenuRebootIfArmed(svc)
             }
             if (isPowerMenuRebootArmed()) {
-                mainHandler?.postDelayed(this, 220L)
+                mainHandler?.postDelayed(this, 240L)
             }
         }
     }
@@ -102,11 +112,12 @@ object SystemRebootAndBootBridge {
         "huỷ",
         "hủy",
         "cancel",
+        "không",
     )
 
     internal fun isRebootMenuPositiveLabel(rawText: String): Boolean {
         val clean = rawText.trim().lowercase(Locale.ROOT)
-        if (clean.isEmpty() || clean.length > 48) return false
+        if (clean.isEmpty() || clean.length > 56) return false
         if (REBOOT_FORBIDDEN_LABELS.any { clean.contains(it) }) return false
         return REBOOT_POSITIVE_LABELS.any { kw ->
             clean == kw || clean.startsWith("$kw ") || clean.endsWith(" $kw") || clean.contains(kw)
@@ -118,6 +129,38 @@ object SystemRebootAndBootBridge {
         val clean = rawText.trim().lowercase(Locale.ROOT)
         if (clean.isEmpty() || REBOOT_FORBIDDEN_LABELS.any { clean.contains(it) }) return false
         return clean in REBOOT_CONFIRM_LABELS || isRebootMenuPositiveLabel(clean)
+    }
+
+    /**
+     * Lọc nhãn cho các nút bấm thực sự có thể kích hoạt trong bảng nguồn / hộp thoại xác nhận khởi động lại:
+     * tránh lỗi khớp nhầm tiêu đề hộp thoại không bấm được ("Khởi động lại") làm che mất nút xác nhận "OK" bên dưới.
+     */
+    internal fun scoreRebootCandidateLabel(
+        rawText: String,
+        isActionableControl: Boolean,
+        isTitleViewId: Boolean,
+        windowHasRebootContext: Boolean,
+    ): Int {
+        if (!isActionableControl || isTitleViewId) return 0
+        val clean = rawText.trim().lowercase(Locale.ROOT)
+        if (clean.isEmpty() || clean.length > 64) return 0
+        if (REBOOT_FORBIDDEN_LABELS.any { clean.contains(it) }) return 0
+        if (windowHasRebootContext && clean in REBOOT_CONFIRM_LABELS) return 100
+        if (isRebootMenuPositiveLabel(clean)) return 90
+        return 0
+    }
+
+    fun readOsUptimeSeconds(): Long = runCatching {
+        (SystemClock.elapsedRealtime() / 1000L).coerceAtLeast(1L)
+    }.getOrDefault(0L)
+
+    fun readKernelBootId(): String {
+        if (cachedKernelBootId.isNotEmpty()) return cachedKernelBootId
+        val id = runCatching {
+            File("/proc/sys/kernel/random/boot_id").takeIf { it.canRead() }?.readText(Charsets.UTF_8)?.trim().orEmpty()
+        }.getOrDefault("")
+        if (id.isNotEmpty()) cachedKernelBootId = id
+        return id
     }
 
     private fun protectedContext(context: Context): Context {
@@ -159,8 +202,9 @@ object SystemRebootAndBootBridge {
         val appCtx = context.applicationContext
         if (isDeviceOwner(appCtx)) return "DEVICE_OWNER_OS_REBOOT"
         if (hasRootSu()) return "ROOT_OS_REBOOT"
+        if (LocalAdbRebootHelper.isPortOpen()) return "LOCAL_ADB_OS_REBOOT"
         if (TvRemoteAccessibilityService.isEnabled(appCtx)) return "ACCESSIBILITY_POWER_REBOOT"
-        return "APP_COLD_RESTART"
+        return "UNPRIVILEGED"
     }
 
     private fun isDeviceOwner(context: Context): Boolean = runCatching {
@@ -169,12 +213,9 @@ object SystemRebootAndBootBridge {
     }.getOrDefault(false)
 
     private fun hasRootSu(): Boolean = runCatching {
-        AndroidApkInstaller.runRootShellCommand("id", timeoutSec = 2L, requireOutputToken = "uid=0")
+        AndroidApkInstaller.probeRootSuAvailable()
     }.getOrDefault(false)
 
-    /**
-     * Đánh thức màn hình TV Box và bỏ qua màn hình khóa (Swipe / Keyguard) để vào thẳng giao diện Trạm trực.
-     */
     fun applyWakeAndDismissKeyguard(activity: Activity) {
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -196,10 +237,6 @@ object SystemRebootAndBootBridge {
         }
     }
 
-    /**
-     * Can thiệp mức hệ thống để khóa (hoặc gỡ khóa) ứng dụng làm Màn hình chính mặc định của TV Box
-     * và tắt màn hình khóa Keyguard trước khi khởi động lại.
-     */
     fun setSystemHomeKioskMode(context: Context, enabled: Boolean, allowInteractivePrompt: Boolean = false): Pair<Boolean, String> {
         val appCtx = context.applicationContext
         val pkg = appCtx.packageName
@@ -229,7 +266,7 @@ object SystemRebootAndBootBridge {
                     }
                 }
             }
-            return true to (if (enabled) "Đã khóa ứng dụng làm Màn hình chính hệ thống (Device Owner) — khởi động máy sẽ vào thẳng App." else "Đã mở khóa Màn hình chính hệ thống về mặc định Android TV.")
+            return true to (if (enabled) "Đã khóa ứng dụng làm Màn hình chính hệ thống (Device Owner) — bật nguồn sẽ vào thẳng App." else "Đã trả lại Màn hình chính mặc định Android TV.")
         }
 
         if (hasRootSu()) {
@@ -240,25 +277,23 @@ object SystemRebootAndBootBridge {
                     append("locksettings set-disabled true >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; ")
                     append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
                     append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
-                    append("svc power stayon true >/dev/null 2>&1; settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1")
+                    append("svc power stayon true >/dev/null 2>&1; settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1; ")
+                    append("/system/bin/sync >/dev/null 2>&1")
                 }
             } else {
                 "pm disable $pkg/$TV_HOME_ALIAS_CLASS >/dev/null 2>&1"
             }
             AndroidApkInstaller.runRootShellCommand(script, timeoutSec = 6L)
-            return true to (if (enabled) "Đã can thiệp hệ thống (Root) đặt App làm Màn hình chính TV Box & tắt khóa màn hình — khởi động lại sẽ vào thẳng App." else "Đã gỡ chế độ Màn hình chính hệ thống, trả lại Launcher gốc của TV Box.")
+            return true to (if (enabled) "Đã đặt App làm Màn hình chính hệ thống TV Box & tắt khóa màn hình — bật nguồn sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
         }
 
         if (enabled && allowInteractivePrompt) {
             TvAutoBootHelper.enableTvHomeLauncherAndPrompt(appCtx)
             return true to "Đã bật Màn hình chính TV Box và mở bảng chọn trên TV."
         }
-        return true to (if (enabled) "Đã bật cờ Màn hình chính TV Box để ưu tiên tự mở thẳng App sau khi khởi động." else "Đã tắt chế độ Màn hình chính TV Box.")
+        return true to (if (enabled) "Đã bật cờ ưu tiên tự mở thẳng App ngay khi TV Box lên nguồn." else "Đã tắt chế độ Màn hình chính TV Box.")
     }
 
-    /**
-     * Chuẩn bị toàn diện cờ khởi động trực tiếp vào App trước khi Reboot OS.
-     */
     fun prepareSystemBootStraightIntoApp(context: Context, lockSystemHome: Boolean = true) {
         val appCtx = context.applicationContext
         markPendingBootStraightIntoApp(appCtx, lockSystemHome)
@@ -268,7 +303,8 @@ object SystemRebootAndBootBridge {
     }
 
     /**
-     * Thực thi lệnh Reset / Khởi động lại hệ thống TV Box từ xa và ép vào thẳng App ngay khi máy vừa bật lên.
+     * Thực thi lệnh Khởi động lại nguồn phần cứng TV Box từ xa (như rút nguồn cắm lại)
+     * và tự vào thẳng App ngay khi máy vừa bật lên.
      */
     fun requestRemoteSystemReboot(
         context: Context,
@@ -280,7 +316,7 @@ object SystemRebootAndBootBridge {
         val tier = detectRebootCapabilityMode(appCtx)
 
         Thread {
-            runCatching { Thread.sleep(delayMs.coerceIn(250L, 4_000L)) }
+            runCatching { Thread.sleep(delayMs.coerceIn(300L, 4_000L)) }
             executeRebootTierChainNow(appCtx)
         }.apply {
             name = "Paluzz-System-Reboot"
@@ -288,19 +324,15 @@ object SystemRebootAndBootBridge {
             start()
         }
 
-        val homeNote = if (lockSystemHome) " & khóa vào thẳng App" else " & tự mở thẳng App"
         return when (tier) {
-            "DEVICE_OWNER_OS_REBOOT" -> true to "Đang khởi động lại cứng hệ điều hành TV Box (Device Owner)$homeNote..."
-            "ROOT_OS_REBOOT" -> true to "Đang khởi động lại cứng hệ điều hành TV Box (Root Hệ thống)$homeNote..."
-            "ACCESSIBILITY_POWER_REBOOT" -> true to "Đang kích hoạt khởi động lại hệ thống TV Box qua Trợ năng$homeNote..."
-            else -> true to "TV Box không có Root/Device Owner — đang thực hiện Cold-Reset toàn bộ tiến trình & mở thẳng lại App..."
+            "DEVICE_OWNER_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Device Owner) — khi bật lại sẽ vào thẳng App..."
+            "ROOT_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Root Hệ thống) — khi bật lại sẽ vào thẳng App..."
+            "LOCAL_ADB_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Cầu nối phần cứng ADB) — khi bật lại sẽ vào thẳng App..."
+            "ACCESSIBILITY_POWER_REBOOT" -> true to "Đang kích hoạt tắt nguồn & khởi động lại TV Box qua Menu nguồn hệ thống — khi bật lại sẽ vào thẳng App..."
+            else -> false to "TV Box chưa mở quyền nguồn hệ thống (cần bật Trợ năng hoặc chạy file Cài Đặt TV Box 1 Lần để khởi động lại nguồn từ xa)."
         }
     }
 
-    /**
-     * Tạo cấu hình khôi phục gốc trên TV Box Chấm Công (xóa tài khoản đơn vị & danh sách máy chấm cũ để chuyển điểm mới)
-     * nhưng BẢO TOÀN 100% cấu hình khởi động 24/7, tên miền Localhost mDNS và kết nối Web Tổng (`CentralConfigStore`).
-     */
     internal fun buildFactoryResetPreservingCentralConfig(current: AppConfig): AppConfig = current.copy(
         accountId = "",
         orgName = "",
@@ -317,45 +349,48 @@ object SystemRebootAndBootBridge {
     private fun executeRebootTierChainNow(appCtx: Context) {
         // Tầng 1: Device Owner chuẩn Android Enterprise (API 24+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner(appCtx)) {
-            val ok = runCatching {
+            runCatching {
                 val dpm = appCtx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
                 val adminComp = ComponentName(appCtx, TvDeviceAdminReceiver::class.java)
                 dpm?.reboot(adminComp)
-                true
-            }.getOrDefault(false)
-            if (ok) return
+            }
+            runCatching { Thread.sleep(2_500L) }
         }
 
-        // Tầng 2: Root `su` (Amlogic / Rockchip / Allwinner Android TV Box)
-        if (
+        // Tầng 2: Root `su` toàn diện cho Android TV Box (Allwinner HL2.0 Z3 / Rockchip / Amlogic)
+        // Không dùng `||` sau `svc power reboot` vì trên một số ROM `svc` trả exit code 0 dù chưa hạ nguồn!
+        runCatching {
             AndroidApkInstaller.runRootShellCommand(
-                "sync; svc power reboot || setprop sys.powerctl reboot || /system/bin/reboot || reboot || am broadcast -a android.intent.action.REBOOT",
+                "/system/bin/sync; (/system/bin/svc power reboot >/dev/null 2>&1 &); sleep 1; /system/bin/setprop sys.powerctl reboot >/dev/null 2>&1; /system/bin/reboot >/dev/null 2>&1; reboot",
                 timeoutSec = 5L,
             )
-        ) {
-            return
+            AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/setprop", "sys.powerctl", "reboot"), timeoutSec = 2L)
+            AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/reboot"), timeoutSec = 2L)
+            AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/svc", "power", "reboot"), timeoutSec = 3L)
+        }
+        runCatching { Thread.sleep(1_800L) }
+
+        // Tầng 3: Giao thức ADB phần cứng cục bộ `127.0.0.1:5555` (`OPEN("reboot:\0")`) cho TV Box mở sẵn Network ADB
+        if (LocalAdbRebootHelper.tryHardwareReboot(appCtx)) {
+            runCatching { Thread.sleep(2_800L) }
         }
 
-        // Tầng 3: PowerManager.reboot (nếu ROM cấp quyền hệ thống)
-        val pmRebooted = runCatching {
+        // Tầng 4: PowerManager.reboot (nếu ROM cấp quyền hệ thống — không return sớm vì có ROM nuốt SecurityException)
+        runCatching {
             val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
             pm?.reboot(null)
-            true
-        }.getOrDefault(false)
-        if (pmRebooted) return
-
-        // Tầng 4: Tự động mở Menu nguồn hệ thống & bấm "Khởi động lại" qua AccessibilityService (kèm watchdog 6.5s chống kẹt bảng nguồn)
-        val a11ySvc = TvRemoteAccessibilityService.instance
-        if (a11ySvc != null && armAndTriggerAccessibilityPowerReboot(a11ySvc, appCtx)) {
-            return
         }
+        runCatching { Thread.sleep(1_200L) }
 
-        // Tầng 5: Cold-Reset toàn bộ tiến trình + AlarmManager kép gọi dậy thẳng vào App sau ~1s
-        scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 350L)
+        // Tầng 5: Mở Menu nguồn hệ thống & chọn "Khởi động lại" qua AccessibilityService (không gọi exitProcess giả reboot)
+        val a11ySvc = TvRemoteAccessibilityService.instance
+        if (a11ySvc != null) {
+            armAndTriggerAccessibilityPowerReboot(a11ySvc, appCtx)
+        }
     }
 
     /**
-     * Reset nhanh toàn bộ tiến trình ứng dụng, dịch vụ ngầm và mở thẳng lại màn hình Trạm trực chỉ trong ~2 giây.
+     * Chỉ mở lại nhanh tiến trình phần mềm (khi người dùng bấm nút phụ "Chỉ mở lại phần mềm").
      */
     fun requestColdAppRestart(context: Context, delayMs: Long = 650L): Pair<Boolean, String> {
         val appCtx = context.applicationContext
@@ -368,7 +403,7 @@ object SystemRebootAndBootBridge {
             isDaemon = true
             start()
         }
-        return true to "Đang Reset sạch tiến trình ứng dụng & mở thẳng lại màn hình Chấm công (sau 2 giây)..."
+        return true to "Đang mở lại nhanh phần mềm Chấm công (sau 2 giây)..."
     }
 
     private fun scheduleExactColdRestartNow(appCtx: Context, waitBeforeKillMs: Long) {
@@ -376,7 +411,6 @@ object SystemRebootAndBootBridge {
             val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-            // Kênh 1: Broadcast tới BootReceiver để khởi động AttendanceForegroundService + giao diện
             val wakeIntent = Intent(appCtx, BootReceiver::class.java).apply {
                 setPackage(appCtx.packageName)
                 action = ACTION_FORCE_BOOT_INTO_APP
@@ -384,7 +418,6 @@ object SystemRebootAndBootBridge {
             val broadcastPi = PendingIntent.getBroadcast(appCtx, 30901, wakeIntent, flags)
             val triggerBroadcastAt = SystemClock.elapsedRealtime() + 850L
 
-            // Kênh 2: PendingIntent.getActivity qua AlarmManager được Android 10–14 cấp đặc quyền mở thẳng lên tiền cảnh
             val actIntent = Intent(appCtx, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
@@ -405,14 +438,14 @@ object SystemRebootAndBootBridge {
     }
 
     /**
-     * Chạy 5 đợt kiểm tra liên hoàn (0s, 2.5s, 6s, 12s, 20s) ngay sau khi TV Box vừa khởi động xong:
+     * Chạy 7 đợt kiểm tra liên hoàn suốt 30 giây đầu ngay khi TV Box vừa bật nguồn lên lại:
      * đảm bảo dù Launcher gốc của TV Box khởi tạo chậm vẫn bị App chiếm lại toàn màn hình 100%.
      */
     fun runPostBootForegroundBurst(context: Context, scope: CoroutineScope) {
         val appCtx = context.applicationContext
         val pkg = appCtx.packageName
         scope.launch(Dispatchers.IO) {
-            val checkpointsMs = longArrayOf(0L, 2_500L, 3_500L, 6_000L, 8_000L)
+            val checkpointsMs = longArrayOf(0L, 2_000L, 2_500L, 3_500L, 5_000L, 7_000L, 10_000L)
             val hasRoot = hasRootSu()
             for (waitMs in checkpointsMs) {
                 if (waitMs > 0L) delay(waitMs)
@@ -434,25 +467,29 @@ object SystemRebootAndBootBridge {
         SystemClock.elapsedRealtime() < powerMenuRebootArmedUntilElapsedMs
 
     private fun armAndTriggerAccessibilityPowerReboot(service: AccessibilityService, appCtx: Context): Boolean {
-        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 6_500L
+        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 12_000L
         lastPowerMenuClickElapsedMs = 0L
+        powerMenuClicksPerformed = 0
         mainHandler?.removeCallbacks(powerMenuPollRunnable)
         val opened = runCatching {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
         }.getOrDefault(false)
         if (opened) {
-            mainHandler?.postDelayed(powerMenuPollRunnable, 220L)
-            // Watchdog bảo hiểm 6.5s: nếu ROM TV Box không có nút "Khởi động lại" trên bảng nguồn,
-            // tự đóng bảng nguồn (BACK) để không bị treo che màn hình TV và chuyển sang Cold-Reset sạch tiến trình!
+            mainHandler?.postDelayed(powerMenuPollRunnable, 240L)
+            // Sau 12s nếu ROM không có nút Khởi động lại trên bảng nguồn (hệ điều hành chưa tắt),
+            // đóng bảng nguồn gọn gàng và giữ nguyên App trực 24/7 (KHÔNG gọi exitProcess giả làm reboot).
             Thread {
-                runCatching { Thread.sleep(6_500L) }
+                runCatching { Thread.sleep(12_200L) }
+                val clicks = powerMenuClicksPerformed
                 powerMenuRebootArmedUntilElapsedMs = 0L
                 mainHandler?.removeCallbacks(powerMenuPollRunnable)
-                runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) }
-                runCatching { Thread.sleep(250L) }
-                scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 300L)
+                if (clicks == 0 || !TvAutoBootHelper.isAppInForeground()) {
+                    runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) }
+                    runCatching { Thread.sleep(250L) }
+                    TvAutoBootHelper.launchMainActivitySafe(appCtx)
+                }
             }.apply {
-                name = "Paluzz-PowerDialog-Watchdog"
+                name = "Paluzz-PowerDialog-Guard"
                 isDaemon = true
                 start()
             }
@@ -465,7 +502,7 @@ object SystemRebootAndBootBridge {
     fun tryAutoClickPowerMenuRebootIfArmed(service: AccessibilityService) {
         val now = SystemClock.elapsedRealtime()
         if (now >= powerMenuRebootArmedUntilElapsedMs) return
-        if (now - lastPowerMenuClickElapsedMs < 550L) return
+        if (now - lastPowerMenuClickElapsedMs < 600L) return
 
         val roots = ArrayList<AccessibilityNodeInfo>(4)
         runCatching { service.windows?.forEach { w -> w.root?.let(roots::add) } }
@@ -474,46 +511,101 @@ object SystemRebootAndBootBridge {
         for (root in roots) {
             val pkg = root.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
             if (pkg == service.packageName.lowercase(Locale.ROOT)) continue
-            val allNodes = ArrayList<AccessibilityNodeInfo>(48)
+            val allNodes = ArrayList<AccessibilityNodeInfo>(64)
             collectTreeNodes(root, allNodes, 0)
             val windowHasRebootWord = allNodes.any { n ->
                 val t = (n.text?.toString().orEmpty() + " " + n.contentDescription?.toString().orEmpty())
                 isRebootMenuPositiveLabel(t)
             }
-            val directHit = allNodes.firstOrNull { n ->
-                val txt = n.text?.toString()?.trim().orEmpty().ifEmpty { n.contentDescription?.toString()?.trim().orEmpty() }
-                isRebootMenuPositiveLabel(txt)
-            } ?: allNodes.firstOrNull { n ->
-                val txt = n.text?.toString()?.trim().orEmpty().ifEmpty { n.contentDescription?.toString()?.trim().orEmpty() }
-                n.isClickable && isRebootConfirmDialogLabel(txt, windowHasRebootWord)
+
+            var bestTarget: AccessibilityNodeInfo? = null
+            var bestScore = 0
+            for (n in allNodes) {
+                val actionable = findActionableSelfOrParent(n) ?: continue
+                val viewId = (n.viewIdResourceName.orEmpty() + " " + actionable.viewIdResourceName.orEmpty()).lowercase(Locale.ROOT)
+                val isTitle = viewId.contains("alerttitle") || viewId.endsWith(":id/title_template")
+                val label = extractNodeOrDirectChildrenLabel(n)
+                val score = scoreRebootCandidateLabel(
+                    rawText = label,
+                    isActionableControl = true,
+                    isTitleViewId = isTitle,
+                    windowHasRebootContext = windowHasRebootWord,
+                )
+                if (score > bestScore) {
+                    bestScore = score
+                    bestTarget = actionable
+                }
             }
-            if (directHit != null && clickNodeOrParent(directHit)) {
+
+            if (bestTarget != null && triggerPowerDialogActionNode(service, bestTarget)) {
                 lastPowerMenuClickElapsedMs = now
+                powerMenuClicksPerformed += 1
                 return
             }
         }
     }
 
-    private fun collectTreeNodes(node: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, depth: Int) {
-        if (node == null || depth > 14 || out.size >= 160) return
-        out.add(node)
-        for (i in 0 until node.childCount) {
-            collectTreeNodes(runCatching { node.getChild(i) }.getOrNull(), out, depth + 1)
+    private fun extractNodeOrDirectChildrenLabel(node: AccessibilityNodeInfo): String {
+        val own = node.text?.toString()?.trim().orEmpty()
+            .ifEmpty { node.contentDescription?.toString()?.trim().orEmpty() }
+        if (own.isNotEmpty()) return own
+        val sb = StringBuilder()
+        for (i in 0 until node.childCount.coerceAtMost(4)) {
+            val c = runCatching { node.getChild(i) }.getOrNull() ?: continue
+            val ct = c.text?.toString()?.trim().orEmpty()
+                .ifEmpty { c.contentDescription?.toString()?.trim().orEmpty() }
+            if (ct.isNotEmpty()) {
+                if (sb.isNotEmpty()) sb.append(' ')
+                sb.append(ct)
+            }
         }
+        return sb.toString()
     }
 
-    private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
+    private fun findActionableSelfOrParent(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var cur: AccessibilityNodeInfo? = node
         var hops = 0
         while (cur != null && hops < 5) {
-            if (cur.isClickable && cur.isEnabled) {
-                if (runCatching { cur.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
-                    return true
-                }
+            val cls = cur.className?.toString()?.lowercase(Locale.ROOT).orEmpty()
+            val isBtnClass = cls.contains("button")
+            if (cur.isEnabled && (cur.isClickable || cur.isFocusable || isBtnClass)) {
+                return cur
             }
             cur = runCatching { cur.parent }.getOrNull()
             hops++
         }
+        return null
+    }
+
+    private fun triggerPowerDialogActionNode(service: AccessibilityService, target: AccessibilityNodeInfo): Boolean {
+        runCatching { target.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }
+        runCatching { target.performAction(AccessibilityNodeInfo.ACTION_SELECT) }
+        if (target.isClickable && runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
+            return true
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && target.isFocused) {
+            if (runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DPAD_CENTER) }.getOrDefault(false)) {
+                return true
+            }
+        }
+        val tvSvc = service as? TvRemoteAccessibilityService
+        if (tvSvc != null) {
+            val rect = Rect()
+            runCatching { target.getBoundsInScreen(rect) }
+            if (rect.width() > 4 && rect.height() > 4) {
+                if (tvSvc.dispatchTapPixelAsync(rect.exactCenterX(), rect.exactCenterY())) {
+                    return true
+                }
+            }
+        }
         return false
+    }
+
+    private fun collectTreeNodes(node: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, depth: Int) {
+        if (node == null || depth > 14 || out.size >= 180) return
+        out.add(node)
+        for (i in 0 until node.childCount) {
+            collectTreeNodes(runCatching { node.getChild(i) }.getOrNull(), out, depth + 1)
+        }
     }
 }

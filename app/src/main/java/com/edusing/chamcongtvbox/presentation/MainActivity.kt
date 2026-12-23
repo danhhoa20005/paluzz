@@ -92,7 +92,9 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as AttendanceTvApp).container
         val isTv = detectIsTvDevice(this, resources.configuration)
-        if (isTv || com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)) {
+        val freshBootOrForced = android.os.SystemClock.elapsedRealtime() < 180_000L ||
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)
+        if (isTv || freshBootOrForced) {
             com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.applyWakeAndDismissKeyguard(this)
         }
         configureTvAlwaysAwake(isTv)
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
                         val cfgNow = container.configRepository.getConfig()
                         // Zero-Touch TV Box: trên Android TV Box (isTv = true) luôn vào thẳng ứng dụng & kết nối hệ sinh thái CMIS 0 cần cầm Remote!
                         val skipGate = isTv ||
+                            freshBootOrForced ||
                             cfgNow.isLoggedIn ||
                             (cfgNow.rememberAccount && cfgNow.username.isNotBlank()) ||
                             StartupPermissionsHelper.isSetupBypassed(this@MainActivity) ||

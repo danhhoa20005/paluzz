@@ -141,6 +141,8 @@ internal class WebConsoleApiHandler(
             .put("totalCheckInsToday", snap.totalCheckInsToday)
             .put("versionName", BuildConfig.VERSION_NAME)
             .put("uptimeSeconds", ((System.currentTimeMillis() - startedAtMs) / 1000L).coerceAtLeast(0L))
+            .put("osUptimeSeconds", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readOsUptimeSeconds())
+            .put("bootId", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readKernelBootId())
     }
 
     suspend fun handle(method: String, path: String, query: String = "", token: String?, rawBody: String): WebHttpResponse {

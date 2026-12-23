@@ -692,12 +692,8 @@
         <div id="startupPermList" class="list-box" style="margin-top:10px"></div>
 
         <div class="row" style="margin-top:10px">
-          <button id="btnTvHome" type="button" onclick="toggleTvHome()">Đặt làm Màn hình chính TV</button>
+          <button class="err" type="button" onclick="confirmSystemRebootBox()">Khởi động lại TV Box</button>
           <button class="soft" type="button" onclick="postAction('/api/startup/bring-to-front');ensureTvViewerLive(true)">Đưa App lên màn hình TV</button>
-          <button class="soft" type="button" onclick="confirmSystemRestartApp()">Reset nhanh App (3s)</button>
-          <button class="soft" type="button" onclick="confirmSystemResetPeripherals()">Reset kết nối Máy quét</button>
-          <button class="err" type="button" onclick="confirmSystemRebootBox()">Khởi động lại Box &amp; Vào thẳng App</button>
-          <button class="ghost" type="button" onclick="confirmSystemFactoryResetApp()">Khôi phục gốc App</button>
           <button class="ghost" type="button" onclick="openPermOnTv('SYSTEM_SETTINGS')">Mở Cài đặt Android</button>
         </div>
       </div>
@@ -1878,8 +1874,10 @@ function applyStatusSnapshot(s){
     stPill.textContent=st.allMandatoryGranted?('Đủ quyền '+(st.grantedMandatoryCount||0)+'/'+(st.totalMandatoryCount||0)):('Thiếu quyền '+(st.grantedMandatoryCount||0)+'/'+(st.totalMandatoryCount||0));
     document.getElementById('startupMetaLine').textContent='Android '+(st.androidRelease||'')+' • '+(st.isDefaultHomeLauncher?'Đang là Màn hình chính TV':'Home mặc định Android')+' • '+(st.isAppInForeground?'App đang mở trên TV':'Đang chạy nền');
     const tvBtn=document.getElementById('btnTvHome');
-    tvBtn.textContent=st.isTvHomeAliasEnabled?'Tắt Màn hình chính TV':'Đặt làm Màn hình chính TV';
-    tvBtn.className=st.isTvHomeAliasEnabled?'ghost':'';
+    if(tvBtn){
+      tvBtn.textContent=st.isTvHomeAliasEnabled?'Tắt Màn hình chính TV':'Đặt làm Màn hình chính TV';
+      tvBtn.className=st.isTvHomeAliasEnabled?'ghost':'';
+    }
     document.getElementById('startupPermList').innerHTML=(st.items||[]).map(it=>
       `<div class="item-row"><div><b>${esc(it.title)}</b> <span class="pill ${it.granted?'':(it.required?'err':'soft')}">${it.granted?'Đã cấp':(it.required?'Bắt buộc':'Tuỳ chọn')}</span></div>
       <div class="row">${it.granted?'':`<button class="soft" type="button" onclick="openPermOnTv('${esc(it.type)}')">Mở trên TV</button>`}</div></div>`
@@ -2005,7 +2003,7 @@ async function confirmSystemFactoryResetApp(){
 async function confirmSystemRebootBox(){
   const idInfo = resolveBoxIdentitySnapshot(lastStatus);
   const label = (idInfo.sid ? ('[ID ' + idInfo.sid + '] ') : '') + (idInfo.boxName || idInfo.headerTitle);
-  if (!confirm('KHỞI ĐỘNG LẠI HỆ THỐNG TV BOX ' + label + '?\n\n• Hệ thống sẽ can thiệp khóa tự mở và khởi động lại TV Box.\n• Ngay khi vừa lên nguồn, Box sẽ bỏ qua màn hình TV bên ngoài để VÀO THẲNG APP & tự trực chấm công 24/7.')) return;
+  if (!confirm('Khởi động lại nguồn TV Box ' + label + ' và tự động vào thẳng App khi máy bật lên lại?')) return;
   await postAction('/api/system/reboot', { lockSystemHome: true });
 }
 function startTvLoop(){
