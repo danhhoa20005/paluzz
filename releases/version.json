@@ -1,7 +1,7 @@
 {
-  "versionCode": 30008,
-  "versionName": "3.0.8",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.0.8/ChamCong_DiemDanh_v3.0.8.apk",
-  "sha256": "3da19b00ceb554c2555745b2c900d2468a6d3ebd9631f0a6e648f0eb140efbe2",
-  "notes": "PM Chấm công v3.0.8: Chống bão gói tin chấm công giờ cao điểm (gộp sự kiện 2.8s), lược mảng logs trên gói Heartbeat Delta tiết kiệm 70% băng thông, tự thích ứng nhịp Heartbeat 12s..48s theo điều phối của Web Tổng và Decorrelated Random Jitter chống nghẽn kết nối lại đồng loạt."
+  "versionCode": 30101,
+  "versionName": "3.1.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.1.1/ChamCong_DiemDanh_v3.1.1.apk",
+  "sha256": "de43dc9074ab223b49e71467c286699eb2c15b72de39eb89742f70bcb4fa00c4",
+  "notes": "PM Chấm công v3.1.1: Tự động mở khóa toàn quyền 100% ngay khi cài đặt, cập nhật OTA hoặc mở màn hình App (Nguồn phần cứng Root 7 tầng / Allwinner SystemMix / ADB 5555 RSA / Device Owner / Trợ năng + Tự cập nhật ngầm 100% + Không ngủ Wi-Fi/HDMI & Vào thẳng App 24/7), không cần bấm nút mở khóa thủ công."
 }
