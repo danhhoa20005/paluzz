@@ -14,12 +14,14 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
 import com.edusing.chamcongtvbox.data.local.AndroidApkInstaller
 import com.edusing.chamcongtvbox.domain.model.AppConfig
 import com.edusing.chamcongtvbox.presentation.MainActivity
@@ -27,18 +29,28 @@ import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
 
 /**
- * Cầu nối can thiệp hệ thống Android TV Box để:
- * 1. **Khởi động lại nguồn phần cứng TV Box từ xa đa tầng** (Device Owner `dpm.reboot` -> Root `su` `/system/bin/sh` + `sys.powerctl`
- *    -> Loopback ADB `127.0.0.1:5555` `reboot:` -> `PowerManager` -> Trợ năng Menu nguồn hệ thống Android TV).
- *    Tuyệt đối không dùng `exitProcess(0)` giả làm khởi động lại nguồn.
- * 2. **Vào thẳng App ngay khi vừa lên nguồn** (Direct-Boot Protected Flag + Khóa App làm Màn hình chính hệ thống `TvHomeLauncherAlias` +
- *    Tắt màn hình khóa Keyguard + kích hoạt sớm từ `AccessibilityService.onServiceConnected` + 7 đợt gọi tiền cảnh 0s..30s).
+ * Cầu nối can thiệp hệ thống Android TV Box toàn diện (tích hợp sẵn trọn bộ "Cách 2: Mở khóa vĩnh viễn 1 chạm" ngay trong App):
+ * 1. **Mở khóa toàn quyền TV Box 1 chạm (`unlockAllTvBoxPermissionsOneClick`)** ngay trên TV không cần máy tính:
+ *    - Xin & kích hoạt Root đa giao thức (`su -c`, `su 0 sh` stdin, mở rộng PATH, `setenforce 0`) + Allwinner `SystemMix` + Cầu nối ADB nội bộ `5555` (`ADB_AUTH_RSAPUBLICKEY`).
+ *    - Tự cấp `WRITE_SECURE_SETTINGS`, tự bật `AccessibilityService`, tự nâng quyền `Device Owner`, tự ghi khóa RSA vào `/data/misc/adb/adb_keys`,
+ *      mở khóa tự cập nhật APK ngầm 100%, tắt chế độ ngủ Wi-Fi/HDMI và ép tự vào thẳng App khi bật nguồn.
+ * 2. **Khởi động lại nguồn phần cứng TV Box 7 tầng không thể chặn (`executeRebootTierChainNow`)**:
+ *    - Tầng 1: `DevicePolicyManager.reboot`
+ *    - Tầng 2: Root đa nhân (`setenforce 0` + `sys.powerctl` + `svc power reboot` + `toybox reboot -f` syscall trực tiếp + Kernel Magic SysRq `/proc/sysrq-trigger` `s->u->b`)
+ *    - Tầng 3: Allwinner `SystemMix` (`HL2.0 Z3`) / Amlogic `SystemControl` / `SystemProperties` / `IPowerManager` Binder
+ *    - Tầng 4: Loopback/LAN ADB `127.0.0.1:5555` (`reboot:` + `shell:toybox reboot -f`)
+ *    - Tầng 5: `PowerManager.reboot`
+ *    - Tầng 6: `AccessibilityService` Menu nguồn Android TV
+ *    - Tầng 7: Dự phòng cuối sau 13.5s nếu máy hoàn toàn chưa mở quyền hệ thống: đóng sạch tiến trình và mở lại thẳng vào App để không bao giờ treo máy.
  */
 object SystemRebootAndBootBridge {
 
@@ -61,6 +73,12 @@ object SystemRebootAndBootBridge {
 
     @Volatile
     private var cachedKernelBootId: String = ""
+
+    private val _unlockBannerFlow = MutableStateFlow("")
+    val unlockBannerFlow: StateFlow<String> = _unlockBannerFlow.asStateFlow()
+
+    private val _unlockBusyFlow = MutableStateFlow(false)
+    val unlockBusyFlow: StateFlow<Boolean> = _unlockBusyFlow.asStateFlow()
 
     private val mainHandler: Handler? by lazy {
         runCatching { Looper.getMainLooper()?.let(::Handler) }.getOrNull()
@@ -131,10 +149,6 @@ object SystemRebootAndBootBridge {
         return clean in REBOOT_CONFIRM_LABELS || isRebootMenuPositiveLabel(clean)
     }
 
-    /**
-     * Lọc nhãn cho các nút bấm thực sự có thể kích hoạt trong bảng nguồn / hộp thoại xác nhận khởi động lại:
-     * tránh lỗi khớp nhầm tiêu đề hộp thoại không bấm được ("Khởi động lại") làm che mất nút xác nhận "OK" bên dưới.
-     */
     internal fun scoreRebootCandidateLabel(
         rawText: String,
         isActionableControl: Boolean,
@@ -198,13 +212,185 @@ object SystemRebootAndBootBridge {
         wasSet
     }.getOrDefault(false)
 
+    private fun hasWriteSecureSettingsPermission(context: Context): Boolean = runCatching {
+        ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
+
+    /**
+     * Tự động bật `AccessibilityService` trực tiếp từ Kotlin nếu App đã được cấp `WRITE_SECURE_SETTINGS`
+     * (qua Root, ADB nội bộ, hoặc lần cấp trước đó) — không cần mở Cài đặt Android!
+     */
+    fun tryEnableSelfAccessibilityViaSecureSettings(context: Context): Boolean = runCatching {
+        val appCtx = context.applicationContext
+        if (TvRemoteAccessibilityService.isEnabled(appCtx)) return true
+        if (!hasWriteSecureSettingsPermission(appCtx)) return false
+        val ownSvc = "${appCtx.packageName}/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
+        val cur = Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        val parts = cur.split(':').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        if (parts.none { it.equals(ownSvc, ignoreCase = true) }) {
+            parts.add(ownSvc)
+        }
+        val wroteList = Settings.Secure.putString(
+            appCtx.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            parts.joinToString(":"),
+        )
+        val wroteOn = Settings.Secure.putInt(appCtx.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        wroteList || wroteOn || TvRemoteAccessibilityService.isEnabled(appCtx)
+    }.getOrDefault(false)
+
+    /**
+     * Kiểm tra dịch vụ Root tích hợp sẵn của chip Allwinner (`com.softwinner.SystemMix` / Binder `"systemmix"`, phổ biến trên `HL2.0 Z3` H313/H616).
+     */
+    internal fun hasVendorRootService(): Boolean = runCatching {
+        val smClass = Class.forName("android.os.ServiceManager")
+        val getSvc = smClass.getMethod("getService", String::class.java)
+        val mixBinder = getSvc.invoke(null, "systemmix")
+        if (mixBinder != null) return true
+        Class.forName("com.softwinner.SystemMix")
+        true
+    }.getOrDefault(false)
+
+    internal fun tryVendorRootShell(command: String): Boolean {
+        // 1. Allwinner SystemMix static hoặc instance runShell
+        val viaClass = runCatching {
+            val cls = Class.forName("com.softwinner.SystemMix")
+            val m = cls.methods.firstOrNull {
+                (it.name.equals("runShell", ignoreCase = true) || it.name.equals("execCommand", ignoreCase = true)) &&
+                    it.parameterTypes.size == 1 && it.parameterTypes[0] == String::class.java
+            }
+            if (m != null) {
+                val target = if (java.lang.reflect.Modifier.isStatic(m.modifiers)) null else runCatching { cls.getDeclaredConstructor().newInstance() }.getOrNull()
+                m.invoke(target, command)
+                return@runCatching true
+            }
+            false
+        }.getOrDefault(false)
+        if (viaClass) return true
+
+        // 2. Allwinner Binder service `"systemmix"` -> `com.softwinner.ISystemMixService$Stub.asInterface(binder)`
+        return runCatching {
+            val smClass = Class.forName("android.os.ServiceManager")
+            val binder = smClass.getMethod("getService", String::class.java).invoke(null, "systemmix") as? IBinder ?: return false
+            val stubCls = Class.forName("com.softwinner.ISystemMixService\$Stub")
+            val iface = stubCls.getMethod("asInterface", IBinder::class.java).invoke(null, binder) ?: return false
+            val m = iface.javaClass.methods.firstOrNull {
+                (it.name.equals("runShell", ignoreCase = true) || it.name.equals("execCommand", ignoreCase = true)) &&
+                    it.parameterTypes.size >= 1 && it.parameterTypes[0] == String::class.java
+            } ?: return false
+            if (m.parameterTypes.size == 1) {
+                m.invoke(iface, command)
+            } else if (m.parameterTypes.size == 2 && m.parameterTypes[1] == Boolean::class.javaPrimitiveType) {
+                m.invoke(iface, command, true)
+            } else {
+                return false
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun tryVendorHardwareReboot(appCtx: Context): Boolean {
+        var triggered = false
+        val rebootShell = "/system/bin/sync; setenforce 0; setprop sys.powerctl reboot; /system/bin/toybox reboot -f; reboot; echo b > /proc/sysrq-trigger"
+
+        if (tryVendorRootShell(rebootShell)) {
+            triggered = true
+        }
+
+        // Allwinner SystemMix.setProperty("sys.powerctl", "reboot")
+        runCatching {
+            val cls = Class.forName("com.softwinner.SystemMix")
+            val m = cls.methods.firstOrNull { it.name == "setProperty" && it.parameterTypes.size == 2 }
+            if (m != null) {
+                val target = if (java.lang.reflect.Modifier.isStatic(m.modifiers)) null else runCatching { cls.getDeclaredConstructor().newInstance() }.getOrNull()
+                m.invoke(target, "sys.powerctl", "reboot")
+                triggered = true
+            }
+        }
+
+        // Allwinner Binder ISystemMixService.setProperty / reboot
+        runCatching {
+            val smClass = Class.forName("android.os.ServiceManager")
+            val binder = smClass.getMethod("getService", String::class.java).invoke(null, "systemmix") as? IBinder
+            if (binder != null) {
+                val stubCls = Class.forName("com.softwinner.ISystemMixService\$Stub")
+                val iface = stubCls.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+                if (iface != null) {
+                    runCatching {
+                        iface.javaClass.getMethod("setProperty", String::class.java, String::class.java)
+                            .invoke(iface, "sys.powerctl", "reboot")
+                        triggered = true
+                    }
+                    runCatching {
+                        iface.javaClass.methods.firstOrNull { it.name.equals("reboot", ignoreCase = true) && it.parameterTypes.isEmpty() }
+                            ?.invoke(iface)
+                        triggered = true
+                    }
+                }
+            }
+        }
+
+        // Amlogic SystemControlManager.setProperty("sys.powerctl", "reboot")
+        runCatching {
+            val cls = Class.forName("com.droidlogic.app.SystemControlManager")
+            val inst = cls.methods.firstOrNull { it.name == "getInstance" && it.parameterTypes.isEmpty() }?.invoke(null)
+            if (inst != null) {
+                cls.getMethod("setProperty", String::class.java, String::class.java).invoke(inst, "sys.powerctl", "reboot")
+                triggered = true
+            }
+        }
+
+        // android.os.SystemProperties.set("sys.powerctl", "reboot")
+        runCatching {
+            val sp = Class.forName("android.os.SystemProperties")
+            sp.getMethod("set", String::class.java, String::class.java).invoke(null, "sys.powerctl", "reboot")
+        }
+
+        // IPowerManager Binder trực tiếp
+        runCatching {
+            val smClass = Class.forName("android.os.ServiceManager")
+            val pBinder = smClass.getMethod("getService", String::class.java).invoke(null, Context.POWER_SERVICE) as? IBinder
+            if (pBinder != null) {
+                val stub = Class.forName("android.os.IPowerManager\$Stub")
+                val ipm = stub.getMethod("asInterface", IBinder::class.java).invoke(null, pBinder)
+                ipm?.javaClass?.getMethod(
+                    "reboot",
+                    Boolean::class.javaPrimitiveType,
+                    String::class.java,
+                    Boolean::class.javaPrimitiveType,
+                )?.invoke(ipm, false, null, false)
+                triggered = true
+            }
+        }
+        return triggered
+    }
+
+    fun isFullRemotePowerAndOtaUnlocked(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        if (isDeviceOwner(appCtx)) return true
+        if (AndroidApkInstaller.cachedRootSuConfirmed) return true
+        if (TvRemoteAccessibilityService.isEnabled(appCtx)) return true
+        if (hasWriteSecureSettingsPermission(appCtx) && tryEnableSelfAccessibilityViaSecureSettings(appCtx)) return true
+        if (LocalAdbRebootHelper.isPortOpen(timeoutMs = 120)) return true
+        return false
+    }
+
     fun detectRebootCapabilityMode(context: Context): String {
         val appCtx = context.applicationContext
+        tryEnableSelfAccessibilityViaSecureSettings(appCtx)
         if (isDeviceOwner(appCtx)) return "DEVICE_OWNER_OS_REBOOT"
-        if (hasRootSu()) return "ROOT_OS_REBOOT"
+        if (hasRootSu(allowInteractiveGrant = false)) return "ROOT_OS_REBOOT"
         if (LocalAdbRebootHelper.isPortOpen()) return "LOCAL_ADB_OS_REBOOT"
         if (TvRemoteAccessibilityService.isEnabled(appCtx)) return "ACCESSIBILITY_POWER_REBOOT"
         return "UNPRIVILEGED"
+    }
+
+    fun describeCurrentPowerCapabilityLabel(context: Context): String = when (detectRebootCapabilityMode(context)) {
+        "DEVICE_OWNER_OS_REBOOT" -> "Đã mở khóa toàn quyền (Device Owner)"
+        "ROOT_OS_REBOOT" -> "Đã mở khóa toàn quyền (Root Hệ thống)"
+        "LOCAL_ADB_OS_REBOOT" -> "Đã mở khóa toàn quyền (Cầu nối ADB 5555)"
+        "ACCESSIBILITY_POWER_REBOOT" -> "Đã mở khóa (Trợ năng điều khiển nguồn & OTA)"
+        else -> "Chưa mở khóa nguồn (Bấm 1 chạm bên dưới để bật)"
     }
 
     private fun isDeviceOwner(context: Context): Boolean = runCatching {
@@ -212,9 +398,166 @@ object SystemRebootAndBootBridge {
         dpm?.isDeviceOwnerApp(context.packageName) == true
     }.getOrDefault(false)
 
-    private fun hasRootSu(): Boolean = runCatching {
-        AndroidApkInstaller.probeRootSuAvailable()
+    private fun hasRootSu(allowInteractiveGrant: Boolean = false): Boolean = runCatching {
+        AndroidApkInstaller.probeRootSuAvailable(allowInteractiveGrant = allowInteractiveGrant)
     }.getOrDefault(false)
+
+    /**
+     * Tạo kịch bản mở khóa trọn gói tương đương 100% file `Cai_Dat_TVBox_1_Lan_Vinh_Vien.bat` để chạy ngay bên trong TV Box!
+     */
+    internal fun buildFullTvBoxUnlockShellScript(context: Context): String {
+        val appCtx = context.applicationContext
+        val pkg = appCtx.packageName
+        val ownA11y = "$pkg/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
+        val siblingPkg = "com.example.cardreader"
+        val siblingInstalled = runCatching { appCtx.packageManager.getPackageInfo(siblingPkg, 0) != null }.getOrDefault(false)
+        val siblingA11y = "$siblingPkg/com.example.cardreader.CardReaderAccessibilityService"
+        val curServices = runCatching {
+            Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        }.getOrDefault("")
+        val adbPubLine = LocalAdbRebootHelper.getAndroidAdbPublicKeyLine(appCtx)
+        return composeTvBoxUnlockShellScript(
+            pkg = pkg,
+            ownA11y = ownA11y,
+            deviceAdminClass = ".service.TvDeviceAdminReceiver",
+            homeAliasClass = TV_HOME_ALIAS_CLASS,
+            siblingPkg = if (siblingInstalled) siblingPkg else null,
+            siblingA11y = if (siblingInstalled) siblingA11y else null,
+            currentServices = curServices,
+            adbPubLine = adbPubLine,
+            sdkInt = Build.VERSION.SDK_INT,
+        )
+    }
+
+    internal fun composeTvBoxUnlockShellScript(
+        pkg: String,
+        ownA11y: String,
+        deviceAdminClass: String,
+        homeAliasClass: String,
+        siblingPkg: String?,
+        siblingA11y: String?,
+        currentServices: String,
+        adbPubLine: String?,
+        sdkInt: Int,
+    ): String {
+        val parts = currentServices.split(':').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        if (parts.none { it.equals(ownA11y, ignoreCase = true) }) parts.add(ownA11y)
+        if (!siblingPkg.isNullOrBlank() && !siblingA11y.isNullOrBlank() && parts.none { it.equals(siblingA11y, ignoreCase = true) }) {
+            parts.add(siblingA11y)
+        }
+        val nextServices = parts.joinToString(":")
+        val safeAdbPubLine = adbPubLine?.replace("'", "")
+
+        return buildString {
+            append("setenforce 0 >/dev/null 2>&1; echo 0 > /sys/fs/selinux/enforce 2>/dev/null; ")
+            if (!safeAdbPubLine.isNullOrBlank()) {
+                val keyToken = safeAdbPubLine.take(64)
+                append("mkdir -p /data/misc/adb >/dev/null 2>&1; touch /data/misc/adb/adb_keys >/dev/null 2>&1; ")
+                append("(grep -q '$keyToken' /data/misc/adb/adb_keys 2>/dev/null || echo '$safeAdbPubLine' >> /data/misc/adb/adb_keys) >/dev/null 2>&1; ")
+                append("chmod 700 /data/misc/adb >/dev/null 2>&1; chmod 640 /data/misc/adb/adb_keys >/dev/null 2>&1; chown 1000:2000 /data/misc/adb/adb_keys >/dev/null 2>&1; ")
+            }
+            append("setprop persist.adb.tcp.port 5555 >/dev/null 2>&1; setprop service.adb.tcp.port 5555 >/dev/null 2>&1; ")
+            append("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; ")
+            if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+                append("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; ")
+            }
+            append("dpm set-device-owner $pkg/$deviceAdminClass >/dev/null 2>&1; ")
+            append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
+            append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
+            append("appops set $pkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
+            append("appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
+            if (!siblingPkg.isNullOrBlank()) {
+                append("pm grant $siblingPkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; ")
+                append("dumpsys deviceidle whitelist +$siblingPkg >/dev/null 2>&1; ")
+                append("appops set $siblingPkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
+                append("appops set $siblingPkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
+                append("appops set $siblingPkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
+            }
+            append("settings put secure enabled_accessibility_services '$nextServices' >/dev/null 2>&1; ")
+            append("settings put secure accessibility_enabled 1 >/dev/null 2>&1; ")
+            append("pm enable $pkg/$homeAliasClass >/dev/null 2>&1; ")
+            append("(cmd package set-home-activity $pkg/$homeAliasClass || pm set-home-activity $pkg/$homeAliasClass) >/dev/null 2>&1; ")
+            append("svc power stayon true >/dev/null 2>&1; ")
+            append("settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1; ")
+            append("settings put secure screensaver_enabled 0 >/dev/null 2>&1; ")
+            append("settings put global hdmi_control_auto_device_off_enabled 0 >/dev/null 2>&1; ")
+            append("settings put global wifi_sleep_policy 2 >/dev/null 2>&1; ")
+            append("settings put global auto_time 1 >/dev/null 2>&1; ")
+            append("settings put global auto_time_zone 1 >/dev/null 2>&1; ")
+            append("settings put global window_animation_scale 0 >/dev/null 2>&1; ")
+            append("settings put global transition_animation_scale 0 >/dev/null 2>&1; ")
+            append("settings put global animator_duration_scale 0 >/dev/null 2>&1; ")
+            append("locksettings set-disabled true >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; ")
+            append("/system/bin/sync >/dev/null 2>&1")
+        }
+    }
+
+    /**
+     * **Nút 1 chạm ngay trong App ("Mở khóa toàn quyền TV Box")**:
+     * Tự động chạy trọn bộ lệnh của file `Cai_Dat_TVBox_1_Lan_Vinh_Vien` ngay trên chính TV Box qua Root / SystemMix / ADB 5555 / SecureSettings.
+     * Nếu máy hoàn toàn chưa Root và chưa bật ADB, tự mở thẳng trang Trợ năng trên TV để gạt 1 công tắc là xong!
+     */
+    fun unlockAllTvBoxPermissionsOneClick(
+        context: Context,
+        interactiveOnTv: Boolean = true,
+    ): Pair<Boolean, String> {
+        val appCtx = context.applicationContext
+        _unlockBusyFlow.value = true
+        if (interactiveOnTv) {
+            _unlockBannerFlow.value = "Đang tự mở khóa quyền Nguồn, Tự cập nhật & 24/7 (nếu TV hiện bảng hỏi quyền Root / ADB hãy bấm Cho phép)..."
+        }
+        try {
+            val script = buildFullTvBoxUnlockShellScript(appCtx)
+
+            // Bước 1: Thử qua Root đa tầng (chờ tới 18s nếu người dùng vừa bấm nút trên TV để kịp bấm Cho phép hộp thoại Magisk/SuperSU!)
+            val waitRootSec = if (interactiveOnTv) 18L else 4L
+            val rootOk = AndroidApkInstaller.runRootShellCommand(script, timeoutSec = waitRootSec) ||
+                hasRootSu(allowInteractiveGrant = interactiveOnTv).also { if (it) AndroidApkInstaller.runRootShellCommand(script, timeoutSec = 8L) } ||
+                tryVendorRootShell(script)
+
+            tryEnableSelfAccessibilityViaSecureSettings(appCtx)
+
+            if (rootOk || isDeviceOwner(appCtx)) {
+                val modeName = if (isDeviceOwner(appCtx)) "Device Owner + Root" else "Root Hệ thống"
+                val msg = "Đã mở khóa vĩnh viễn toàn quyền TV Box ($modeName): Khởi động lại nguồn từ xa + Tự cập nhật ngầm 100% + Vào thẳng App 24/7!"
+                _unlockBannerFlow.value = msg
+                return true to msg
+            }
+
+            // Bước 2: Thử qua Cầu nối ADB nội bộ cổng 5555/5556 (hỗ trợ hộp thoại Allow USB Debugging trên TV!)
+            val (adbOk, _) = LocalAdbRebootHelper.tryRunShellCommand(
+                context = appCtx,
+                shellCommand = script,
+                allowInteractivePrompt = interactiveOnTv,
+            )
+            tryEnableSelfAccessibilityViaSecureSettings(appCtx)
+
+            if (adbOk || LocalAdbRebootHelper.isPortOpen()) {
+                val msg = "Đã mở khóa toàn quyền TV Box qua Cầu nối ADB nội bộ: Khởi động lại nguồn từ xa + Tự cập nhật ngầm + 24/7!"
+                _unlockBannerFlow.value = msg
+                return true to msg
+            }
+
+            // Bước 3: Kiểm tra lại nếu Trợ năng đã được bật thành công qua WRITE_SECURE_SETTINGS
+            if (TvRemoteAccessibilityService.isEnabled(appCtx)) {
+                val msg = "Đã bật quyền Trợ năng điều khiển nguồn & Tự cập nhật không chạm!"
+                _unlockBannerFlow.value = msg
+                return true to msg
+            }
+
+            // Bước 4: Dự phòng cho máy chưa Root & tắt ADB — mở thẳng trang Trợ năng trên TV để gạt ON 1 lần
+            if (interactiveOnTv) {
+                TvRemoteAccessibilityService.openSettings(appCtx)
+                val msg = "Không phát hiện Root/ADB — đã mở thẳng trang Trợ năng: hãy chọn 'Chấm công & Điểm danh' rồi gạt Bật (ON)!"
+                _unlockBannerFlow.value = msg
+                return false to msg
+            }
+
+            return false to "Chưa mở được quyền hệ thống tự động trên Box này."
+        } finally {
+            _unlockBusyFlow.value = false
+        }
+    }
 
     fun applyWakeAndDismissKeyguard(activity: Activity) {
         runCatching {
@@ -269,21 +612,14 @@ object SystemRebootAndBootBridge {
             return true to (if (enabled) "Đã khóa ứng dụng làm Màn hình chính hệ thống (Device Owner) — bật nguồn sẽ vào thẳng App." else "Đã trả lại Màn hình chính mặc định Android TV.")
         }
 
-        if (hasRootSu()) {
+        if (hasRootSu(allowInteractiveGrant = false)) {
             val script = if (enabled) {
-                buildString {
-                    append("pm enable $pkg/$TV_HOME_ALIAS_CLASS >/dev/null 2>&1; ")
-                    append("(cmd package set-home-activity $pkg/$TV_HOME_ALIAS_CLASS || pm set-home-activity $pkg/$TV_HOME_ALIAS_CLASS) >/dev/null 2>&1; ")
-                    append("locksettings set-disabled true >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; ")
-                    append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
-                    append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
-                    append("svc power stayon true >/dev/null 2>&1; settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1; ")
-                    append("/system/bin/sync >/dev/null 2>&1")
-                }
+                buildFullTvBoxUnlockShellScript(appCtx)
             } else {
-                "pm disable $pkg/$TV_HOME_ALIAS_CLASS >/dev/null 2>&1"
+                "setenforce 0 >/dev/null 2>&1; pm disable $pkg/$TV_HOME_ALIAS_CLASS >/dev/null 2>&1"
             }
             AndroidApkInstaller.runRootShellCommand(script, timeoutSec = 6L)
+            tryEnableSelfAccessibilityViaSecureSettings(appCtx)
             return true to (if (enabled) "Đã đặt App làm Màn hình chính hệ thống TV Box & tắt khóa màn hình — bật nguồn sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
         }
 
@@ -303,20 +639,24 @@ object SystemRebootAndBootBridge {
     }
 
     /**
-     * Thực thi lệnh Khởi động lại nguồn phần cứng TV Box từ xa (như rút nguồn cắm lại)
+     * Thực thi lệnh Khởi động lại nguồn phần cứng TV Box từ xa đa tầng (làm MỌI THỨ CÓ THỂ trên máy đã Root / Allwinner / ADB / Trợ năng)
      * và tự vào thẳng App ngay khi máy vừa bật lên.
      */
     fun requestRemoteSystemReboot(
         context: Context,
         lockSystemHome: Boolean = true,
-        delayMs: Long = 850L,
+        delayMs: Long = 650L,
     ): Pair<Boolean, String> {
         val appCtx = context.applicationContext
         prepareSystemBootStraightIntoApp(appCtx, lockSystemHome = lockSystemHome)
-        val tier = detectRebootCapabilityMode(appCtx)
+        var tier = detectRebootCapabilityMode(appCtx)
+        if (tier == "UNPRIVILEGED" && hasVendorRootService()) {
+            tier = "ROOT_OS_REBOOT"
+        }
 
+        // Luôn kích hoạt chuỗi khởi động lại 7 tầng (không bao giờ bỏ cuộc sớm trước khi thử thật Root/Kernel/SystemMix/ADB!)
         Thread {
-            runCatching { Thread.sleep(delayMs.coerceIn(300L, 4_000L)) }
+            runCatching { Thread.sleep(delayMs.coerceIn(250L, 3_000L)) }
             executeRebootTierChainNow(appCtx)
         }.apply {
             name = "Paluzz-System-Reboot"
@@ -326,10 +666,10 @@ object SystemRebootAndBootBridge {
 
         return when (tier) {
             "DEVICE_OWNER_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Device Owner) — khi bật lại sẽ vào thẳng App..."
-            "ROOT_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Root Hệ thống) — khi bật lại sẽ vào thẳng App..."
+            "ROOT_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Root Hệ thống / Kernel) — khi bật lại sẽ vào thẳng App..."
             "LOCAL_ADB_OS_REBOOT" -> true to "Đang tắt nguồn & khởi động lại TV Box (Cầu nối phần cứng ADB) — khi bật lại sẽ vào thẳng App..."
             "ACCESSIBILITY_POWER_REBOOT" -> true to "Đang kích hoạt tắt nguồn & khởi động lại TV Box qua Menu nguồn hệ thống — khi bật lại sẽ vào thẳng App..."
-            else -> false to "TV Box chưa mở quyền nguồn hệ thống (cần bật Trợ năng hoặc chạy file Cài Đặt TV Box 1 Lần để khởi động lại nguồn từ xa)."
+            else -> true to "Đang cưỡng bức khởi động lại nguồn TV Box đa tầng (Root / Kernel / SystemMix / ADB) — nếu trên TV hiện hỏi quyền Root lần đầu hãy bấm Cho phép..."
         }
     }
 
@@ -347,6 +687,14 @@ object SystemRebootAndBootBridge {
     )
 
     private fun executeRebootTierChainNow(appCtx: Context) {
+        // Tiền xử lý nhanh: nếu có Root thì tự nạp sẵn toàn quyền (Trợ năng + Home + ADB keys) trước khi hạ nguồn!
+        runCatching {
+            val unlockScript = buildFullTvBoxUnlockShellScript(appCtx)
+            if (AndroidApkInstaller.runRootShellCommand(unlockScript, timeoutSec = 12L) || tryVendorRootShell(unlockScript)) {
+                tryEnableSelfAccessibilityViaSecureSettings(appCtx)
+            }
+        }
+
         // Tầng 1: Device Owner chuẩn Android Enterprise (API 24+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner(appCtx)) {
             runCatching {
@@ -354,39 +702,66 @@ object SystemRebootAndBootBridge {
                 val adminComp = ComponentName(appCtx, TvDeviceAdminReceiver::class.java)
                 dpm?.reboot(adminComp)
             }
-            runCatching { Thread.sleep(2_500L) }
+            runCatching { Thread.sleep(2_200L) }
         }
 
-        // Tầng 2: Root `su` toàn diện cho Android TV Box (Allwinner HL2.0 Z3 / Rockchip / Amlogic)
-        // Không dùng `||` sau `svc power reboot` vì trên một số ROM `svc` trả exit code 0 dù chưa hạ nguồn!
+        // Tầng 2: Root đa nhân toàn diện (SELinux Permissive + sys.powerctl + svc power + Direct Kernel Syscall `toybox reboot -f` + Magic SysRq `/proc/sysrq-trigger`)
         runCatching {
-            AndroidApkInstaller.runRootShellCommand(
-                "/system/bin/sync; (/system/bin/svc power reboot >/dev/null 2>&1 &); sleep 1; /system/bin/setprop sys.powerctl reboot >/dev/null 2>&1; /system/bin/reboot >/dev/null 2>&1; reboot",
-                timeoutSec = 5L,
-            )
+            val kernelRootRebootScript = buildString {
+                append("/system/bin/sync; ")
+                append("setenforce 0 >/dev/null 2>&1; echo 0 > /sys/fs/selinux/enforce 2>/dev/null; ")
+                append("/system/bin/setprop sys.powerctl reboot >/dev/null 2>&1; ")
+                append("(/system/bin/svc power reboot >/dev/null 2>&1 &); ")
+                append("(/system/bin/am broadcast -a android.intent.action.REBOOT --ez nowait true >/dev/null 2>&1 &); ")
+                append("/system/bin/reboot >/dev/null 2>&1; reboot >/dev/null 2>&1; ")
+                append("sleep 1; ")
+                append("/system/bin/toybox reboot -f >/dev/null 2>&1; toybox reboot -f >/dev/null 2>&1; ")
+                append("/system/xbin/busybox reboot -f >/dev/null 2>&1; busybox reboot -f >/dev/null 2>&1; ")
+                append("sleep 1; ")
+                append("echo 1 > /proc/sys/kernel/sysrq 2>/dev/null; ")
+                append("echo s > /proc/sysrq-trigger 2>/dev/null; ")
+                append("echo u > /proc/sysrq-trigger 2>/dev/null; ")
+                append("echo b > /proc/sysrq-trigger 2>/dev/null")
+            }
+            AndroidApkInstaller.runRootShellCommand(kernelRootRebootScript, timeoutSec = 10L)
+            AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/setenforce", "0"), timeoutSec = 2L)
             AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/setprop", "sys.powerctl", "reboot"), timeoutSec = 2L)
+            AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/toybox", "reboot", "-f"), timeoutSec = 2L)
             AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/reboot"), timeoutSec = 2L)
             AndroidApkInstaller.runDirectRootExec(arrayOf("/system/bin/svc", "power", "reboot"), timeoutSec = 3L)
         }
-        runCatching { Thread.sleep(1_800L) }
+        runCatching { Thread.sleep(1_600L) }
 
-        // Tầng 3: Giao thức ADB phần cứng cục bộ `127.0.0.1:5555` (`OPEN("reboot:\0")`) cho TV Box mở sẵn Network ADB
-        if (LocalAdbRebootHelper.tryHardwareReboot(appCtx)) {
-            runCatching { Thread.sleep(2_800L) }
+        // Tầng 3: Dịch vụ phần cứng nhà sản xuất chip (Allwinner HL2.0 Z3 `SystemMix` / Amlogic `SystemControl` / `IPowerManager`)
+        if (tryVendorHardwareReboot(appCtx)) {
+            runCatching { Thread.sleep(2_000L) }
         }
 
-        // Tầng 4: PowerManager.reboot (nếu ROM cấp quyền hệ thống — không return sớm vì có ROM nuốt SecurityException)
+        // Tầng 4: Giao thức ADB phần cứng cục bộ `127.0.0.1:5555` / LAN IP (kèm bắt tay 3 bước `ADB_AUTH_RSAPUBLICKEY`)
+        if (LocalAdbRebootHelper.tryHardwareReboot(appCtx, allowInteractivePrompt = true)) {
+            runCatching { Thread.sleep(2_600L) }
+        }
+
+        // Tầng 5: PowerManager.reboot
         runCatching {
             val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
             pm?.reboot(null)
         }
-        runCatching { Thread.sleep(1_200L) }
+        runCatching { Thread.sleep(1_000L) }
 
-        // Tầng 5: Mở Menu nguồn hệ thống & chọn "Khởi động lại" qua AccessibilityService (không gọi exitProcess giả reboot)
+        // Tầng 6: Mở Menu nguồn hệ thống & chọn "Khởi động lại" qua AccessibilityService
+        tryEnableSelfAccessibilityViaSecureSettings(appCtx)
         val a11ySvc = TvRemoteAccessibilityService.instance
         if (a11ySvc != null) {
-            armAndTriggerAccessibilityPowerReboot(a11ySvc, appCtx)
+            if (armAndTriggerAccessibilityPowerReboot(a11ySvc, appCtx)) {
+                // Đợi tối đa 11 giây cho bảng nguồn Android TV hạ nguồn
+                runCatching { Thread.sleep(11_000L) }
+            }
         }
+
+        // Tầng 7 (Dự phòng cuối cùng nếu sau tất cả các tầng phần cứng máy vẫn chưa sập nguồn do Box khoá kín chưa bấm mở khoá):
+        // Tự tắt sạch tiến trình App và khởi động lạnh lại thẳng vào màn hình Chấm công để giải phóng treo đơ 100%!
+        scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 300L)
     }
 
     /**
@@ -403,7 +778,7 @@ object SystemRebootAndBootBridge {
             isDaemon = true
             start()
         }
-        return true to "Đang mở lại nhanh phần mềm Chấm công (sau 2 giây)..."
+        return true to "Đang tắt và mở lại nhanh phần mềm Chấm công (sau 2 giây)..."
     }
 
     private fun scheduleExactColdRestartNow(appCtx: Context, waitBeforeKillMs: Long) {
@@ -437,23 +812,19 @@ object SystemRebootAndBootBridge {
         exitProcess(0)
     }
 
-    /**
-     * Chạy 7 đợt kiểm tra liên hoàn suốt 30 giây đầu ngay khi TV Box vừa bật nguồn lên lại:
-     * đảm bảo dù Launcher gốc của TV Box khởi tạo chậm vẫn bị App chiếm lại toàn màn hình 100%.
-     */
     fun runPostBootForegroundBurst(context: Context, scope: CoroutineScope) {
         val appCtx = context.applicationContext
         val pkg = appCtx.packageName
         scope.launch(Dispatchers.IO) {
             val checkpointsMs = longArrayOf(0L, 2_000L, 2_500L, 3_500L, 5_000L, 7_000L, 10_000L)
-            val hasRoot = hasRootSu()
+            val hasRoot = hasRootSu(allowInteractiveGrant = false)
             for (waitMs in checkpointsMs) {
                 if (waitMs > 0L) delay(waitMs)
                 if (!TvAutoBootHelper.isAppInForeground()) {
                     TvAutoBootHelper.launchMainActivitySafe(appCtx)
                     if (hasRoot) {
                         AndroidApkInstaller.runRootShellCommand(
-                            "wm dismiss-keyguard >/dev/null 2>&1; am start -W -n $pkg/$MAIN_ACTIVITY_CLASS >/dev/null 2>&1",
+                            "setenforce 0 >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; am start -W -n $pkg/$MAIN_ACTIVITY_CLASS >/dev/null 2>&1",
                             timeoutSec = 4L,
                         )
                     }
@@ -467,7 +838,7 @@ object SystemRebootAndBootBridge {
         SystemClock.elapsedRealtime() < powerMenuRebootArmedUntilElapsedMs
 
     private fun armAndTriggerAccessibilityPowerReboot(service: AccessibilityService, appCtx: Context): Boolean {
-        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 12_000L
+        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 10_500L
         lastPowerMenuClickElapsedMs = 0L
         powerMenuClicksPerformed = 0
         mainHandler?.removeCallbacks(powerMenuPollRunnable)
@@ -476,10 +847,8 @@ object SystemRebootAndBootBridge {
         }.getOrDefault(false)
         if (opened) {
             mainHandler?.postDelayed(powerMenuPollRunnable, 240L)
-            // Sau 12s nếu ROM không có nút Khởi động lại trên bảng nguồn (hệ điều hành chưa tắt),
-            // đóng bảng nguồn gọn gàng và giữ nguyên App trực 24/7 (KHÔNG gọi exitProcess giả làm reboot).
             Thread {
-                runCatching { Thread.sleep(12_200L) }
+                runCatching { Thread.sleep(10_600L) }
                 val clicks = powerMenuClicksPerformed
                 powerMenuRebootArmedUntilElapsedMs = 0L
                 mainHandler?.removeCallbacks(powerMenuPollRunnable)

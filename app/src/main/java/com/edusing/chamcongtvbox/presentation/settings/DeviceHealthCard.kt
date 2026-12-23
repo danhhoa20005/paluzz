@@ -12,7 +12,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,17 +51,30 @@ internal fun DeviceHealthCard(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val cardScope = rememberCoroutineScope()
     var health by remember { mutableStateOf(readDeviceHealthInfo(context)) }
+    var fullUnlocked by remember {
+        mutableStateOf(com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context))
+    }
+    var powerLabel by remember {
+        mutableStateOf(com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context))
+    }
+    val unlockBusy by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBusyFlow.collectAsStateWithLifecycle()
+    val unlockBanner by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBannerFlow.collectAsStateWithLifecycle()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) health = readDeviceHealthInfo(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                health = readDeviceHealthInfo(context)
+                fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val allReady = health.ignoringBatteryOptimizations && health.canAutoOpenUiOnBoot
+    val allReady = health.ignoringBatteryOptimizations && health.canAutoOpenUiOnBoot && fullUnlocked
 
     TammiGlassPanel(modifier = modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -91,6 +109,65 @@ internal fun DeviceHealthCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+
+            HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
+            Text(
+                text = powerLabel,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (fullUnlocked) AppColors.GreenText else AppColors.Amber,
+            )
+            if (unlockBanner.isNotBlank()) {
+                Text(
+                    text = unlockBanner,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.TextSecondary,
+                )
+            }
+            if (!fullUnlocked) {
+                TvActionButton(
+                    text = if (unlockBusy) "Đang tự mở khóa quyền hệ thống..." else "Mở khóa toàn quyền TV Box (1 chạm)",
+                    containerColor = AppColors.Green,
+                    compact = true,
+                    enabled = !unlockBusy,
+                    onClick = {
+                        cardScope.launch {
+                            withContext(Dispatchers.IO) {
+                                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                                    context = context,
+                                    interactiveOnTv = true,
+                                )
+                            }
+                            health = readDeviceHealthInfo(context)
+                            fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                TammiOutlinedButton(
+                    text = if (unlockBusy) "Đang nạp lại quyền..." else "Nạp lại toàn quyền Nguồn + Tự cập nhật + 24/7",
+                    contentColor = AppColors.Green,
+                    compact = true,
+                    enabled = !unlockBusy,
+                    onClick = {
+                        cardScope.launch {
+                            withContext(Dispatchers.IO) {
+                                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                                    context = context,
+                                    interactiveOnTv = true,
+                                )
+                            }
+                            health = readDeviceHealthInfo(context)
+                            fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             if (!health.ignoringBatteryOptimizations) {

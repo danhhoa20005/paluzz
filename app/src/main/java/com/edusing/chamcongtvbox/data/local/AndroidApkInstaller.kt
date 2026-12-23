@@ -5,7 +5,6 @@ import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -13,18 +12,22 @@ import androidx.core.content.FileProvider
 import com.edusing.chamcongtvbox.domain.model.UpdateInstallMode
 import com.edusing.chamcongtvbox.domain.repository.ApkInstallOutcome
 import com.edusing.chamcongtvbox.service.BootReceiver
+import com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge
 import com.edusing.chamcongtvbox.service.remote.SelfOtaAutoConfirmer
 import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Bộ cài đặt APK thông minh 3 tầng cho mọi dòng Android TV Box (7–15) & Điện thoại:
- * 1. **Device Owner (`PackageInstaller` API chuẩn Google)**: tự cài đè 100% âm thầm, không cần màn hình hay Root.
- * 2. **Root (`su -c pm install -r`)**: tự cài đè 100% âm thầm trên các dòng TV Box Trung Quốc có sẵn quyền `su`.
- * 3. **Hộp thoại chuẩn (`FileProvider`)**: bật sẵn màn hình xác nhận 1 chạm trên máy cá nhân / Box chưa cấp Device Owner.
+ * Bộ cài đặt APK & Cầu nối Root đa giao thức cho mọi dòng Android TV Box (Allwinner HL2.0 Z3, Rockchip, Amlogic, Magisk, SuperSU, KernelSU, APatch):
+ * 1. **Device Owner (`PackageInstaller` API chuẩn Google)**: tự cài đè 100% âm thầm.
+ * 2. **Root đa tầng (`su -c`, `su 0 /system/bin/sh` qua `stdin` không cờ `-c`, mở rộng `PATH`, bỏ qua lỗi SELinux `File.exists()` + `setenforce 0`)**:
+ *    tự cài đè 100% âm thầm không hiện hộp thoại "Cập nhật / Hủy".
+ * 3. **Android 12+ Self-Updater / Trợ năng tự xác nhận (`SelfOtaAutoConfirmer`)**.
  */
 class AndroidApkInstaller(
     context: Context,
@@ -73,10 +76,9 @@ class AndroidApkInstaller(
             if (ok) return@withContext ApkInstallOutcome(true, "Đang tự cài bản cập nhật âm thầm (Device Owner)...", silentStarted = true)
         }
 
-        // Tầng 2: Tự cài âm thầm qua Root `su` (TV Box AOSP)
-        if (hasRootSuBinary()) {
-            val rootOk = installViaRootSu(apkFile)
-            if (rootOk) return@withContext ApkInstallOutcome(true, "Đã cài đè âm thầm thành công (Root) — ứng dụng sẽ tự mở lại.", silentStarted = true)
+        // Tầng 2: Tự cài âm thầm qua Root `su` / Vendor Root (không chặn bởi probe cũ, thử trực tiếp 1 lần!)
+        if (installViaRootSu(apkFile)) {
+            return@withContext ApkInstallOutcome(true, "Đã cài đè âm thầm thành công (Root) — ứng dụng sẽ tự mở lại.", silentStarted = true)
         }
 
         // Tầng 3: Android 12+ Unattended Self-Update hoặc Tầng 4: Tự xác nhận qua Trợ năng (AccessibilityService)
@@ -95,11 +97,10 @@ class AndroidApkInstaller(
         if (!allowInteractiveFallback) {
             return@withContext ApkInstallOutcome(
                 false,
-                "Đã tải sẵn bản mới — cần bật Trợ năng điều khiển từ xa 1 lần hoặc bấm Cài đặt để tự cài không chạm.",
+                "Đã tải sẵn bản mới — bấm 'Mở khóa toàn quyền TV Box (1 chạm)' trên màn hình để tự cập nhật ngầm vĩnh viễn.",
             )
         }
 
-        // Tầng dự phòng: Mở trình cài đặt hệ thống (vẫn bật sẵn SelfOtaAutoConfirmer nếu Trợ năng vừa được kích hoạt)
         if (!canInstallUnknownSources()) {
             openUnknownSourcesSettings()
             return@withContext ApkInstallOutcome(
@@ -176,13 +177,20 @@ class AndroidApkInstaller(
         val pkg = appContext.packageName
         val safePath = apkFile.absolutePath.replace("'", "'\\''")
         val cmd = buildString {
+            append("setenforce 0 >/dev/null 2>&1; echo 0 > /sys/fs/selinux/enforce 2>/dev/null; ")
             append("cp '$safePath' /data/local/tmp/chamcong_ota.apk && ")
             append("chmod 644 /data/local/tmp/chamcong_ota.apk && ")
-            append("(nohup sh -c \"sleep 4; monkey -p $pkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || am start -n $pkg/.presentation.MainActivity >/dev/null 2>&1\" >/dev/null 2>&1 &) && ")
+            append("(nohup /system/bin/sh -c \"sleep 4; monkey -p $pkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || am start -n $pkg/.presentation.MainActivity >/dev/null 2>&1\" >/dev/null 2>&1 &) && ")
             append("(pm install -r -g -d /data/local/tmp/chamcong_ota.apk || pm install -r -g /data/local/tmp/chamcong_ota.apk || cmd package install -r -g /data/local/tmp/chamcong_ota.apk) && ")
             append("rm -f /data/local/tmp/chamcong_ota.apk")
         }
-        runRootShellCommand(cmd, timeoutSec = 90L)
+        val ok = runRootShellCommand(cmd, timeoutSec = 90L)
+        if (ok) {
+            cachedRootSuConfirmed = true
+            true
+        } else {
+            SystemRebootAndBootBridge.tryVendorRootShell(cmd)
+        }
     }.getOrDefault(false)
 
     private fun launchInteractiveInstallIntent(apkFile: File): Boolean = runCatching {
@@ -195,69 +203,179 @@ class AndroidApkInstaller(
         true
     }.getOrDefault(false)
 
-    private fun hasRootSuBinary(): Boolean = probeRootSuAvailable()
+    private fun hasRootSuBinary(): Boolean = probeRootSuAvailable(allowInteractiveGrant = false)
 
     companion object {
         const val ACTION_PACKAGE_INSTALL_STATUS = "com.edusing.chamcongtvbox.ACTION_PACKAGE_INSTALL_STATUS"
-        private val SU_CANDIDATES = listOf(
+        private const val ENRICHED_ROOT_PATH =
+            "/sbin:/debug_ramdisk:/su/bin:/su/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/data/adb:/magisk/.core/bin:/system/xbin:/system/bin:/vendor/xbin:/vendor/bin:/product/bin:/product/xbin:/system_ext/bin:/system_ext/xbin:/odm/bin"
+
+        /**
+         * Danh sách đầy đủ mọi đường dẫn `su` / `rootshell` trên Android TV Box (Allwinner HL2.0 Z3, Rockchip, Amlogic, Magisk SAR `/debug_ramdisk/su`, KernelSU, APatch, SuperSU).
+         * Lưu ý: KHÔNG lọc trước bằng `File(path).exists()` vì SELinux trên Android 10–14 chặn `stat/getattr` của `untrusted_app` dù vẫn cho phép `execve()`!
+         */
+        internal val SU_CANDIDATES = listOf(
+            "su",
             "/system/xbin/su",
             "/system/bin/su",
             "/sbin/su",
+            "/debug_ramdisk/su",
+            "/su/bin/su",
+            "/su/xbin/su",
             "/vendor/bin/su",
             "/vendor/xbin/su",
+            "/data/adb/ksu/bin/su",
+            "/data/adb/ap/bin/su",
+            "/data/adb/magisk/su",
+            "/data/adb/su",
+            "/magisk/.core/bin/su",
             "/product/bin/su",
+            "/product/xbin/su",
             "/system_ext/bin/su",
             "/system_ext/xbin/su",
             "/odm/bin/su",
-            "/su/bin/su",
-            "/system/su/bin/su",
+            "/oem/bin/su",
+            "/dev/su",
             "/system/xbin/su0",
+            "/system/bin/su0",
+            "/vendor/xbin/su0",
+            "/system/xbin/rootshell",
+            "/system/bin/rootshell",
+            "/vendor/bin/rootshell",
             "/system/xbin/daemonsu",
             "/system/bin/.ext/.su",
-            "su",
+            "/system/xbin/bstk/su",
+            "/system/xbin/ku.sud",
         )
 
         @Volatile
-        private var cachedRootSuConfirmed: Boolean = false
+        internal var cachedRootSuConfirmed: Boolean = false
+
+        private data class WorkingRootMethod(val suBin: String, val style: Int)
+
+        private val cachedMethodRef = AtomicReference<WorkingRootMethod?>(null)
+
+        private fun shSingleQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+        private fun buildInvocationForStyle(suBin: String, style: Int, script: String): Pair<Array<String>, String?> = when (style) {
+            // Style 0: Magisk / SuperSU / KernelSU / APatch chuẩn nhất (`su -c "<script>"` — đặt ĐẦU TIÊN để không bị lỗi getopt như `su 0 sh -c`)
+            0 -> arrayOf(suBin, "-c", script) to null
+            // Style 1: AOSP `su.c` / `su.cpp` & Allwinner `HL2.0 Z3` (`su 0 /system/bin/sh` truyền lệnh qua `stdin` — KHÔNG CÓ bất kỳ cờ `-c` nào trong argv!)
+            1 -> arrayOf(suBin, "0", "/system/bin/sh") to "export PATH=$ENRICHED_ROOT_PATH:\$PATH\n$script\nexit \$?\n"
+            // Style 2: Toybox / Busybox `su` (`su root /system/bin/sh` qua `stdin` — tránh lỗi `getpwnam("0")`)
+            2 -> arrayOf(suBin, "root", "/system/bin/sh") to "export PATH=$ENRICHED_ROOT_PATH:\$PATH\n$script\nexit \$?\n"
+            // Style 3: Qua `/system/bin/sh` mở rộng PATH (vượt qua lỗi Java `ProcessImpl` chặn `stat()` trên `/sbin` / `/debug_ramdisk`)
+            3 -> arrayOf(
+                "/system/bin/sh",
+                "-c",
+                "export PATH=$ENRICHED_ROOT_PATH:\$PATH; ${if (suBin == "su") "su" else shSingleQuote(suBin)} -c ${shSingleQuote(script)}",
+            ) to null
+            // Style 4: Interactive `su` thuần không tham số nhận lệnh qua `stdin`
+            4 -> arrayOf(suBin) to "export PATH=$ENRICHED_ROOT_PATH:\$PATH\n$script\nexit \$?\n"
+            // Style 5: AOSP cổ điển `su 0 /system/bin/sh -c`
+            else -> arrayOf(suBin, "0", "/system/bin/sh", "-c", script) to null
+        }
+
+        private fun execSingleAttempt(
+            cmdArr: Array<String>,
+            stdinPayload: String?,
+            timeoutMs: Long,
+            requireOutputToken: String?,
+        ): Pair<Boolean, Boolean> {
+            // Pair<succeeded, timedOutWhileAlive>
+            var proc: Process? = null
+            try {
+                proc = ProcessBuilder(*cmdArr).redirectErrorStream(true).start()
+                if (stdinPayload != null) {
+                    runCatching {
+                        proc.outputStream.use { out ->
+                            out.write(stdinPayload.toByteArray(Charsets.UTF_8))
+                            out.flush()
+                        }
+                    }
+                } else {
+                    runCatching { proc.outputStream.close() }
+                }
+
+                val outBuf = StringBuilder()
+                val readerThread = Thread({
+                    runCatching {
+                        proc.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
+                            val ch = CharArray(512)
+                            while (true) {
+                                val n = r.read(ch)
+                                if (n <= 0) break
+                                if (outBuf.length < 16_384) {
+                                    outBuf.append(ch, 0, n)
+                                }
+                            }
+                        }
+                    }
+                }, "Root-Stdout-Drain").apply {
+                    isDaemon = true
+                    start()
+                }
+
+                val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+                if (!finished) {
+                    runCatching { proc.destroyForcibly() }
+                    return false to true
+                }
+                runCatching { readerThread.join(350L) }
+                val code = proc.exitValue()
+                val text = outBuf.toString()
+                if (requireOutputToken != null) {
+                    return text.contains(requireOutputToken) to false
+                }
+                return (code == 0) to false
+            } catch (_: Throwable) {
+                runCatching { proc?.destroyForcibly() }
+                return false to false
+            } finally {
+                runCatching { proc?.destroy() }
+            }
+        }
 
         internal fun runRootShellCommand(
             script: String,
             timeoutSec: Long = 10L,
             requireOutputToken: String? = null,
         ): Boolean {
+            val timeoutMs = (timeoutSec.coerceAtLeast(1L)) * 1_000L
+
+            // 1. Ưu tiên phương thức Root đã xác nhận thành công trước đó (< 20ms)
+            val cached = cachedMethodRef.get()
+            if (cached != null) {
+                val (cmdArr, stdin) = buildInvocationForStyle(cached.suBin, cached.style, script)
+                if (execSingleAttempt(cmdArr, stdin, timeoutMs, requireOutputToken).first) {
+                    cachedRootSuConfirmed = true
+                    return true
+                }
+            }
+
+            // 2. Quét toàn diện các đường dẫn `su` và 6 kiểu gọi
+            val stylesToTry = intArrayOf(0, 1, 2, 3, 4, 5)
+            var hangCount = 0
             for (suBin in SU_CANDIDATES) {
-                if (suBin.startsWith("/") && !runCatching { File(suBin).exists() }.getOrDefault(false)) continue
-                val invocations = listOf<Pair<Array<String>, String?>>(
-                    arrayOf(suBin, "0", "/system/bin/sh", "-c", script) to null,
-                    arrayOf(suBin, "root", "/system/bin/sh", "-c", script) to null,
-                    arrayOf(suBin, "-c", script) to null,
-                    arrayOf(suBin, "0", "sh", "-c", script) to null,
-                    arrayOf(suBin) to "$script\nexit\n",
-                )
-                for ((cmdArr, stdinPayload) in invocations) {
-                    var proc: Process? = null
-                    try {
-                        proc = Runtime.getRuntime().exec(cmdArr)
-                        if (stdinPayload != null) {
-                            proc.outputStream.use { out ->
-                                out.write(stdinPayload.toByteArray(Charsets.UTF_8))
-                                out.flush()
-                            }
-                        } else {
-                            runCatching { proc.outputStream.close() }
-                        }
-                        val finished = proc.waitFor(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)
-                        if (!finished) {
-                            proc.destroyForcibly()
-                            continue
-                        }
-                        if (proc.exitValue() == 0) {
-                            if (requireOutputToken == null) return true
-                            val stdout = runCatching { proc.inputStream.bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
-                            if (stdout.contains(requireOutputToken)) return true
-                        }
-                    } catch (_: Throwable) {
-                        runCatching { proc?.destroyForcibly() }
+                for (style in stylesToTry) {
+                    if (style == 3 && suBin != "su") continue
+                    val (cmdArr, stdin) = buildInvocationForStyle(suBin, style, script)
+                    val perAttemptMs = if (suBin == "su" || suBin == "/system/xbin/su" || suBin == "/system/bin/su" || suBin == "/sbin/su" || suBin == "/debug_ramdisk/su") {
+                        timeoutMs
+                    } else {
+                        timeoutMs.coerceAtMost(2_500L)
+                    }
+                    val (ok, timedOut) = execSingleAttempt(cmdArr, stdin, perAttemptMs, requireOutputToken)
+                    if (ok) {
+                        cachedMethodRef.set(WorkingRootMethod(suBin, style))
+                        cachedRootSuConfirmed = true
+                        return true
+                    }
+                    if (timedOut) {
+                        hangCount++
+                        // Nếu tiến trình su đang chờ hộp thoại Grant trên TV mà hết giờ, không lặp treo 30 lần liên tiếp ở chế độ chạy nền
+                        if (timeoutSec <= 5L && hangCount >= 2) return false
+                        break
                     }
                 }
             }
@@ -269,84 +387,59 @@ class AndroidApkInstaller(
             timeoutSec: Long = 3L,
         ): Boolean {
             if (directArgs.isEmpty()) return false
-            for (suBin in SU_CANDIDATES) {
-                if (suBin.startsWith("/") && !runCatching { File(suBin).exists() }.getOrDefault(false)) continue
-                for (prefix in listOf(arrayOf(suBin, "0"), arrayOf(suBin, "root"), arrayOf(suBin))) {
-                    var proc: Process? = null
-                    try {
-                        proc = Runtime.getRuntime().exec(prefix + directArgs)
-                        runCatching { proc.outputStream.close() }
-                        val finished = proc.waitFor(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)
-                        if (!finished) {
-                            proc.destroyForcibly()
-                            continue
-                        }
-                        if (proc.exitValue() == 0) return true
-                    } catch (_: Throwable) {
-                        runCatching { proc?.destroyForcibly() }
+            val timeoutMs = (timeoutSec.coerceAtLeast(1L)) * 1_000L
+            val cached = cachedMethodRef.get()
+            val orderedBins = if (cached != null) {
+                listOf(cached.suBin) + SU_CANDIDATES.filter { it != cached.suBin }
+            } else {
+                SU_CANDIDATES
+            }
+            val cmdLine = directArgs.joinToString(" ") { shSingleQuote(it) }
+            for (suBin in orderedBins) {
+                val attempts = listOf(
+                    arrayOf(suBin, "-c", cmdLine),
+                    arrayOf(suBin, "0") + directArgs,
+                    arrayOf(suBin, "root") + directArgs,
+                    arrayOf(suBin) + directArgs,
+                )
+                for (arr in attempts) {
+                    val (ok, timedOut) = execSingleAttempt(arr, null, timeoutMs.coerceAtMost(2_500L), null)
+                    if (ok) {
+                        cachedRootSuConfirmed = true
+                        return true
                     }
+                    if (timedOut) break
                 }
             }
             return false
         }
 
-        internal fun probeRootSuAvailable(): Boolean {
+        internal fun probeRootSuAvailable(allowInteractiveGrant: Boolean = false): Boolean {
             if (cachedRootSuConfirmed) return true
-            val hasCandidate = SU_CANDIDATES.any { it == "su" || runCatching { File(it).exists() }.getOrDefault(false) }
-            if (!hasCandidate) return false
-            val ok = runRootShellCommand("/system/bin/id || id", timeoutSec = 3L, requireOutputToken = "uid=0")
-            if (ok) cachedRootSuConfirmed = true
-            return ok
+            val waitSec = if (allowInteractiveGrant) 18L else 4L
+            val ok = runRootShellCommand("/system/bin/id || id", timeoutSec = waitSec, requireOutputToken = "uid=0")
+            if (ok) {
+                cachedRootSuConfirmed = true
+                return true
+            }
+            if (SystemRebootAndBootBridge.hasVendorRootService()) {
+                cachedRootSuConfirmed = true
+                return true
+            }
+            return false
         }
 
         /**
-         * Tự động cấp ngầm trọn bộ quyền cài đặt OTA & Trợ năng trên các dòng Android TV Box có Root (kể cả AOSP `su 0` Rockchip/Allwinner/Amlogic)
-         * để cập nhật từ GitHub 100% không hiện bảng "Cập nhật / Hủy".
+         * Tự động mở khóa toàn bộ quyền hệ thống ngay khi mở App trên TV Box đã Root / mở ADB nội bộ.
          */
         fun autoProvisionZeroTouchPermissionsAsync(context: Context) {
             val appCtx = context.applicationContext
             Thread({
                 runCatching {
-                    if (!probeRootSuAvailable()) return@Thread
-                    val pkg = appCtx.packageName
-                    val ownA11y = "$pkg/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
-                    val siblingCardPkg = "com.example.cardreader"
-                    val siblingCardInstalled = runCatching { appCtx.packageManager.getPackageInfo(siblingCardPkg, 0) != null }.getOrDefault(false)
-                    val siblingA11y = "$siblingCardPkg/com.example.cardreader.CardReaderAccessibilityService"
-
-                    val curServices = runCatching {
-                        Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-                    }.getOrDefault("")
-                    val parts = curServices.split(':').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
-                    if (parts.none { it.equals(ownA11y, ignoreCase = true) }) parts.add(ownA11y)
-                    if (siblingCardInstalled && parts.none { it.equals(siblingA11y, ignoreCase = true) }) parts.add(siblingA11y)
-                    val nextServices = parts.joinToString(":")
-
-                    val cmds = buildString {
-                        append("dpm set-device-owner $pkg/.service.TvDeviceAdminReceiver >/dev/null 2>&1; ")
-                        append("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; ")
-                        append("appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
-                        append("appops set $pkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
-                        append("appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
-                        if (siblingCardInstalled) {
-                            append("dumpsys deviceidle whitelist +$siblingCardPkg >/dev/null 2>&1; ")
-                            append("appops set $siblingCardPkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; ")
-                            append("appops set $siblingCardPkg REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; ")
-                            append("appops set $siblingCardPkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; ")
-                        }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            append("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; ")
-                        }
-                        append("settings put secure enabled_accessibility_services '$nextServices' >/dev/null 2>&1; ")
-                        append("settings put secure accessibility_enabled 1 >/dev/null 2>&1; ")
-                        append("settings put secure screensaver_enabled 0 >/dev/null 2>&1; ")
-                        append("settings put global hdmi_control_auto_device_off_enabled 0 >/dev/null 2>&1; ")
-                        append("settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1; ")
-                        append("settings put global window_animation_scale 0 >/dev/null 2>&1; ")
-                        append("settings put global transition_animation_scale 0 >/dev/null 2>&1; ")
-                        append("settings put global animator_duration_scale 0 >/dev/null 2>&1")
-                    }
-                    runRootShellCommand(cmds, timeoutSec = 8L)
+                    SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                        context = appCtx,
+                        interactiveOnTv = false,
+                    )
                 }
             }, "Paluzz-ZeroTouchProvision").apply { isDaemon = true }.start()
         }

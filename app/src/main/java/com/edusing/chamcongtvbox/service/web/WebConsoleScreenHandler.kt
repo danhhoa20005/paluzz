@@ -47,10 +47,12 @@ internal class AndroidRemoteScreenGateway(
     override suspend fun sendText(text: String, replace: Boolean, submitEnter: Boolean) = controller.sendText(text, replace, submitEnter)
 
     override fun handleSystemAction(action: String): Pair<Boolean, String> = when (action.lowercase()) {
-        "open_accessibility" -> {
+        "unlock_system_permissions", "open_accessibility" -> {
             controller.wakeScreen()
-            val ok = TvRemoteAccessibilityService.openSettings(context)
-            ok to (if (ok) "Đã mở Cài đặt Trợ năng trên TV Box — hãy bật 'Điều khiển màn hình TV Box từ xa (LAN)'" else "Không mở được trang Trợ năng trên ROM này")
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                context = context,
+                interactiveOnTv = true,
+            )
         }
         "request_projection" -> {
             controller.wakeScreen()

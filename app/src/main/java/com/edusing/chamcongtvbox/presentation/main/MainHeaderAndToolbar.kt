@@ -21,6 +21,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +106,26 @@ internal fun GatewayHeroPanel(
     onOpenKiosk: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val heroScope = androidx.compose.runtime.rememberCoroutineScope()
+    var fullPowerUnlocked by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+        )
+    }
+    val unlockBusy by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBusyFlow.collectAsStateWithLifecycle()
+    val unlockBanner by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBannerFlow.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                fullPowerUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
     val reducedMotion = rememberReducedMotion()
     val isWifiOff = state.wifiHardwareDisabled
     val isLanLost = !state.hasLanOrWifi && !isWifiOff
@@ -188,6 +213,52 @@ internal fun GatewayHeroPanel(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         TvActionButton(ctaText, ctaBgColor, ctaAction, Modifier.weight(1f), enabled = ctaEnabled)
                         TammiOutlinedButton("Kiosk", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
+                    }
+                }
+            }
+        }
+        if (!fullPowerUnlocked || unlockBusy || unlockBanner.isNotBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (fullPowerUnlocked) AppColors.GreenSoft else AppColors.Amber.copy(alpha = 0.10f))
+                    .padding(horizontal = if (ui.isCompact) TammiSpacing.lg else TammiSpacing.xxl, vertical = TammiSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md),
+                ) {
+                    Text(
+                        text = unlockBanner.ifBlank {
+                            "Bấm 1 lần ngay trên TV để mở khóa Khởi động lại nguồn từ xa + Tự cập nhật ngầm 100% + Vào thẳng App 24/7"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (fullPowerUnlocked) AppColors.GreenText else AppColors.Text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!fullPowerUnlocked || unlockBusy) {
+                        TvActionButton(
+                            text = if (unlockBusy) "Đang mở khóa..." else "Mở khóa toàn quyền (1 chạm)",
+                            containerColor = AppColors.Green,
+                            compact = true,
+                            enabled = !unlockBusy,
+                            onClick = {
+                                heroScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                                            context = context,
+                                            interactiveOnTv = true,
+                                        )
+                                    }
+                                    fullPowerUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                                }
+                            },
+                        )
                     }
                 }
             }

@@ -1325,12 +1325,12 @@ internal class PaluzzCentralClient(
                     appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "reset_peripherals", "factory_reset_app" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "reset_peripherals", "factory_reset_app" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1634,7 +1634,7 @@ internal class PaluzzCentralClient(
                 res
             }
 
-            "bring_to_front", "open_app", "open_settings", "open_wifi", "open_network", "open_accessibility", "wake_screen", "request_projection", "stop_projection" -> {
+            "bring_to_front", "open_app", "open_settings", "open_wifi", "open_network", "open_accessibility", "unlock_system_permissions", "wake_screen", "request_projection", "stop_projection" -> {
                 val gateway = screenGatewayProvider() ?: return false to "Cổng hệ thống TV chưa sẵn sàng."
                 val mapped = if (action == "bring_to_front") "open_app" else action
                 val res = gateway.handleSystemAction(mapped)

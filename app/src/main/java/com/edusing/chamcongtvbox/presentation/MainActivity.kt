@@ -166,7 +166,15 @@ class MainActivity : ComponentActivity() {
             StartupPermissionType.AUTO_LAUNCH_ON_BOOT -> StartupPermissionsHelper.openAutoLaunchSettings(this)
             StartupPermissionType.BATTERY_UNRESTRICTED -> StartupPermissionsHelper.openBatteryOptimizationSettings(this)
             StartupPermissionType.INSTALL_UPDATES -> StartupPermissionsHelper.openInstallUnknownAppsSettings(this)
-            StartupPermissionType.REMOTE_ACCESSIBILITY -> TvRemoteAccessibilityService.openSettings(this)
+            StartupPermissionType.REMOTE_ACCESSIBILITY -> {
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                        context = this@MainActivity,
+                        interactiveOnTv = true,
+                    )
+                    refreshStartupPermissions()
+                }
+            }
             StartupPermissionType.NOTIFICATIONS -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     if (StartupPermissionsHelper.shouldOpenNotificationSettingsDirectly(this, notificationRequestedOnce)) {

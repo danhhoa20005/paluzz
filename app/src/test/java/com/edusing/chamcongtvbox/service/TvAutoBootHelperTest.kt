@@ -107,5 +107,56 @@ class TvAutoBootHelperTest {
             update(msgBytes)
         }
         assertTrue(verifier.verify(sigBytes))
+
+        // Kiểm chứng v3.1.0: Mã hóa khóa RSA công khai chuẩn 524-byte libcrypto_utils AOSP cho ADB_AUTH_RSAPUBLICKEY & adb_keys
+        val rsaPub = kp.public as java.security.interfaces.RSAPublicKey
+        val pubBytes = LocalAdbRebootHelper.encodeAndroidRsaPublicKeyBytes(rsaPub)
+        org.junit.Assert.assertEquals(524, pubBytes.size)
+        val leBuf = java.nio.ByteBuffer.wrap(pubBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        org.junit.Assert.assertEquals(64, leBuf.getInt(0))
+        org.junit.Assert.assertEquals(rsaPub.publicExponent.toInt(), leBuf.getInt(520))
+        val pubLine = LocalAdbRebootHelper.encodeAndroidRsaPublicKeyLine(rsaPub, "chamcong@tvbox")
+        assertTrue(pubLine.endsWith(" chamcong@tvbox"))
+        org.junit.Assert.assertEquals(524, java.util.Base64.getDecoder().decode(pubLine.substringBefore(' ')).size)
+    }
+
+    @Test
+    fun oneClickUnlockScript_andRootCandidates_coverAllThreeTvBoxPermissionGroups() {
+        val suPaths = com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.SU_CANDIDATES
+        assertTrue(suPaths.contains("/debug_ramdisk/su"))
+        assertTrue(suPaths.contains("/sbin/su"))
+        assertTrue(suPaths.contains("/system/xbin/su"))
+        assertTrue(suPaths.contains("/data/adb/ksu/bin/su"))
+        assertTrue(suPaths.contains("/data/adb/ap/bin/su"))
+        assertTrue(suPaths.contains("/system/xbin/rootshell"))
+
+        val script = SystemRebootAndBootBridge.composeTvBoxUnlockShellScript(
+            pkg = "com.edusing.chamcongtvbox",
+            ownA11y = "com.edusing.chamcongtvbox/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService",
+            deviceAdminClass = ".service.TvDeviceAdminReceiver",
+            homeAliasClass = "com.edusing.chamcongtvbox.TvHomeLauncherAlias",
+            siblingPkg = "com.example.cardreader",
+            siblingA11y = "com.example.cardreader/com.example.cardreader.CardReaderAccessibilityService",
+            currentServices = "com.other/com.other.A11y",
+            adbPubLine = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo= chamcong@tvbox",
+            sdkInt = Build.VERSION_CODES.TIRAMISU,
+        )
+        // Nhóm 1: Quyền nguồn & khởi động lại phần cứng từ xa (SELinux + Device Owner + ADB 5555 + Trợ năng)
+        assertTrue(script.contains("setenforce 0"))
+        assertTrue(script.contains("/data/misc/adb/adb_keys"))
+        assertTrue(script.contains("persist.adb.tcp.port 5555"))
+        assertTrue(script.contains("dpm set-device-owner com.edusing.chamcongtvbox/.service.TvDeviceAdminReceiver"))
+        assertTrue(script.contains("WRITE_SECURE_SETTINGS"))
+        assertTrue(script.contains("enabled_accessibility_services 'com.other/com.other.A11y:com.edusing.chamcongtvbox/com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService:com.example.cardreader/com.example.cardreader.CardReaderAccessibilityService'"))
+        // Nhóm 2: Tự cập nhật phiên bản mới ngầm 100%
+        assertTrue(script.contains("REQUEST_INSTALL_PACKAGES allow"))
+        assertTrue(script.contains("SYSTEM_ALERT_WINDOW allow"))
+        assertTrue(script.contains("deviceidle whitelist +com.edusing.chamcongtvbox"))
+        // Nhóm 3: Tắt ngủ Wi-Fi/HDMI & ép vào thẳng màn hình Chấm công khi bật điện
+        assertTrue(script.contains("set-home-activity com.edusing.chamcongtvbox/com.edusing.chamcongtvbox.TvHomeLauncherAlias"))
+        assertTrue(script.contains("stay_on_while_plugged_in 7"))
+        assertTrue(script.contains("wifi_sleep_policy 2"))
+        assertTrue(script.contains("hdmi_control_auto_device_off_enabled 0"))
+        assertTrue(script.contains("screensaver_enabled 0"))
     }
 }
