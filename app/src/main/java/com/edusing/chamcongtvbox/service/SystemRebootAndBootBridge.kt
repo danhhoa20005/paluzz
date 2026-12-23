@@ -59,8 +59,17 @@ object SystemRebootAndBootBridge {
     private const val KEY_FORCE_DIRECT_OPEN = "force_direct_open_after_boot"
     private const val KEY_LOCK_SYSTEM_HOME = "lock_system_home_after_boot"
     private const val KEY_REQUESTED_AT_MS = "requested_at_epoch_ms"
+    private const val KEY_FIRST_INSTALL_A11Y_OPENED = "first_install_a11y_opened_once"
     private const val TV_HOME_ALIAS_CLASS = "com.edusing.chamcongtvbox.TvHomeLauncherAlias"
     private const val MAIN_ACTIVITY_CLASS = "com.edusing.chamcongtvbox.presentation.MainActivity"
+
+    private val unlockMutex = Any()
+
+    @Volatile
+    private var foregroundAutoUnlockDone: Boolean = false
+
+    private val _fullUnlockedFlow = MutableStateFlow(false)
+    val fullUnlockedFlow: StateFlow<Boolean> = _fullUnlockedFlow.asStateFlow()
 
     @Volatile
     private var powerMenuRebootArmedUntilElapsedMs: Long = 0L
@@ -367,12 +376,16 @@ object SystemRebootAndBootBridge {
 
     fun isFullRemotePowerAndOtaUnlocked(context: Context): Boolean {
         val appCtx = context.applicationContext
-        if (isDeviceOwner(appCtx)) return true
-        if (AndroidApkInstaller.cachedRootSuConfirmed) return true
-        if (TvRemoteAccessibilityService.isEnabled(appCtx)) return true
-        if (hasWriteSecureSettingsPermission(appCtx) && tryEnableSelfAccessibilityViaSecureSettings(appCtx)) return true
-        if (LocalAdbRebootHelper.isPortOpen(timeoutMs = 120)) return true
-        return false
+        val unlocked = when {
+            isDeviceOwner(appCtx) -> true
+            AndroidApkInstaller.cachedRootSuConfirmed -> true
+            TvRemoteAccessibilityService.isEnabled(appCtx) -> true
+            hasWriteSecureSettingsPermission(appCtx) && tryEnableSelfAccessibilityViaSecureSettings(appCtx) -> true
+            LocalAdbRebootHelper.isPortOpen(timeoutMs = 120) -> true
+            else -> false
+        }
+        _fullUnlockedFlow.value = unlocked
+        return unlocked
     }
 
     fun detectRebootCapabilityMode(context: Context): String {
@@ -493,24 +506,55 @@ object SystemRebootAndBootBridge {
     }
 
     /**
-     * **Nút 1 chạm ngay trong App ("Mở khóa toàn quyền TV Box")**:
-     * Tự động chạy trọn bộ lệnh của file `Cai_Dat_TVBox_1_Lan_Vinh_Vien` ngay trên chính TV Box qua Root / SystemMix / ADB 5555 / SecureSettings.
-     * Nếu máy hoàn toàn chưa Root và chưa bật ADB, tự mở thẳng trang Trợ năng trên TV để gạt 1 công tắc là xong!
+     * Tự động kích hoạt mở khóa toàn quyền 100% ngay khi vừa cài đặt / cập nhật OTA / mở màn hình App:
+     * - Không cần bấm bất kỳ nút nào trên màn hình TV.
+     * - Chạy sau khi Activity đã lên Foreground để nếu Box dùng Magisk/SuperSU hoặc ADB có hộp thoại xin quyền lần đầu,
+     *   hệ thống Android cho phép hiển thị bảng xác nhận ngay lập tức (chờ 18s).
+     * - Chỉ tự mở trang Trợ năng đúng 1 lần duy nhất lúc mới cài đặt lần đầu (chưa đăng nhập) trên máy hoàn toàn chưa Root & tắt ADB.
+     */
+    fun autoUnlockOnInstallOrForeground(
+        context: Context,
+        isFirstInstallUnconfigured: Boolean,
+    ) {
+        val appCtx = context.applicationContext
+        if (isFullRemotePowerAndOtaUnlocked(appCtx)) return
+        if (foregroundAutoUnlockDone) return
+        foregroundAutoUnlockDone = true
+
+        val prefs = protectedContext(appCtx).getSharedPreferences(DIRECT_BOOT_PREFS, Context.MODE_PRIVATE)
+        val alreadyOpenedA11yOnce = prefs.getBoolean(KEY_FIRST_INSTALL_A11Y_OPENED, false)
+        val shouldOpenA11yIfNoRootOrAdb = isFirstInstallUnconfigured && !alreadyOpenedA11yOnce
+
+        val (ok, _) = unlockAllTvBoxPermissionsOneClick(
+            context = appCtx,
+            interactiveOnTv = true,
+            openAccessibilityOnFail = shouldOpenA11yIfNoRootOrAdb,
+            showProgressBanner = false,
+        )
+        if (!ok && shouldOpenA11yIfNoRootOrAdb) {
+            prefs.edit().putBoolean(KEY_FIRST_INSTALL_A11Y_OPENED, true).apply()
+        }
+    }
+
+    /**
+     * Thực thi trọn bộ lệnh của `Cai_Dat_TVBox_1_Lan_Vinh_Vien` ngay trên chính TV Box qua Root / SystemMix / ADB 5555 / SecureSettings.
      */
     fun unlockAllTvBoxPermissionsOneClick(
         context: Context,
         interactiveOnTv: Boolean = true,
-    ): Pair<Boolean, String> {
+        openAccessibilityOnFail: Boolean = interactiveOnTv,
+        showProgressBanner: Boolean = interactiveOnTv,
+    ): Pair<Boolean, String> = synchronized(unlockMutex) {
         val appCtx = context.applicationContext
         _unlockBusyFlow.value = true
-        if (interactiveOnTv) {
+        if (showProgressBanner) {
             _unlockBannerFlow.value = "Đang tự mở khóa quyền Nguồn, Tự cập nhật & 24/7 (nếu TV hiện bảng hỏi quyền Root / ADB hãy bấm Cho phép)..."
         }
         try {
             val script = buildFullTvBoxUnlockShellScript(appCtx)
 
-            // Bước 1: Thử qua Root đa tầng (chờ tới 18s nếu người dùng vừa bấm nút trên TV để kịp bấm Cho phép hộp thoại Magisk/SuperSU!)
-            val waitRootSec = if (interactiveOnTv) 18L else 4L
+            // Bước 1: Thử qua Root đa tầng (chờ tới 18s ở Foreground để kịp bấm Cho phép hộp thoại Magisk/SuperSU nếu có!)
+            val waitRootSec = if (interactiveOnTv) 18L else 5L
             val rootOk = AndroidApkInstaller.runRootShellCommand(script, timeoutSec = waitRootSec) ||
                 hasRootSu(allowInteractiveGrant = interactiveOnTv).also { if (it) AndroidApkInstaller.runRootShellCommand(script, timeoutSec = 8L) } ||
                 tryVendorRootShell(script)
@@ -518,10 +562,11 @@ object SystemRebootAndBootBridge {
             tryEnableSelfAccessibilityViaSecureSettings(appCtx)
 
             if (rootOk || isDeviceOwner(appCtx)) {
+                _fullUnlockedFlow.value = true
                 val modeName = if (isDeviceOwner(appCtx)) "Device Owner + Root" else "Root Hệ thống"
-                val msg = "Đã mở khóa vĩnh viễn toàn quyền TV Box ($modeName): Khởi động lại nguồn từ xa + Tự cập nhật ngầm 100% + Vào thẳng App 24/7!"
-                _unlockBannerFlow.value = msg
-                return true to msg
+                val msg = "Đã tự động mở khóa vĩnh viễn toàn quyền TV Box ($modeName): Khởi động lại nguồn từ xa + Tự cập nhật ngầm 100% + Vào thẳng App 24/7!"
+                if (showProgressBanner) _unlockBannerFlow.value = msg
+                return@synchronized true to msg
             }
 
             // Bước 2: Thử qua Cầu nối ADB nội bộ cổng 5555/5556 (hỗ trợ hộp thoại Allow USB Debugging trên TV!)
@@ -533,29 +578,32 @@ object SystemRebootAndBootBridge {
             tryEnableSelfAccessibilityViaSecureSettings(appCtx)
 
             if (adbOk || LocalAdbRebootHelper.isPortOpen()) {
-                val msg = "Đã mở khóa toàn quyền TV Box qua Cầu nối ADB nội bộ: Khởi động lại nguồn từ xa + Tự cập nhật ngầm + 24/7!"
-                _unlockBannerFlow.value = msg
-                return true to msg
+                _fullUnlockedFlow.value = true
+                val msg = "Đã tự động mở khóa toàn quyền TV Box qua Cầu nối ADB nội bộ: Khởi động lại nguồn từ xa + Tự cập nhật ngầm + 24/7!"
+                if (showProgressBanner) _unlockBannerFlow.value = msg
+                return@synchronized true to msg
             }
 
             // Bước 3: Kiểm tra lại nếu Trợ năng đã được bật thành công qua WRITE_SECURE_SETTINGS
             if (TvRemoteAccessibilityService.isEnabled(appCtx)) {
+                _fullUnlockedFlow.value = true
                 val msg = "Đã bật quyền Trợ năng điều khiển nguồn & Tự cập nhật không chạm!"
-                _unlockBannerFlow.value = msg
-                return true to msg
+                if (showProgressBanner) _unlockBannerFlow.value = msg
+                return@synchronized true to msg
             }
 
             // Bước 4: Dự phòng cho máy chưa Root & tắt ADB — mở thẳng trang Trợ năng trên TV để gạt ON 1 lần
-            if (interactiveOnTv) {
+            if (openAccessibilityOnFail) {
                 TvRemoteAccessibilityService.openSettings(appCtx)
                 val msg = "Không phát hiện Root/ADB — đã mở thẳng trang Trợ năng: hãy chọn 'Chấm công & Điểm danh' rồi gạt Bật (ON)!"
-                _unlockBannerFlow.value = msg
-                return false to msg
+                if (showProgressBanner) _unlockBannerFlow.value = msg
+                return@synchronized false to msg
             }
 
-            return false to "Chưa mở được quyền hệ thống tự động trên Box này."
+            return@synchronized false to "Chưa mở được quyền hệ thống tự động trên Box này."
         } finally {
             _unlockBusyFlow.value = false
+            isFullRemotePowerAndOtaUnlocked(appCtx)
         }
     }
 

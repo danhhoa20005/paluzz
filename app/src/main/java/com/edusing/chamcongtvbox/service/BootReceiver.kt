@@ -35,6 +35,7 @@ class BootReceiver : BroadcastReceiver() {
         if (isPackageReplaced) {
             SelfOtaAutoConfirmer.disarm()
         }
+        AndroidApkInstaller.autoProvisionZeroTouchPermissionsAsync(appCtx)
         // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn; nếu có lệnh Reset/Reboot vào thẳng App thì mở bung ngay giao diện Trạm trực!
         val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced || forcedDirectOpen
         AttendanceForegroundService.start(appCtx, fromBoot = shouldAutoOpenAndPoll)

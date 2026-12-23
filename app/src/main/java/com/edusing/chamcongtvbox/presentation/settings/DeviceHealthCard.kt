@@ -59,8 +59,17 @@ internal fun DeviceHealthCard(
     var powerLabel by remember {
         mutableStateOf(com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context))
     }
+    val liveFullUnlocked by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.fullUnlockedFlow.collectAsStateWithLifecycle()
     val unlockBusy by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBusyFlow.collectAsStateWithLifecycle()
     val unlockBanner by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBannerFlow.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.LaunchedEffect(liveFullUnlocked) {
+        if (liveFullUnlocked) {
+            fullUnlocked = true
+            health = readDeviceHealthInfo(context)
+            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->

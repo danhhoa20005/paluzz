@@ -150,6 +150,16 @@ class MainActivity : ComponentActivity() {
         val c = (application as AttendanceTvApp).container
         c.attendanceEngine.onAppResumed()
         c.appUpdateCoordinator.triggerBackgroundCheckIfDue()
+        val cfgNow = c.configRepository.getConfig()
+        val isFirstUnconfigured = !cfgNow.isLoggedIn && cfgNow.username.isBlank()
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(650L)
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.autoUnlockOnInstallOrForeground(
+                context = applicationContext,
+                isFirstInstallUnconfigured = isFirstUnconfigured,
+            )
+            refreshStartupPermissions()
+        }
     }
 
     override fun onDestroy() {
