@@ -76,9 +76,16 @@ internal object WebConsoleStatusSerializer {
         val primaryUniqueHost = identityHosts.firstOrNull().orEmpty().ifBlank { "${cfg.safeLocalHostName}.local" }
         val resolvedPort = runCatching { java.net.URI(snap.webConsoleUrl).port.takeIf { it in 1..65535 } }.getOrNull() ?: 8080
         val aliasesArr = JSONArray().apply { identityHosts.forEach { put(it) } }
+        val startupJson = WebConsoleStartupAndMembersHelper.buildStartupJson(context, cfg)
+        val rootSnap = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value
+        val isDevOwner = startupJson.optBoolean("isDeviceOwner", false)
         return JSONObject()
             .put("ok", true)
             .put("appVersion", BuildConfig.VERSION_NAME)
+            .put("isRooted", rootSnap.isRooted)
+            .put("rootChecked", rootSnap.checked)
+            .put("isDeviceOwner", isDevOwner)
+            .put("rootStatusLabel", rootSnap.shortLabel)
             .put("shortId", assignedSid)
             .put("hwBoxId", hwIdentity.hwBoxId)
             .put("hwSource", hwIdentity.hwSource)
@@ -139,7 +146,7 @@ internal object WebConsoleStatusSerializer {
             .put("hasSavedHikAuth", cfg.resolvedHikPassword.isNotBlank())
             .put("savedHikUser", cfg.resolvedHikUsername)
             .put("savedAccounts", savedAccountsArr)
-            .put("startup", WebConsoleStartupAndMembersHelper.buildStartupJson(context, cfg))
+            .put("startup", startupJson)
             .put("remoteScreen", runCatching { TvScreenController(context.applicationContext).buildCapabilitiesJson() }.getOrDefault(JSONObject()))
             .put(
                 "centralServer",

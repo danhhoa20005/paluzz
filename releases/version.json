@@ -1,7 +1,7 @@
 {
-  "versionCode": 30102,
-  "versionName": "3.1.2",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.1.2/ChamCong_DiemDanh_v3.1.2.apk",
-  "sha256": "e0fc8fd7382fec9411110a3d7272f1ee26a27c23e97269c6142a4bd19fc0d88f",
-  "notes": "PM Chấm công v3.1.2: Hiển thị trực tiếp trạng thái Đã Root / Chưa Root ngay trên thanh bên trái TV Box, màn Đăng nhập & mục Cấu hình (phân biệt rõ cả ROM test-keys Root ảo) + Tự động mở khóa 100% khi cài/mở App."
+  "versionCode": 30103,
+  "versionName": "3.1.3",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.1.3/ChamCong_DiemDanh_v3.1.3.apk",
+  "sha256": "230ae60a28598c1ead4a057d9f56feb377b326f111df77841615f7eb81ed5224",
+  "notes": "PM Chấm công v3.1.3: Hiển thị trực tiếp nhãn Đã Root / Device Owner / Chưa Root trên Web Localhost (:8080), tự ẩn mục LAN/banner thừa khi mở nhúng từ Web Tổng, làm gọn trang Cài đặt và tối ưu kết nối."
 }

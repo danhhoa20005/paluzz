@@ -188,6 +188,7 @@
   .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#083b8a;border:1px solid #60a5fa;color:#ffffff;padding:9px 18px;border-radius:999px;font-size:13px;font-weight:600;display:none;z-index:110;max-width:92vw;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.22)}
   summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--pri-tx);user-select:none}
   .hide{display:none!important}
+  html.is-central-proxy #lanNeighborsDivider, html.is-central-embed #lanNeighborsDivider { display:none!important; }
 </style>
 </head>
 <body>
@@ -223,8 +224,9 @@
             <span class="sw-pill sw-bio">PM Chấm công</span>
             <h2 id="orgTitle">TV Box Chấm Công</h2>
             <span class="lh-chip" id="topLocalhostChip" title="Địa chỉ Localhost riêng của TV Box này (bấm để sao chép)">http://chamcong.local:8080</span>
-            <span class="badge-ver hide" id="topVerPill">v3.0.5</span>
+            <span class="badge-ver hide" id="topVerPill">v3.1.3</span>
             <span class="pill solid" id="runStatePill">Đang tải...</span>
+            <span class="pill soft hide" id="topRootPill" title="Trạng thái quyền hệ thống của TV Box">Chưa Root</span>
             <span class="pill soft hide" id="modePill">—</span>
             <span class="pill soft hide" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)">Mạng LAN</span>
           </div>
@@ -785,15 +787,18 @@
             <button class="ghost" type="button" onclick="document.getElementById('pzBackupFile').value='';document.getElementById('pzBackupFile').click()">Khôi phục</button>
           </div>
         </div>
-        <div class="row" style="margin-top:10px;align-items:flex-end">
-          <label class="row sub" style="padding-bottom:10px"><input id="alOn" type="checkbox" /> Bật cảnh báo</label>
-          <label class="field" style="flex:1.2;min-width:170px"><span>Telegram Bot Token</span><input id="alTgTok" type="password" placeholder="123456:ABC-DEF..." /></label>
-          <label class="field" style="flex:0.8;min-width:130px"><span>Telegram Chat ID</span><input id="alTgChat" placeholder="-100123456789" /></label>
-          <label class="field" style="flex:1.2;min-width:180px"><span>Webhook URL (tùy chọn)</span><input id="alWebhook" placeholder="https://hooks..." /></label>
-          <label class="field" style="width:115px"><span>Báo rớt (phút)</span><input id="alMin" type="number" min="1" max="120" value="5" /></label>
-          <button type="button" onclick="saveAlertCfg()">Lưu cảnh báo</button>
-          <button class="ghost" type="button" onclick="testAlertCfg()">Gửi thử</button>
-        </div>
+        <details style="margin-top:10px">
+          <summary>Cài cảnh báo Telegram / Webhook riêng trên Box này (tùy chọn)</summary>
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <label class="row sub" style="padding-bottom:10px"><input id="alOn" type="checkbox" /> Bật cảnh báo</label>
+            <label class="field" style="flex:1.2;min-width:170px"><span>Telegram Bot Token</span><input id="alTgTok" type="password" placeholder="123456:ABC-DEF..." /></label>
+            <label class="field" style="flex:0.8;min-width:130px"><span>Telegram Chat ID</span><input id="alTgChat" placeholder="-100123456789" /></label>
+            <label class="field" style="flex:1.2;min-width:180px"><span>Webhook URL (tùy chọn)</span><input id="alWebhook" placeholder="https://hooks..." /></label>
+            <label class="field" style="width:115px"><span>Báo rớt (phút)</span><input id="alMin" type="number" min="1" max="120" value="5" /></label>
+            <button type="button" onclick="saveAlertCfg()">Lưu cảnh báo</button>
+            <button class="ghost" type="button" onclick="testAlertCfg()">Gửi thử</button>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -862,6 +867,9 @@ let pendingFaceTarget = null, camTimer = null, hikHealthLoadedKey = '', lastWebh
 let serverMemNotOn = [], serverMemOn = [], serverClasses = [], memIsHik = false, memTab = 'not', selectedMemKeys = new Set(), logOnlyCheckIns = true;
 let loadedMemOrgName = '', loadedMemUsername = '', pendingPushAction = null;
 
+if (window.__CENTRAL_PROXY_BOX__) {
+  document.documentElement.classList.add('is-central-proxy');
+}
 if (window.__CENTRAL_EMBEDDED_BOX__) {
   document.documentElement.classList.add('is-central-embed');
 }
@@ -954,7 +962,7 @@ function disconnectConsoleWs(){
   if(consoleWs){try{consoleWs.onclose=null;consoleWs.close();}catch(_){} consoleWs=null;}
 }
 function connectConsoleWebSocket(){
-  if(!token || typeof WebSocket === 'undefined') return;
+  if(!token || typeof WebSocket === 'undefined' || window.__CENTRAL_PROXY_BOX__) return;
   disconnectConsoleWs();
   const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
   const wsUrl = proto + location.host + '/ws?token=' + encodeURIComponent(token);
@@ -1863,6 +1871,24 @@ function applyStatusSnapshot(s){
     document.getElementById('centralMetaLine').textContent=(cs.pairingCode?('Mã Box: '+cs.pairingCode):'Tự động đồng bộ từ xa');
 
     const st=s.startup||{};
+    const topRootEl = document.getElementById('topRootPill');
+    const isRootedNow = !!(s.isRooted || st.isRooted || (window.__CENTRAL_BOX_IDENTITY__ && window.__CENTRAL_BOX_IDENTITY__.isRooted));
+    const isDevOwnerNow = !!(s.isDeviceOwner || st.isDeviceOwner || /device\s*owner/i.test(String(s.rootStatusLabel || st.rootStatusLabel || '')));
+    const rootCheckedNow = !!(s.rootChecked !== false || isRootedNow || isDevOwnerNow);
+    if (topRootEl) {
+      topRootEl.classList.toggle('hide', !rootCheckedNow);
+      if (isRootedNow) {
+        topRootEl.className = 'pill solid';
+        topRootEl.textContent = 'Đã Root';
+      } else if (isDevOwnerNow) {
+        topRootEl.className = 'pill';
+        topRootEl.textContent = 'Device Owner';
+      } else {
+        topRootEl.className = 'pill soft';
+        topRootEl.textContent = 'Chưa Root';
+      }
+      topRootEl.title = s.rootStatusLabel || st.rootStatusLabel || topRootEl.textContent;
+    }
     if(!startupDirty){
       document.getElementById('stBoot').checked=!!s.autoStartOnBoot;
       document.getElementById('stAutoRun').checked=s.autoStartRunning!==false;
@@ -1925,6 +1951,7 @@ function applyStatusSnapshot(s){
         ['Mã ID hiển thị', sidRaw ? ('ID ' + sidRaw) : 'ID ---'],
         ['Tên miền Localhost riêng', idInfo.localUrl],
         ['Mã định danh cứng (lưu ngầm)', hwBoxId + (hwSrc ? (' · ' + hwSrc) : '')],
+        ['Quyền hệ thống TV Box', isRootedNow ? 'Đã Root (uid=0)' : (isDevOwnerNow ? 'Chưa Root · Device Owner' : 'Chưa Root')],
         ['Danh sách máy quét con', subCodes],
         ['Địa chỉ LAN & Thời gian chạy', (s.lanIp ? (s.lanIp + ':' + idInfo.port + ' · ') : '') + upMin + ' phút'],
         ['Phiên bản & Web Tổng', 'v' + (s.appVersion || '3.0.5') + ' · ' + ((cs.connected && cs.approved) ? 'Đã nối Web Tổng' : 'Chế độ LAN')]
@@ -2136,7 +2163,8 @@ function updateTvPermBanner(){
   const ban=document.getElementById('tvPermBanner'), btnA=document.getElementById('btnEnableA11y'), btnP=document.getElementById('btnToggleProj'), txt=document.getElementById('tvPermText');
   btnP.textContent = tvMeta.proj ? 'Tắt chiếu HD' : 'Chiếu HD';
   btnP.className = tvMeta.proj ? 'err' : 'ghost';
-  if(tvMeta.a11y && (tvMeta.proj || tvMeta.source==='ACCESSIBILITY')){
+  const hasHighPriv = !!(lastStatus && (lastStatus.isRooted || lastStatus.isDeviceOwner || (lastStatus.startup && (lastStatus.startup.isRooted || lastStatus.startup.isDeviceOwner))));
+  if((tvMeta.a11y && (tvMeta.proj || tvMeta.source==='ACCESSIBILITY')) || (hasHighPriv && tvMeta.inApp)){
     ban.classList.add('hide');
     return;
   }
