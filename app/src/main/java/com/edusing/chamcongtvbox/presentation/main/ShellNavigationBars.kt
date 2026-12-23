@@ -248,6 +248,16 @@ internal fun TvSideNavigationRail(
             Spacer(Modifier.weight(1f))
 
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                val rootSnap by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.collectAsState()
+                TammiStatusPill(
+                    label = rootSnap.shortLabel,
+                    modifier = Modifier.fillMaxWidth(),
+                    tone = when {
+                        !rootSnap.checked -> TammiBadgeTone.INFO
+                        rootSnap.isRooted -> TammiBadgeTone.SUCCESS
+                        else -> TammiBadgeTone.WARNING
+                    },
+                )
                 val (netLabel, netTone) = when (state.internetStatus) {
                     InternetStatus.ONLINE -> "Mạng OK" to TammiBadgeTone.SUCCESS
                     InternetStatus.OFFLINE -> "Mất mạng" to TammiBadgeTone.DANGER

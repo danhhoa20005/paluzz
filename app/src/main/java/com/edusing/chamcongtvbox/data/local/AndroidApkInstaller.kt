@@ -414,6 +414,13 @@ class AndroidApkInstaller(
             return false
         }
 
+        internal fun describeActiveRootSource(): String {
+            val m = cachedMethodRef.get()
+            if (m != null) return m.suBin
+            if (SystemRebootAndBootBridge.hasVendorRootService()) return "SystemMix"
+            return "su"
+        }
+
         internal fun probeRootSuAvailable(allowInteractiveGrant: Boolean = false): Boolean {
             if (cachedRootSuConfirmed) return true
             val waitSec = if (allowInteractiveGrant) 18L else 4L

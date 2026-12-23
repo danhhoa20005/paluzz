@@ -158,5 +158,15 @@ class TvAutoBootHelperTest {
         assertTrue(script.contains("wifi_sleep_policy 2"))
         assertTrue(script.contains("hdmi_control_auto_device_off_enabled 0"))
         assertTrue(script.contains("screensaver_enabled 0"))
+
+        val rootedSnap = SystemRebootAndBootBridge.buildRootStatusSnapshot(isRooted = true, isDevOwner = false, isTestKeysRom = true, rootSource = "/system/xbin/su")
+        assertTrue(rootedSnap.checked && rootedSnap.isRooted)
+        org.junit.Assert.assertEquals("Đã Root", rootedSnap.shortLabel)
+        assertTrue(rootedSnap.detailLabel.contains("/system/xbin/su"))
+
+        val fakeTestKeysSnap = SystemRebootAndBootBridge.buildRootStatusSnapshot(isRooted = false, isDevOwner = false, isTestKeysRom = true, rootSource = "su")
+        assertTrue(fakeTestKeysSnap.checked && !fakeTestKeysSnap.isRooted)
+        org.junit.Assert.assertEquals("Chưa Root", fakeTestKeysSnap.shortLabel)
+        assertTrue(fakeTestKeysSnap.detailLabel.contains("test-keys"))
     }
 }

@@ -68,8 +68,18 @@ object SystemRebootAndBootBridge {
     @Volatile
     private var foregroundAutoUnlockDone: Boolean = false
 
+    data class RootStatusSnapshot(
+        val checked: Boolean = false,
+        val isRooted: Boolean = false,
+        val shortLabel: String = "Root: Đang dò...",
+        val detailLabel: String = "Đang kiểm tra quyền Root phần cứng (uid=0)...",
+    )
+
     private val _fullUnlockedFlow = MutableStateFlow(false)
     val fullUnlockedFlow: StateFlow<Boolean> = _fullUnlockedFlow.asStateFlow()
+
+    private val _rootStatusFlow = MutableStateFlow(RootStatusSnapshot())
+    val rootStatusFlow: StateFlow<RootStatusSnapshot> = _rootStatusFlow.asStateFlow()
 
     @Volatile
     private var powerMenuRebootArmedUntilElapsedMs: Long = 0L
@@ -406,6 +416,64 @@ object SystemRebootAndBootBridge {
         else -> "Chưa mở khóa nguồn (Bấm 1 chạm bên dưới để bật)"
     }
 
+    internal fun buildRootStatusSnapshot(
+        isRooted: Boolean,
+        isDevOwner: Boolean,
+        isTestKeysRom: Boolean,
+        rootSource: String,
+    ): RootStatusSnapshot {
+        return if (isRooted) {
+            val src = rootSource.ifBlank { "su" }
+            RootStatusSnapshot(
+                checked = true,
+                isRooted = true,
+                shortLabel = "Đã Root",
+                detailLabel = "Đã Root thật (uid=0 · $src)",
+            )
+        } else {
+            RootStatusSnapshot(
+                checked = true,
+                isRooted = false,
+                shortLabel = if (isDevOwner) "Chưa Root · Device Owner" else "Chưa Root",
+                detailLabel = when {
+                    isDevOwner -> "Chưa Root (Đã mở quyền Device Owner tương đương Root)"
+                    isTestKeysRom -> "Chưa Root (ROM test-keys, không có quyền su uid=0)"
+                    else -> "Chưa Root (Không có quyền su uid=0)"
+                },
+            )
+        }
+    }
+
+    private fun updateRootStatusFromKnownProbe(context: Context): RootStatusSnapshot {
+        val appCtx = context.applicationContext
+        val rooted = AndroidApkInstaller.cachedRootSuConfirmed || hasVendorRootService()
+        val snap = buildRootStatusSnapshot(
+            isRooted = rooted,
+            isDevOwner = isDeviceOwner(appCtx),
+            isTestKeysRom = Build.TAGS?.contains("test-keys", ignoreCase = true) == true,
+            rootSource = AndroidApkInstaller.describeActiveRootSource(),
+        )
+        _rootStatusFlow.value = snap
+        return snap
+    }
+
+    fun refreshRootStatusNow(
+        context: Context,
+        allowInteractiveGrant: Boolean = false,
+    ): RootStatusSnapshot {
+        val appCtx = context.applicationContext
+        val rooted = hasRootSu(allowInteractiveGrant = allowInteractiveGrant)
+        val snap = buildRootStatusSnapshot(
+            isRooted = rooted,
+            isDevOwner = isDeviceOwner(appCtx),
+            isTestKeysRom = Build.TAGS?.contains("test-keys", ignoreCase = true) == true,
+            rootSource = AndroidApkInstaller.describeActiveRootSource(),
+        )
+        _rootStatusFlow.value = snap
+        isFullRemotePowerAndOtaUnlocked(appCtx)
+        return snap
+    }
+
     private fun isDeviceOwner(context: Context): Boolean = runCatching {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
         dpm?.isDeviceOwnerApp(context.packageName) == true
@@ -603,6 +671,7 @@ object SystemRebootAndBootBridge {
             return@synchronized false to "Chưa mở được quyền hệ thống tự động trên Box này."
         } finally {
             _unlockBusyFlow.value = false
+            updateRootStatusFromKnownProbe(appCtx)
             isFullRemotePowerAndOtaUnlocked(appCtx)
         }
     }

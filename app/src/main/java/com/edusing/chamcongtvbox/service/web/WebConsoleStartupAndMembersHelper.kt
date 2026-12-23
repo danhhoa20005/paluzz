@@ -283,6 +283,8 @@ internal class WebConsoleStartupAndMembersHelper(
                 .put("isTvHomeAliasEnabled", runCatching { TvAutoBootHelper.isTvHomeAliasEnabled(context) }.getOrDefault(false))
                 .put("canSetHomeLauncher", snap?.canSetHomeLauncher ?: false)
                 .put("isDeviceOwner", isDeviceOwner)
+                .put("isRooted", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.isRooted)
+                .put("rootStatusLabel", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.detailLabel)
                 .put("rebootCapability", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.detectRebootCapabilityMode(context))
                 .put("isAppInForeground", TvAutoBootHelper.isAppInForeground())
                 .put("allMandatoryGranted", snap?.allMandatoryGranted ?: false)

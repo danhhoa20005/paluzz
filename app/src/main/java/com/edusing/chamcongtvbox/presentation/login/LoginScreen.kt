@@ -131,11 +131,22 @@ private fun WebLanSetupHintCard(
     centralConnected: Boolean = false,
     centralServerLabel: String = "cmis.io.vn",
 ) {
+    val rootSnap by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.collectAsStateWithLifecycle()
     TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(TammiSpacing.md)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             val statusLabel = if (centralConnected) "Đã nối CMIS ($centralServerLabel)" else "Tự nối hệ sinh thái CMIS ($centralServerLabel)"
             val codePart = if (pairingCode.isNotBlank()) " • Mã Box: $pairingCode" else ""
             Text("🌐 $statusLabel$codePart", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.PrimaryText)
+            Text(
+                text = "Trạng thái Root: ${rootSnap.detailLabel}",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = when {
+                    !rootSnap.checked -> AppColors.PrimaryText
+                    rootSnap.isRooted -> AppColors.GreenText
+                    else -> AppColors.Amber
+                },
+            )
             if (url.isNotBlank()) {
                 Text("LAN: $url • Mã: 1234 • Cắm điện tự mở khóa & nhận cấu hình từ xa", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = AppColors.TextSecondary)
             } else {

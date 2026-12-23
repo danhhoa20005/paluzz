@@ -60,6 +60,8 @@ internal fun DeviceHealthCard(
         mutableStateOf(com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context))
     }
     val liveFullUnlocked by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.fullUnlockedFlow.collectAsStateWithLifecycle()
+    val rootSnap by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.collectAsStateWithLifecycle()
+    var checkingRootNow by remember { mutableStateOf(false) }
     val unlockBusy by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBusyFlow.collectAsStateWithLifecycle()
     val unlockBanner by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBannerFlow.collectAsStateWithLifecycle()
 
@@ -120,6 +122,59 @@ internal fun DeviceHealthCard(
                 }
             }
 
+            HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Trạng thái Root TV Box", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = AppColors.Text)
+                    Text(
+                        text = rootSnap.detailLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = when {
+                            !rootSnap.checked -> AppColors.PrimaryText
+                            rootSnap.isRooted -> AppColors.GreenText
+                            else -> AppColors.Amber
+                        },
+                    )
+                }
+                TammiStatusPill(
+                    label = when {
+                        checkingRootNow || !rootSnap.checked -> "Đang dò..."
+                        rootSnap.isRooted -> "Đã Root"
+                        else -> "Chưa Root"
+                    },
+                    tone = when {
+                        checkingRootNow || !rootSnap.checked -> TammiBadgeTone.INFO
+                        rootSnap.isRooted -> TammiBadgeTone.SUCCESS
+                        else -> TammiBadgeTone.WARNING
+                    },
+                )
+            }
+            TammiOutlinedButton(
+                text = if (checkingRootNow) "Đang kiểm tra quyền Root (uid=0)..." else "Kiểm tra lại Root TV Box",
+                contentColor = AppColors.Primary,
+                compact = true,
+                enabled = !checkingRootNow && !unlockBusy,
+                onClick = {
+                    cardScope.launch {
+                        checkingRootNow = true
+                        try {
+                            withContext(Dispatchers.IO) {
+                                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshRootStatusNow(
+                                    context = context,
+                                    allowInteractiveGrant = true,
+                                )
+                            }
+                            health = readDeviceHealthInfo(context)
+                            fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+                        } finally {
+                            checkingRootNow = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
             HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
             Text(
                 text = powerLabel,
