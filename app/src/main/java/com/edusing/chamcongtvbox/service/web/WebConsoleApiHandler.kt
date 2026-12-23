@@ -145,12 +145,19 @@ internal class WebConsoleApiHandler(
             .put("bootId", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readKernelBootId())
     }
 
-    suspend fun handle(method: String, path: String, query: String = "", token: String?, rawBody: String): WebHttpResponse {
+    suspend fun handle(
+        method: String,
+        path: String,
+        query: String = "",
+        token: String?,
+        rawBody: String,
+        remoteIp: String = "",
+    ): WebHttpResponse {
         if (path == "/api/lan/identity" && method == "GET") {
             return jsonOk(buildLanIdentityJson().toString())
         }
         val effectiveToken = token?.takeIf { it.isNotBlank() } ?: WebConsoleHikvisionHandler.parseQuery(query)["token"]
-        if (path == "/api/console-login" && method == "POST") return handleConsoleLogin(rawBody)
+        if (path == "/api/console-login" && method == "POST") return handleConsoleLogin(rawBody, remoteIp)
         val authCfg = configRepository.getConfig()
         val isAuthed = auth.isTokenValid(effectiveToken, authCfg.password, authCfg.isLoggedIn)
         if (path == "/api/auth-check" && method == "GET") {
@@ -246,12 +253,20 @@ internal class WebConsoleApiHandler(
         }
     }
 
-    private fun handleConsoleLogin(rawBody: String): WebHttpResponse {
+    private fun handleConsoleLogin(rawBody: String, remoteIp: String = ""): WebHttpResponse {
+        val remainSec = auth.checkIpLockoutRemainingSec(remoteIp)
+        if (remainSec > 0L) {
+            val mins = ((remainSec + 59L) / 60L).coerceAtLeast(1L)
+            return WebHttpResponse(429, JSON_TYPE, JSONObject().put("ok", false).put("error", "Nhập sai mật khẩu quá 8 lần — tạm khóa IP $mins phút.").toString())
+        }
         val json = runCatching { JSONObject(rawBody) }.getOrElse { return jsonBad("Thiếu mật khẩu") }
         val cfg = configRepository.getConfig()
-        if (!auth.verifyPassword(json.optString("password", ""), cfg.password, cfg.isLoggedIn)) {
+        val inputPw = json.optString("password", "")
+        if (!auth.verifyPassword(inputPw, cfg.password, cfg.isLoggedIn)) {
+            if (inputPw.isNotBlank()) auth.recordLoginAttempt(remoteIp, false)
             return WebHttpResponse(401, JSON_TYPE, """{"ok":false,"error":"Sai mật khẩu quản trị"}""")
         }
+        auth.recordLoginAttempt(remoteIp, true)
         return jsonOk(JSONObject().put("ok", true).put("token", auth.issuePersistentToken(cfg.password, cfg.isLoggedIn)).toString())
     }
 

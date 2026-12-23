@@ -962,7 +962,7 @@ function disconnectConsoleWs(){
   if(consoleWs){try{consoleWs.onclose=null;consoleWs.close();}catch(_){} consoleWs=null;}
 }
 function connectConsoleWebSocket(){
-  if(!token || typeof WebSocket === 'undefined' || window.__CENTRAL_PROXY_BOX__) return;
+  if(!token || typeof WebSocket === 'undefined') return;
   disconnectConsoleWs();
   const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
   const wsUrl = proto + location.host + '/ws?token=' + encodeURIComponent(token);

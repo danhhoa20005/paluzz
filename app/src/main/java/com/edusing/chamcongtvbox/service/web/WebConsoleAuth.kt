@@ -18,8 +18,39 @@ internal class WebConsoleAuth(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val persistentSalt: String = "",
 ) {
+    private data class LoginFailWindow(val count: Int, val resetAtMs: Long)
+
     private val random = SecureRandom()
     private val sessions = ConcurrentHashMap<String, Long>()
+    private val failedByIp = ConcurrentHashMap<String, LoginFailWindow>()
+
+    /** Kiểm tra IP có đang bị tạm khóa do thử sai mật khẩu nhiều lần trên mạng LAN hay không (trả về số giây còn lại, 0 = không khóa). */
+    fun checkIpLockoutRemainingSec(remoteIp: String?): Long {
+        val ip = remoteIp?.trim().orEmpty()
+        if (ip.isEmpty()) return 0L
+        val win = failedByIp[ip] ?: return 0L
+        val now = clockMillis()
+        if (now >= win.resetAtMs) {
+            failedByIp.remove(ip)
+            return 0L
+        }
+        return if (win.count >= MAX_FAILED_ATTEMPTS) ((win.resetAtMs - now + 999L) / 1000L).coerceAtLeast(1L) else 0L
+    }
+
+    fun recordLoginAttempt(remoteIp: String?, success: Boolean) {
+        val ip = remoteIp?.trim().orEmpty()
+        if (ip.isEmpty()) return
+        if (success) {
+            failedByIp.remove(ip)
+            return
+        }
+        val now = clockMillis()
+        val prev = failedByIp[ip]
+        val nextCount = if (prev == null || now >= prev.resetAtMs) 1 else (prev.count + 1)
+        val nextReset = if (prev == null || now >= prev.resetAtMs) (now + LOCKOUT_DURATION_MS) else prev.resetAtMs
+        if (failedByIp.size > 256) failedByIp.entries.removeAll { it.value.resetAtMs <= now }
+        failedByIp[ip] = LoginFailWindow(nextCount, nextReset)
+    }
 
     fun verifyPassword(inputPassword: String, savedAccountPassword: String, isLoggedIn: Boolean): Boolean {
         val expected = effectivePassword(savedAccountPassword, isLoggedIn)
@@ -94,6 +125,8 @@ internal class WebConsoleAuth(
         private const val KEY_SALT = "device_hmac_salt"
         private const val MAX_SESSIONS = 16
         private const val SESSION_TTL_MS = 24 * 60 * 60_000L
+        private const val MAX_FAILED_ATTEMPTS = 8
+        private const val LOCKOUT_DURATION_MS = 5 * 60_000L
 
         /** Đọc hoặc khởi tạo 1 lần chuỗi muối 256-bit cố định cho TV Box (sống sót qua khởi động lại & OTA). */
         fun loadOrCreateDeviceSalt(context: Context): String = runCatching {

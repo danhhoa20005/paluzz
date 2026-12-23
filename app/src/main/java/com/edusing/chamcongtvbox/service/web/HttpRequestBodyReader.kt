@@ -12,6 +12,8 @@ internal data class ParsedHttpRequest(
     val token: String?,
     val body: String,
     val wsKey: String? = null,
+    val host: String? = null,
+    val origin: String? = null,
 )
 
 /**
@@ -62,6 +64,8 @@ internal object HttpRequestBodyReader {
         var token: String? = null
         var isWsUpgrade = false
         var secWsKey: String? = null
+        var hostHeader: String? = null
+        var originHeader: String? = null
         for (line in lines.drop(1)) {
             val idx = line.indexOf(':')
             if (idx <= 0) continue
@@ -74,6 +78,8 @@ internal object HttpRequestBodyReader {
                 "x-console-token" -> token = v
                 "upgrade" -> if (v.contains("websocket", ignoreCase = true)) isWsUpgrade = true
                 "sec-websocket-key" -> secWsKey = v
+                "host" -> hostHeader = v
+                "origin" -> originHeader = v
             }
         }
 
@@ -88,7 +94,7 @@ internal object HttpRequestBodyReader {
             else -> ByteArray(0)
         }
         val resolvedWsKey = if (isWsUpgrade && !secWsKey.isNullOrBlank()) secWsKey else null
-        return ParsedHttpRequest(method, path, query, token, String(bodyBytes, Charsets.UTF_8), resolvedWsKey)
+        return ParsedHttpRequest(method, path, query, token, String(bodyBytes, Charsets.UTF_8), resolvedWsKey, hostHeader, originHeader)
     }
 
     internal fun readChunkedBody(input: BufferedInputStream, maxKeepBytes: Int): ByteArray {

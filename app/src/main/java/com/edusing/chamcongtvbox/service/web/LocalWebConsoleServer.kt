@@ -130,7 +130,12 @@ internal class LocalWebConsoleServer(
             client.soTimeout = CLIENT_TIMEOUT_MS
             val input = BufferedInputStream(client.getInputStream())
             val req = HttpRequestBodyReader.parseRequest(input, client.getOutputStream()) ?: return
+            val remoteIp = client.inetAddress?.hostAddress.orEmpty()
             if (req.method == "GET" && (req.path == "/ws" || req.path == "/api/ws") && !req.wsKey.isNullOrBlank()) {
+                if (isCrossOriginBlocked(req.origin, req.host)) {
+                    writeResponse(client, WebHttpResponse(403, "application/json; charset=utf-8", """{"ok":false,"error":"Cross-origin WebSocket blocked"}"""))
+                    return
+                }
                 if (!apiHandler.isWebSocketAuthorized(req.token, req.query)) {
                     writeResponse(client, WebHttpResponse(401, "application/json; charset=utf-8", """{"ok":false,"error":"Unauthorized"}"""))
                     return
@@ -142,15 +147,18 @@ internal class LocalWebConsoleServer(
             val response = when {
                 req.path == "/" || req.path == "/index.html" -> WebHttpResponse(200, HTML_TYPE, dashboardHtml)
                 req.path.trimEnd('/') == "/hikvision/event" && req.method == "POST" -> {
-                    val remoteIp = client.inetAddress?.hostAddress.orEmpty()
                     onHikvisionWebhook(remoteIp, req.body)
                     scheduleLiveWsBroadcast()
                     WebHttpResponse(200, "application/json; charset=utf-8", """{"status":"ok"}""")
                 }
                 req.path.startsWith("/api/") -> {
-                    val res = apiHandler.handle(req.method, req.path, req.query, req.token, req.body)
-                    if (req.method == "POST") scheduleLiveWsBroadcast()
-                    res
+                    if (req.method != "GET" && req.method != "HEAD" && isCrossOriginBlocked(req.origin, req.host)) {
+                        WebHttpResponse(403, "application/json; charset=utf-8", """{"ok":false,"error":"Từ chối yêu cầu chéo trang không hợp lệ (CSRF Protection)"}""")
+                    } else {
+                        val res = apiHandler.handle(req.method, req.path, req.query, req.token, req.body, remoteIp)
+                        if (req.method == "POST") scheduleLiveWsBroadcast()
+                        res
+                    }
                 }
                 else -> WebHttpResponse(404, "text/plain; charset=utf-8", "Not Found")
             }
@@ -280,7 +288,9 @@ internal class LocalWebConsoleServer(
             304 -> "Not Modified"
             400 -> "Bad Request"
             401 -> "Unauthorized"
+            403 -> "Forbidden"
             404 -> "Not Found"
+            429 -> "Too Many Requests"
             503 -> "Service Unavailable"
             else -> "Error"
         }
@@ -289,6 +299,9 @@ internal class LocalWebConsoleServer(
             append("Content-Type: ${res.contentType}\r\n")
             append("Content-Length: ${bodyBytes.size}\r\n")
             append("Cache-Control: no-store\r\n")
+            append("X-Content-Type-Options: nosniff\r\n")
+            append("X-Frame-Options: SAMEORIGIN\r\n")
+            append("Referrer-Policy: same-origin\r\n")
             res.extraHeaders.forEach { (k, v) -> append("$k: $v\r\n") }
             append("Connection: close\r\n\r\n")
         }
@@ -296,6 +309,18 @@ internal class LocalWebConsoleServer(
         out.write(header.toByteArray(Charsets.US_ASCII))
         out.write(bodyBytes)
         out.flush()
+    }
+
+    private fun isCrossOriginBlocked(origin: String?, host: String?): Boolean {
+        val rawOrigin = origin?.trim().orEmpty()
+        if (rawOrigin.isEmpty() || rawOrigin.equals("null", ignoreCase = true)) return false
+        val originHost = runCatching { java.net.URI(rawOrigin).let { u -> if (u.port > 0) "${u.host}:${u.port}" else u.host } }
+            .getOrNull()?.lowercase() ?: return true
+        val reqHost = host?.trim()?.lowercase().orEmpty()
+        if (reqHost.isNotEmpty() && (originHost == reqHost || originHost.substringBefore(':') == reqHost.substringBefore(':'))) {
+            return false
+        }
+        return originHost != "cmis.io.vn" && !originHost.endsWith(".cmis.io.vn")
     }
 
     companion object {
