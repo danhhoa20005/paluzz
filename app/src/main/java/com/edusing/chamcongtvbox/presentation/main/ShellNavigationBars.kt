@@ -169,13 +169,13 @@ internal fun TvSideNavigationRail(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFFECFDF5))
-                        .border(BorderStroke(1.dp, Color(0xFF6EE7B7)), RoundedCornerShape(6.dp))
+                        .background(Color(0xFFDBEAFE))
+                        .border(BorderStroke(1.dp, Color(0xFF93C5FD)), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
                         text = "PM CHẤM CÔNG",
-                        color = Color(0xFF047857),
+                        color = Color(0xFF1E3A8A),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 10.sp,
                         maxLines = 1,
@@ -248,16 +248,25 @@ internal fun TvSideNavigationRail(
             Spacer(Modifier.weight(1f))
 
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                val rootSnap by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.collectAsState()
-                TammiStatusPill(
-                    label = rootSnap.shortLabel,
-                    modifier = Modifier.fillMaxWidth(),
-                    tone = when {
-                        !rootSnap.checked -> TammiBadgeTone.INFO
-                        rootSnap.isRooted -> TammiBadgeTone.SUCCESS
-                        else -> TammiBadgeTone.WARNING
-                    },
-                )
+                val navContext = androidx.compose.ui.platform.LocalContext.current
+                val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsState()
+                if (!a11yOn) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(navContext)
+                                android.widget.Toast.makeText(navContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                            },
+                    ) {
+                        TammiStatusPill(
+                            label = "Trợ năng: CHƯA BẬT",
+                            modifier = Modifier.fillMaxWidth(),
+                            tone = TammiBadgeTone.DANGER,
+                        )
+                    }
+                }
                 val (netLabel, netTone) = when (state.internetStatus) {
                     InternetStatus.ONLINE -> "Mạng OK" to TammiBadgeTone.SUCCESS
                     InternetStatus.OFFLINE -> "Mất mạng" to TammiBadgeTone.DANGER
@@ -271,7 +280,14 @@ internal fun TvSideNavigationRail(
                     if (state.connectedCount > 0) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
                 )
                 if (!state.isRunning) {
-                    TammiOutlinedButton("Đổi TK", onLogoutClick, Modifier.fillMaxWidth(), compact = true, contentColor = AppColors.TextSecondary)
+                    TammiOutlinedButton(
+                        text = "Đổi TK",
+                        onClick = onLogoutClick,
+                        modifier = Modifier.fillMaxWidth(),
+                        compact = true,
+                        contentColor = AppColors.Red,
+                        borderColor = AppColors.Red.copy(alpha = 0.38f),
+                    )
                 }
             }
         }

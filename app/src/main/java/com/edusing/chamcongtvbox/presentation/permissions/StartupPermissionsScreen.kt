@@ -49,20 +49,27 @@ import com.edusing.chamcongtvbox.presentation.theme.liquidGlassLayer
 import com.edusing.chamcongtvbox.presentation.theme.rememberDeviceUiSpec
 
 /**
- * Cổng **Cấp quyền bắt buộc ngay khi mới mở ứng dụng** (chặn trước cả Đăng nhập & Trạm trực):
- * không cho bỏ qua hoặc nhấn Quay lại khi còn quyền bắt buộc chưa cấp; tự mở thẳng vào app khi đủ 100%.
+ * Cổng **BẮT BUỘC bật Toàn quyền & Trợ năng TV Box 24/7** ngay khi mở ứng dụng:
+ * - Chặn tuyệt đối (không có nút Bỏ qua, chặn phím Back) cho tới khi 100% quyền bắt buộc và Trợ năng đều ĐÃ BẬT.
+ * - Hỗ trợ song song: Nút bấm OK cấp từng quyền 1 bước trên Remote TV + Nút Mở khóa Toàn quyền Tự động 1 chạm (Root / ADB / Hệ thống).
+ * - Ngay khi đủ 100% quyền → tự động mở khóa và vào thẳng ứng dụng.
  */
 @Composable
 fun StartupPermissionsScreen(
     snapshot: StartupPermissionsSnapshot,
     webConsoleUrl: String = "",
+    shortId: String = "",
+    pairingCode: String = "",
+    rootShortLabel: String = "",
+    unlockBusy: Boolean = false,
+    unlockBanner: String = "",
     showDefaultPinHint: Boolean = false,
     onRequestPermission: (StartupPermissionType) -> Unit,
     onEnableTvHomeLauncher: () -> Unit,
+    onAutoUnlockAllOneClick: () -> Unit = {},
     onRecheckNow: () -> Unit,
-    onSkipRomUnsupported: (() -> Unit)? = null,
 ) {
-    // Bắt buộc cấp đủ quyền trước khi vào app — chặn phím Back lách qua
+    // Bắt buộc cấp đủ 100% Toàn quyền & Trợ năng trước khi vào App — chặn phím Back thoát hoặc bỏ qua
     BackHandler(enabled = !snapshot.allMandatoryGranted) { onRecheckNow() }
 
     val ui = rememberDeviceUiSpec()
@@ -70,7 +77,14 @@ fun StartupPermissionsScreen(
     val nextPending = snapshot.nextPending
 
     LaunchedEffect(ui.isTvDevice, nextPending?.type) {
-        if (ui.isTvDevice) runCatching { primaryFocusRequester.requestFocus() }
+        runCatching { primaryFocusRequester.requestFocus() }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(800L)
+            onRecheckNow()
+        }
     }
 
     Box(
@@ -79,12 +93,22 @@ fun StartupPermissionsScreen(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = if (ui.isTwoPane) 820.dp else 520.dp)
+                .widthIn(max = if (ui.isTwoPane) 840.dp else 540.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
         ) {
-            PermissionsHeaderBanner(snapshot = snapshot, isTv = ui.isTvDevice)
+            PermissionsHeaderBanner(
+                snapshot = snapshot,
+                isTv = ui.isTvDevice,
+                unlockBusy = unlockBusy,
+                unlockBanner = unlockBanner,
+                nextPending = nextPending,
+                primaryFocusRequester = primaryFocusRequester,
+                onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
+                onAutoUnlockAllOneClick = onAutoUnlockAllOneClick,
+                onRecheckNow = onRecheckNow,
+            )
 
             snapshot.items.forEachIndexed { idx, item ->
                 PermissionRequirementCard(
@@ -97,56 +121,59 @@ fun StartupPermissionsScreen(
                 )
             }
 
-            TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.lg), tier = LiquidGlassTier.CHROME) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    if (nextPending != null) {
-                        TvActionButton(
-                            text = "Cấp quyền tiếp theo: ${nextPending.actionLabel}",
-                            containerColor = AppColors.Primary,
-                            onClick = { onRequestPermission(nextPending.type) },
-                            modifier = Modifier.weight(1f).focusRequester(primaryFocusRequester),
-                        )
-                    }
-                    TammiOutlinedButton("Kiểm tra lại", onRecheckNow, contentColor = AppColors.Primary)
-                }
-                if (onSkipRomUnsupported != null) {
-                    Spacer(Modifier.height(TammiSpacing.sm))
-                    TammiOutlinedButton(
-                        text = "ROM TV Box không có mục này → Bỏ qua & Vào ứng dụng",
-                        onClick = onSkipRomUnsupported,
-                        modifier = Modifier.fillMaxWidth(),
-                        compact = true,
-                        contentColor = AppColors.TextSecondary,
-                    )
-                }
+            TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
+                Text(
+                    text = "Hướng dẫn bật trực tiếp trên TV Box & Checklist 5 bước cài đặt không bỏ sót:",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AppColors.Text,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "1. Bật Trợ năng (Bắt buộc — Báo Đỏ nếu thiếu): Bấm nút Đỏ ở trên (hoặc vào Cài đặt TV › Tùy chọn thiết bị › Hỗ trợ tiếp cận / Trợ năng › Dịch vụ đã tải xuống) › Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm Cho phép / OK.\n" +
+                        "2. Cấp đủ quyền trực 24/7: Bỏ giới hạn Pin (Không hạn chế) + Hiển thị trên ứng dụng khác / Đặt Màn hình chính TV + Cho phép cài cập nhật APK.\n" +
+                        "3. Đăng nhập Tài khoản đơn vị (PALUZZ / Điểm Danh / Đón Trả) để máy tự lưu phiên 24/7.\n" +
+                        "4. Cắm chung mạng LAN với máy Khuôn mặt Hikvision / Vân tay FKAttend để tự dò & thu nhận.\n" +
+                        "5. Ngay khi bật đủ mục cuối cùng, ứng dụng tự mở thẳng vào màn hình làm việc.",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.TextSecondary,
+                    lineHeight = 18.sp,
+                )
+                val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
+                val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
+                val rootText = if (rootShortLabel.isNotBlank()) " • $rootShortLabel" else ""
+                val lanText = if (webConsoleUrl.isNotBlank()) " • LAN: ${webConsoleUrl.removePrefix("http://")}" else ""
+                val pinText = if (showDefaultPinHint && webConsoleUrl.isNotBlank()) " (Mã PIN: 1234)" else ""
                 Spacer(Modifier.height(TammiSpacing.xs))
                 Text(
-                    text = "Ứng dụng sẽ tự động vào màn hình Đăng nhập ngay sau khi tất cả quyền bắt buộc được cấp đủ.",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.TextSecondary,
+                    text = "$idText$pairText$rootText$lanText$pinText",
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.PrimaryText,
                 )
-                if (webConsoleUrl.isNotBlank()) {
-                    Spacer(Modifier.height(TammiSpacing.sm))
-                    val pinText = if (showDefaultPinHint) " • Mã mặc định: 1234" else ""
-                    Text(
-                        text = "Web quản trị LAN đang mở: $webConsoleUrl$pinText",
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.PrimaryText,
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun PermissionsHeaderBanner(snapshot: StartupPermissionsSnapshot, isTv: Boolean) {
+private fun PermissionsHeaderBanner(
+    snapshot: StartupPermissionsSnapshot,
+    isTv: Boolean,
+    unlockBusy: Boolean,
+    unlockBanner: String,
+    nextPending: StartupPermissionItem?,
+    primaryFocusRequester: FocusRequester,
+    onRequestNext: () -> Unit,
+    onAutoUnlockAllOneClick: () -> Unit,
+    onRecheckNow: () -> Unit,
+) {
     val total = snapshot.totalMandatoryCount.coerceAtLeast(1)
     val done = snapshot.grantedMandatoryCount.coerceAtMost(total)
     val progress = done.toFloat() / total.toFloat()
+    val a11yGranted = snapshot.items.firstOrNull { it.type == StartupPermissionType.REMOTE_ACCESSIBILITY }?.granted != false
 
     Column(
         modifier = Modifier
@@ -154,24 +181,27 @@ private fun PermissionsHeaderBanner(snapshot: StartupPermissionsSnapshot, isTv: 
             .liquidGlassLayer(
                 shape = TammiRadii.panelShape,
                 tier = LiquidGlassTier.CHROME,
-                borderOverride = AppColors.Primary.copy(alpha = 0.36f),
+                borderOverride = if (!a11yGranted) AppColors.Red.copy(alpha = 0.78f) else AppColors.Red.copy(alpha = 0.45f),
                 shadowElevation = 14.dp,
             ),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(AppColors.Primary))
+        Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(if (!a11yGranted) AppColors.Red else AppColors.Primary))
         Column(modifier = Modifier.padding(TammiSpacing.lg), verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    text = "Cấp quyền bắt buộc để chạy 24/7",
+                    text = if (!a11yGranted) "CẢNH BÁO ĐỎ: CHƯA BẬT TRỢ NĂNG TV BOX" else "Bắt buộc bật đủ Toàn quyền TV Box 24/7",
                     fontSize = if (isTv) 20.sp else 18.sp,
                     fontWeight = FontWeight.Black,
-                    color = AppColors.Text,
+                    color = if (!a11yGranted) AppColors.Red else AppColors.Text,
                     modifier = Modifier.weight(1f),
                 )
-                TammiStatusPill("Đã cấp $done/$total", tone = if (done >= total) TammiBadgeTone.SUCCESS else TammiBadgeTone.WARNING)
+                TammiStatusPill(
+                    label = if (!a11yGranted) "CHƯA BẬT TRỢ NĂNG ($done/$total)" else "Đã bật $done/$total (Bắt buộc)",
+                    tone = if (done >= total) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                )
             }
             Text(
-                text = "Cấp đủ các quyền bên dưới ngay bây giờ để ứng dụng tự bật khi có điện và trực chấm công 24/7 mà không cần vào Cài đặt lại.",
+                text = "Bấm nút xanh bên dưới trên Remote TV để bật lần lượt từng quyền còn thiếu (hoặc bấm Mở khóa tự động 1 chạm nếu TV Box đã Root / bật ADB). Khi đủ $total/$total quyền, máy sẽ khởi động lại từ xa ổn định và luôn vào thẳng App 24/7.",
                 fontSize = if (isTv) 13.5.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,
@@ -179,10 +209,46 @@ private fun PermissionsHeaderBanner(snapshot: StartupPermissionsSnapshot, isTv: 
             )
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
-                color = if (done >= total) AppColors.Green else AppColors.Primary,
+                color = if (done >= total) AppColors.Green else if (!a11yGranted) AppColors.Red else AppColors.Primary,
                 trackColor = AppColors.SurfaceMuted,
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
             )
+            if (unlockBanner.isNotBlank()) {
+                Text(
+                    text = unlockBanner,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.PrimaryText,
+                    lineHeight = 18.sp,
+                )
+            }
+            if (nextPending != null) {
+                val isA11yNext = nextPending.type == StartupPermissionType.REMOTE_ACCESSIBILITY
+                TvActionButton(
+                    text = "Bấm OK bật ngay (${done + 1}/$total): ${nextPending.actionLabel}",
+                    containerColor = if (isA11yNext) AppColors.Red else AppColors.Primary,
+                    enabled = !unlockBusy,
+                    onClick = onRequestNext,
+                    modifier = Modifier.fillMaxWidth().focusRequester(primaryFocusRequester),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
+                TammiOutlinedButton(
+                    text = if (unlockBusy) "Đang tự nạp toàn quyền..." else "Mở khóa Toàn quyền 1 chạm (Root / ADB)",
+                    onClick = onAutoUnlockAllOneClick,
+                    enabled = !unlockBusy,
+                    contentColor = AppColors.Primary,
+                    compact = true,
+                    modifier = Modifier.weight(1f),
+                )
+                TammiOutlinedButton(
+                    text = "Kiểm tra lại",
+                    onClick = onRecheckNow,
+                    enabled = !unlockBusy,
+                    contentColor = AppColors.Primary,
+                    compact = true,
+                )
+            }
         }
     }
 }
@@ -196,25 +262,27 @@ private fun PermissionRequirementCard(
     onRequest: () -> Unit,
     onEnableTvHome: () -> Unit,
 ) {
+    val isA11yMissing = !item.granted && item.type == StartupPermissionType.REMOTE_ACCESSIBILITY
     val border = when {
         item.granted -> AppColors.Green.copy(alpha = 0.38f)
-        item.required -> AppColors.Primary.copy(alpha = 0.34f)
+        isA11yMissing -> AppColors.Red.copy(alpha = 0.72f)
+        item.required -> AppColors.Red.copy(alpha = 0.38f)
         else -> AppColors.Border
     }
     TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.lg), borderColor = border) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (item.granted) AppColors.GreenBright else AppColors.AmberBright))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(if (item.granted) AppColors.GreenBright else AppColors.Red))
             Text(
                 text = "$stepNumber. ${item.title}",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = AppColors.Text,
+                color = if (isA11yMissing) AppColors.Red else AppColors.Text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             TammiStatusPill(
-                label = if (item.granted) "Đã cấp ✓" else if (item.required) "Bắt buộc" else "Tuỳ chọn",
+                label = if (item.granted) "Đã bật" else if (isA11yMissing) "CHƯA BẬT · BÁO ĐỎ" else if (item.required) "CHƯA BẬT · Bắt buộc" else "Tuỳ chọn",
                 tone = if (item.granted) TammiBadgeTone.SUCCESS else if (item.required) TammiBadgeTone.DANGER else TammiBadgeTone.NEUTRAL,
             )
         }
@@ -224,7 +292,13 @@ private fun PermissionRequirementCard(
             Spacer(Modifier.height(TammiSpacing.md))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
                 if (!item.granted) {
-                    TvActionButton(item.actionLabel, AppColors.Primary, onRequest, Modifier.weight(1f), compact = true)
+                    TvActionButton(
+                        item.actionLabel,
+                        if (isA11yMissing) AppColors.Red else AppColors.Primary,
+                        onRequest,
+                        Modifier.weight(1f),
+                        compact = true,
+                    )
                 }
                 if (showHomeShortcut && !isDefaultHome) {
                     TammiOutlinedButton(

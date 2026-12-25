@@ -44,11 +44,11 @@ object StartupPermissionsHelper {
         val installGranted = if (sdk >= Build.VERSION_CODES.O) {
             runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
         } else true
-        val a11yGranted = TvRemoteAccessibilityService.isEnabled(context)
+        val a11yGranted = SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(context)
         val canResolveA11y = canResolve(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
         val isDo = runCatching { dpm?.isDeviceOwnerApp(context.packageName) == true }.getOrDefault(false)
-        val hasSilentRootOrDo = isDo || com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.probeRootSuAvailable()
+        val hasSilentRootOrDo = isDo || SystemRebootAndBootBridge.rootStatusFlow.value.isRooted
 
         return evaluateForCapabilities(
             sdkInt = sdk,
@@ -85,17 +85,29 @@ object StartupPermissionsHelper {
         hasSilentRootOrDeviceOwner: Boolean = true,
     ): StartupPermissionsSnapshot {
         val items = mutableListOf<StartupPermissionItem>()
-        // 1. Quyền tự động bật app khi mất điện có lại / mở máy (luôn đặt trên cùng)
+        // 0. Trợ năng điều khiển màn hình, khởi động lại nguồn & tự xác nhận cập nhật OTA (ưu tiên số 1 trên TV Box)
+        if (canResolveA11y) {
+            items += StartupPermissionItem(
+                type = StartupPermissionType.REMOTE_ACCESSIBILITY,
+                title = "Trợ năng TV Box (Điều khiển, Nguồn & Tự cập nhật)",
+                description = "Bắt buộc bật 1 bước để điều khiển từ xa, khởi động lại nguồn từ xa và tự xác nhận cập nhật phần mềm 24/7.",
+                actionLabel = "Bật Trợ năng (1 bước)",
+                granted = a11yGranted,
+                required = true,
+            )
+        }
+
+        // 1. Quyền tự động bật thẳng vào App khi mất điện có lại / khởi động lại máy
         val autoLaunchRequired = (sdkInt >= Build.VERSION_CODES.Q) && (canResolveOverlay || canResolveHome)
         items += StartupPermissionItem(
             type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
-            title = "Tự động bật app khi mở máy",
+            title = "Tự động vào thẳng App khi khởi động lại",
             description = if (sdkInt >= Build.VERSION_CODES.Q) {
-                "Bật \"Hiển thị trên ứng dụng khác\" (hoặc chọn làm Màn hình chính TV) để mất điện có lại tự mở thẳng app."
+                "Bắt buộc bật \"Hiển thị trên ứng dụng khác\" (hoặc đặt làm Màn hình chính TV) để khởi động lại là tự mở thẳng vào App."
             } else {
                 "Thiết bị Android ${sdkInt} hỗ trợ tự khởi chạy sẵn; có thể đặt thêm làm Màn hình chính TV Box bên dưới."
             },
-            actionLabel = if (canResolveOverlay) "Cấp quyền tự bật" else "Đặt Màn hình chính",
+            actionLabel = if (canResolveOverlay) "Cấp quyền tự vào thẳng App" else "Đặt Màn hình chính",
             granted = canAutoBoot,
             required = autoLaunchRequired,
         )
@@ -105,7 +117,7 @@ object StartupPermissionsHelper {
             items += StartupPermissionItem(
                 type = StartupPermissionType.BATTERY_UNRESTRICTED,
                 title = "Chạy nền 24/7 (Bỏ giới hạn pin)",
-                description = "Ngăn Android tự tắt dịch vụ chấm công khi tắt màn hình hoặc chạy liên tục cả ngày.",
+                description = "Bắt buộc cấp để ngăn Android tự đóng ngầm dịch vụ chấm công khi chạy liên tục cả ngày đêm.",
                 actionLabel = "Bỏ giới hạn pin",
                 granted = ignoringBattery,
                 required = canResolveBattery,
@@ -116,7 +128,7 @@ object StartupPermissionsHelper {
         if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.NOTIFICATIONS,
-                title = "Thông báo trạng thái 24/7",
+                title = "Thông báo trạng thái trực 24/7",
                 description = "Hiển thị thanh trạng thái dịch vụ đang trực và cảnh báo ngay khi mất mạng / mất máy.",
                 actionLabel = "Cho phép thông báo",
                 granted = notifGranted,
@@ -128,23 +140,11 @@ object StartupPermissionsHelper {
         if (sdkInt >= Build.VERSION_CODES.O) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.INSTALL_UPDATES,
-                title = "Cho phép tự cập nhật (OTA)",
-                description = "Cho phép cài đặt ngay bản nâng cấp mới từ hệ thống mà không phải tìm bật lại sau này.",
-                actionLabel = "Cho phép cài đặt",
+                title = "Cho phép tự cập nhật phần mềm (OTA)",
+                description = "Bắt buộc bật để tự động nâng cấp phiên bản mới từ hệ thống mà không bị gián đoạn vận hành.",
+                actionLabel = "Cho phép cài đặt OTA",
                 granted = installGranted,
                 required = canResolveInstall,
-            )
-        }
-
-        // 5. Trợ năng điều khiển màn hình từ xa & tự xác nhận cập nhật OTA không chạm trên TV Box chưa Root / chưa Device Owner
-        if (canResolveA11y || a11yGranted) {
-            items += StartupPermissionItem(
-                type = StartupPermissionType.REMOTE_ACCESSIBILITY,
-                title = "Trợ năng điều khiển & tự cập nhật",
-                description = "Bật 1 lần để điều khiển từ xa và tự xác nhận cập nhật phần mềm không cần hộp thoại.",
-                actionLabel = "Bật Trợ năng",
-                granted = a11yGranted,
-                required = isTvDevice && canResolveA11y && !hasSilentRootOrDeviceOwner,
             )
         }
 
@@ -156,18 +156,8 @@ object StartupPermissionsHelper {
         )
     }
 
-    private const val SETUP_PREFS = "chamcong_startup_gate"
-    private const val KEY_BYPASSED = "rom_missing_perm_bypassed"
-
-    fun isSetupBypassed(context: Context): Boolean = runCatching {
-        context.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_BYPASSED, false)
-    }.getOrDefault(false)
-
-    fun markSetupBypassed(context: Context) {
-        runCatching {
-            context.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_BYPASSED, true).apply()
-        }
-    }
+    /** Cổng Toàn quyền & Trợ năng luôn bắt buộc 100% (không cho phép lách/bỏ qua). */
+    fun isSetupBypassed(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = false
 
     /**
      * Tự động cấp trọn bộ quyền vận hành 24/7 không chạm (Zero-Touch Setup) ngay khi mở máy

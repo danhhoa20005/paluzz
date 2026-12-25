@@ -71,7 +71,7 @@ internal fun DevicesPane(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Máy chấm công (${devices.size})",
+                text = if (!isRunning) "Bước 1 · Máy chấm công (${devices.size})" else "Máy chấm công (${devices.size})",
                 fontWeight = FontWeight.Bold,
                 fontSize = if (isTv) 17.sp else 15.sp,
                 color = AppColors.Text,
@@ -235,7 +235,7 @@ private fun TerminalCard(
                 TammiOutlinedButton("Sửa", onRename, Modifier.weight(0.95f), !isBusy, compact = true, contentColor = AppColors.Text)
                 TammiOutlinedButton("Xoá", onDelete, Modifier.weight(0.8f), !isBusy, compact = true, contentColor = AppColors.Red, borderColor = AppColors.Red.copy(alpha = 0.28f))
             } else if (onOpenDoor != null) {
-                TvActionButton("Mở cửa", AppColors.Green, onOpenDoor, Modifier.weight(1f), !isBusy, compact = true)
+                TvActionButton("Mở cửa", AppColors.Primary, onOpenDoor, Modifier.weight(1f), !isBusy, compact = true)
             }
         }
     }
@@ -245,10 +245,10 @@ private fun TerminalCard(
 @Composable
 internal fun TvLiveStatusPane(state: MainUiState, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
-        TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg), borderColor = AppColors.Green.copy(alpha = 0.34f)) {
+        TammiGlassPanel(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg), borderColor = AppColors.Primary.copy(alpha = 0.34f)) {
             Text("Hôm nay", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary)
             Spacer(Modifier.height(TammiSpacing.xs))
-            Text("${state.totalCheckInsToday}", fontSize = 44.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, letterSpacing = (-1).sp, color = AppColors.GreenText)
+            Text("${state.totalCheckInsToday}", fontSize = 44.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, letterSpacing = (-1).sp, color = AppColors.PrimaryText)
             val pollShort = state.lastPollTimeText.substringBefore(" ")
             Text(if (pollShort.isNotBlank()) "Gần nhất: $pollShort" else "Đang trực...", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary)
         }

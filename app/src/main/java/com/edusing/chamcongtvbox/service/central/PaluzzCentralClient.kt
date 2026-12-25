@@ -248,11 +248,15 @@ internal class PaluzzCentralClient(
                 attendanceEngine.state,
                 appUpdateCoordinator.state,
                 configRepository.configFlow,
-            ) { snap, upd, cfg ->
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow,
+            ) { snap, upd, cfg, a11yOn ->
                 val topEv = snap.events.firstOrNull()
                 val evSig = if (topEv != null) "${topEv.timeText}:${topEv.cardId}:${topEv.message.hashCode()}" else ""
                 val updCode = resolveNormalizedUpdateStatus(upd)
-                val criticalSig = "${snap.isRunning}|${snap.connectedCount}|${snap.totalDeviceCount}|${snap.isInternetOnline}|${snap.isDiscovering}|${cfg.mode.code}|${cfg.isLoggedIn}|${cfg.orgName}|$updCode"
+                val permGrantedSig = appContext?.let { ctx ->
+                    runCatching { com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(ctx).grantedMandatoryCount }.getOrDefault(-1)
+                } ?: -1
+                val criticalSig = "${snap.isRunning}|${snap.connectedCount}|${snap.totalDeviceCount}|${snap.isInternetOnline}|${snap.isDiscovering}|${cfg.mode.code}|${cfg.isLoggedIn}|${cfg.orgName}|$updCode|$a11yOn|$permGrantedSig"
                 val highFreqSig = "${snap.totalCheckInsToday}|${snap.pendingCheckInCount}|$evSig"
                 criticalSig to highFreqSig
             }.collect { (criticalSig, highFreqSig) ->
@@ -821,6 +825,20 @@ internal class PaluzzCentralClient(
         val hwModel = runCatching { Build.MODEL?.trim().orEmpty() }.getOrDefault("")
         val hwAndroidVer = runCatching { Build.VERSION.RELEASE?.trim().orEmpty() }.getOrDefault("")
         val normalizedUpdateStatus = resolveNormalizedUpdateStatus(upd)
+        val permSnap = appContext?.let { ctx ->
+            runCatching { com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(ctx) }.getOrNull()
+        }
+        val isDeviceOwnerNow = appContext?.let { ctx ->
+            runCatching {
+                val dpm = ctx.getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+                dpm?.isDeviceOwnerApp(ctx.packageName) == true
+            }.getOrDefault(false)
+        } ?: false
+        val a11yNow = appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(it) }
+            ?: com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.value
+        val allPermsNow = permSnap?.allMandatoryGranted ?: a11yNow
+        val grantedPermsNow = permSnap?.grantedMandatoryCount ?: 0
+        val totalPermsNow = permSnap?.totalMandatoryCount ?: 0
 
         val statusObj = JSONObject()
             .put("deviceCategory", CATEGORY_PALUZZ_BOX)
@@ -865,6 +883,11 @@ internal class PaluzzCentralClient(
                 "rebootCapability",
                 appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.detectRebootCapabilityMode(it) } ?: "JVM",
             )
+            .put("isDeviceOwner", isDeviceOwnerNow)
+            .put("accessibilityEnabled", a11yNow)
+            .put("allMandatoryPermissionsGranted", allPermsNow)
+            .put("grantedMandatoryPermissions", grantedPermsNow)
+            .put("totalMandatoryPermissions", totalPermsNow)
             .put("lastPollTimeText", snap.lastPollTimeText)
             .put("lastAutoPushText", snap.lastAutoPushText)
             .put("nextAutoPushText", cfg.autoPushSchedule.nextSlotText(nowMs))
@@ -912,8 +935,13 @@ internal class PaluzzCentralClient(
                     .put("hwFingerprint", hwIdentity.hwFingerprint)
                     .put("hwSource", hwIdentity.hwSource)
                     .put("rooted", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.isRooted)
+                    .put("isDeviceOwner", isDeviceOwnerNow)
                     .put("rootChecked", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.checked)
                     .put("rootStatusText", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.shortLabel)
+                    .put("accessibilityEnabled", a11yNow)
+                    .put("allMandatoryPermissionsGranted", allPermsNow)
+                    .put("grantedMandatoryPermissions", grantedPermsNow)
+                    .put("totalMandatoryPermissions", totalPermsNow)
             )
             put("deviceCategory", CATEGORY_PALUZZ_BOX)
             put("schoolGroup", effectiveGroup)
@@ -961,9 +989,16 @@ internal class PaluzzCentralClient(
             }
 
             "capture_screenshot_now" -> {
-                val dur = msg.optLong("watchDurationMs", 14_000L).coerceIn(3_000L, 60_000L)
-                watchScreenUntilMs = clockMs() + dur
+                val isSingleShot = msg.optBoolean("singleShot", false) || msg.optLong("watchDurationMs", 14_000L) <= 0L
+                if (!isSingleShot) {
+                    val dur = msg.optLong("watchDurationMs", 14_000L).coerceIn(3_000L, 60_000L)
+                    watchScreenUntilMs = clockMs() + dur
+                }
                 runCatching { scheduler?.execute { captureAndPushScreenshotNow() } }
+            }
+
+            "stop_watch_screen" -> {
+                watchScreenUntilMs = 0L
             }
 
             "server_endpoint_update" -> {
@@ -987,7 +1022,7 @@ internal class PaluzzCentralClient(
                     it.copy(
                         connected = false,
                         transportMode = "AUTH_ERROR",
-                        message = "⚠️ Server Trung Tâm từ chối kết nối ($errCode): $errMsg",
+                        message = "Server Trung Tâm từ chối kết nối ($errCode): $errMsg",
                     )
                 }
                 attendanceEngine.appendLog("Server Trung Tâm", "-", "Từ chối xác thực [$errCode]: $errMsg", EventSeverity.WARNING)
@@ -1110,6 +1145,8 @@ internal class PaluzzCentralClient(
         if (resp.optBoolean("watchScreen", false)) {
             watchScreenUntilMs = clockMs() + 13_000L
             runCatching { scheduler?.execute { captureAndPushScreenshotNow() } }
+        } else {
+            watchScreenUntilMs = 0L
         }
 
         markCentralConnected(serverUrl, transport, approved)
@@ -1328,12 +1365,12 @@ internal class PaluzzCentralClient(
                     appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1391,7 +1428,16 @@ internal class PaluzzCentralClient(
                 true to "Đã dừng quét mạng LAN ngay lập tức."
             }
 
-            "reconnect_all", "reload", "hard_reload", "sync_offline_now" -> {
+            "push_pending", "sync_offline_now" -> {
+                asyncScope.launch {
+                    runCatching { attendanceEngine.flushPendingNow() }
+                    attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
+                    pushImmediateStatusIfConnected()
+                }
+                true to "Đang đẩy bù dữ liệu chấm công lưu tạm & đồng bộ toàn bộ máy chấm công..."
+            }
+
+            "reconnect_all", "reload", "hard_reload" -> {
                 asyncScope.launch {
                     attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
                     pushImmediateStatusIfConnected()
@@ -1589,9 +1635,9 @@ internal class PaluzzCentralClient(
 
             "delete_terminal_user" -> handleRemoteDeleteUser(inner)
 
-            "clear_logs" -> {
+            "clear_logs", "clear_ram_soft" -> {
                 attendanceEngine.clearLiveLogView()
-                true to "Đã xóa nhật ký trực tiếp trên TV Box."
+                true to "Đã xóa nhật ký trực tiếp & làm mới bộ đệm mềm trên TV Box."
             }
 
             "touch", "tap", "click", "long_press" -> {

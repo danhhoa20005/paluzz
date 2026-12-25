@@ -23,6 +23,7 @@ class AppViewModelFactory(
             attendanceEngine = container.attendanceEngine,
             loginUseCase = container.loginUseCase,
             internetProbe = container.internetProbe,
+            centralClient = container.centralClient,
         ) as T
 
         modelClass.isAssignableFrom(MainViewModel::class.java) -> MainViewModel(

@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edusing.chamcongtvbox.presentation.components.LiquidGlassChip
 import com.edusing.chamcongtvbox.presentation.components.TammiErrorStateCard
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
-import com.edusing.chamcongtvbox.presentation.components.TammiModeSwitcherCard
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
 import com.edusing.chamcongtvbox.presentation.components.TammiSwitchRow
 import com.edusing.chamcongtvbox.presentation.components.TvActionButton
@@ -92,13 +91,6 @@ internal fun SettingsScreen(
         if (ui.isTwoPane) {
             Row(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = ui.horizontalPadding, vertical = ui.verticalPadding), horizontalArrangement = Arrangement.spacedBy(ui.cardSpacing)) {
                 Column(modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(ui.cardSpacing)) {
-                    TammiModeSwitcherCard(activeMode = state.activeMode, onSelectMode = { viewModel.switchMode(it, onModeSwitchRequireLogin) })
-                    DailyEssentialsCard(state, viewModel)
-                    if (onLogoutClick != null) {
-                        TammiOutlinedButton("Đổi tài khoản", onLogoutClick, contentColor = AppColors.Red, borderColor = AppColors.Red.copy(alpha = 0.34f), modifier = Modifier.fillMaxWidth())
-                    }
-                }
-                Column(modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(ui.cardSpacing)) {
                     CentralServerCard(
                         centralSnapshot = state.centralSnapshot,
                         serverUrlInput = state.centralServerUrlInput,
@@ -109,8 +101,14 @@ internal fun SettingsScreen(
                         onGroupNameChange = viewModel::onCentralGroupNameChange,
                         onSaveClick = viewModel::saveCentralServerSettings,
                     )
-                    AppUpdateCard(state.updateState, viewModel::onAutoUpdateEnabledChange, viewModel::checkAppUpdateNow, viewModel::installAppUpdateNow)
+                    DailyEssentialsCard(state, viewModel)
+                    if (onLogoutClick != null) {
+                        TammiOutlinedButton("Đổi tài khoản", onLogoutClick, contentColor = AppColors.Red, borderColor = AppColors.Red.copy(alpha = 0.34f), modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                Column(modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(ui.cardSpacing)) {
                     DeviceHealthCard(webConsoleUrl = state.webConsoleUrl)
+                    AppUpdateCard(state.updateState, viewModel::onAutoUpdateEnabledChange, viewModel::checkAppUpdateNow, viewModel::installAppUpdateNow)
                     AdvancedSettingsAccordion(state, viewModel, expanded = showAdvanced, onToggle = { showAdvanced = !showAdvanced })
                 }
             }
@@ -119,8 +117,6 @@ internal fun SettingsScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ui.horizontalPadding, vertical = ui.verticalPadding),
                 verticalArrangement = Arrangement.spacedBy(ui.cardSpacing),
             ) {
-                TammiModeSwitcherCard(activeMode = state.activeMode, onSelectMode = { viewModel.switchMode(it, onModeSwitchRequireLogin) })
-                DailyEssentialsCard(state, viewModel)
                 CentralServerCard(
                     centralSnapshot = state.centralSnapshot,
                     serverUrlInput = state.centralServerUrlInput,
@@ -131,8 +127,9 @@ internal fun SettingsScreen(
                     onGroupNameChange = viewModel::onCentralGroupNameChange,
                     onSaveClick = viewModel::saveCentralServerSettings,
                 )
-                AppUpdateCard(state.updateState, viewModel::onAutoUpdateEnabledChange, viewModel::checkAppUpdateNow, viewModel::installAppUpdateNow)
+                DailyEssentialsCard(state, viewModel)
                 DeviceHealthCard(webConsoleUrl = state.webConsoleUrl)
+                AppUpdateCard(state.updateState, viewModel::onAutoUpdateEnabledChange, viewModel::checkAppUpdateNow, viewModel::installAppUpdateNow)
                 AdvancedSettingsAccordion(state, viewModel, expanded = showAdvanced, onToggle = { showAdvanced = !showAdvanced })
                 if (bottomInset.value > 0f) Spacer(Modifier.height(bottomInset))
             }

@@ -102,8 +102,8 @@ internal fun CentralServerCard(
                     OutlinedTextField(
                         value = boxNameInput,
                         onValueChange = onBoxNameChange,
-                        label = { Text("Tên TV Box", maxLines = 1) },
-                        placeholder = { Text("VD: Cổng 1", maxLines = 1) },
+                        label = { Text("Tên vị trí TV Box *", maxLines = 1) },
+                        placeholder = { Text("VD: Cổng Chính", maxLines = 1) },
                         singleLine = true,
                         shape = TammiRadii.inputShape,
                         colors = tammiFieldColors(),
@@ -115,7 +115,7 @@ internal fun CentralServerCard(
                     OutlinedTextField(
                         value = groupNameInput,
                         onValueChange = onGroupNameChange,
-                        label = { Text("Trường / Đơn vị", maxLines = 1) },
+                        label = { Text("Trường / Đơn vị *", maxLines = 1) },
                         placeholder = { Text("VD: TH Đông Hưng", maxLines = 1) },
                         singleLine = true,
                         shape = TammiRadii.inputShape,
@@ -130,8 +130,8 @@ internal fun CentralServerCard(
                 OutlinedTextField(
                     value = boxNameInput,
                     onValueChange = onBoxNameChange,
-                    label = { Text("Tên TV Box", maxLines = 1) },
-                    placeholder = { Text("VD: Cổng 1", maxLines = 1) },
+                    label = { Text("Tên vị trí TV Box *", maxLines = 1) },
+                    placeholder = { Text("VD: Cổng Chính", maxLines = 1) },
                     singleLine = true,
                     shape = TammiRadii.inputShape,
                     colors = tammiFieldColors(),
@@ -144,7 +144,7 @@ internal fun CentralServerCard(
                 OutlinedTextField(
                     value = groupNameInput,
                     onValueChange = onGroupNameChange,
-                    label = { Text("Trường / Đơn vị", maxLines = 1) },
+                    label = { Text("Trường / Đơn vị *", maxLines = 1) },
                     placeholder = { Text("VD: TH Đông Hưng", maxLines = 1) },
                     singleLine = true,
                     shape = TammiRadii.inputShape,

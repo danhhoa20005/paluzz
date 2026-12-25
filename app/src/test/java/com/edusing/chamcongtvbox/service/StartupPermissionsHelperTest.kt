@@ -133,4 +133,46 @@ class StartupPermissionsHelperTest {
         assertEquals(1, snap.totalMandatoryCount)
         assertEquals(1, snap.grantedMandatoryCount)
     }
+
+    @Test
+    fun android12TvBox_accessibilityAndFullPermissionsAreStrictlyMandatoryFirst() {
+        val blocked = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = Build.VERSION_CODES.S,
+            isTvDevice = true,
+            canAutoBoot = false,
+            isDefaultHomeLauncher = false,
+            canResolveOverlay = true,
+            canResolveHome = true,
+            ignoringBattery = false,
+            canResolveBattery = true,
+            notifGranted = true,
+            installGranted = false,
+            canResolveInstall = true,
+            a11yGranted = false,
+            canResolveA11y = true,
+        )
+        assertFalse(blocked.allMandatoryGranted)
+        assertEquals(4, blocked.totalMandatoryCount)
+        assertEquals(0, blocked.grantedMandatoryCount)
+        assertEquals(StartupPermissionType.REMOTE_ACCESSIBILITY, blocked.nextPending?.type)
+
+        val unlocked = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = Build.VERSION_CODES.S,
+            isTvDevice = true,
+            canAutoBoot = true,
+            isDefaultHomeLauncher = true,
+            canResolveOverlay = true,
+            canResolveHome = true,
+            ignoringBattery = true,
+            canResolveBattery = true,
+            notifGranted = true,
+            installGranted = true,
+            canResolveInstall = true,
+            a11yGranted = true,
+            canResolveA11y = true,
+        )
+        assertTrue(unlocked.allMandatoryGranted)
+        assertNull(unlocked.nextPending)
+        assertEquals(4, unlocked.grantedMandatoryCount)
+    }
 }

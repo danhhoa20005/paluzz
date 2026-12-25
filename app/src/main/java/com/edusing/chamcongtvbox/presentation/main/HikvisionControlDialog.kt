@@ -45,6 +45,7 @@ import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
 import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
 import com.edusing.chamcongtvbox.presentation.components.TvActionButton
+import com.edusing.chamcongtvbox.presentation.components.TvSafeConfirmDialog
 import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassTier
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
@@ -70,7 +71,7 @@ internal fun HikvisionControlDialog(
     var health by remember(device.key) { mutableStateOf<HikvisionHealthStatus?>(null) }
     var webhook by remember(device.key) { mutableStateOf<HikvisionWebhookConfig?>(null) }
     var busy by remember { mutableStateOf(true) }
-    var confirmReboot by remember { mutableStateOf(false) }
+    var pendingDangerOp by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var faceProgress by remember { mutableStateOf<BatchProgress?>(null) }
     val stats = container.hikvisionWebhookStats()
@@ -90,7 +91,7 @@ internal fun HikvisionControlDialog(
 
     fun runAction(block: suspend () -> Result<String>) {
         scope.launch(Dispatchers.IO) {
-            busy = true; notice = null; confirmReboot = false
+            busy = true; notice = null; pendingDangerOp = null
             block().fold(
                 onSuccess = { msg ->
                     notice = msg to true
@@ -158,22 +159,16 @@ internal fun HikvisionControlDialog(
                 )
             }
             Text("Đích trên máy: ${wh?.summaryUrl ?: "—"} • Nhận: ${stats.eventCount} lượt / ${stats.heartbeatCount} nhịp", fontSize = 12.sp, color = AppColors.TextSecondary)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvActionButton(
-                    text = "Gắn Webhook về máy này", containerColor = AppColors.Green, enabled = !busy && localIp.isNotBlank(), compact = true, modifier = Modifier.weight(1.3f),
-                    onClick = { runAction { ctrl.configureWebhook(device, HikvisionWebhookConfig(true, "HTTP", "ipaddress", localIp, localPort, "/hikvision/event")) } },
-                )
-                TammiOutlinedButton(
-                    text = "Tắt Webhook", enabled = !busy, compact = true, contentColor = AppColors.Red, borderColor = AppColors.Red.copy(alpha = 0.35f), modifier = Modifier.weight(0.9f),
-                    onClick = { runAction { ctrl.clearWebhook(device) } },
-                )
-            }
+            TvActionButton(
+                text = "Gắn Webhook về máy này", containerColor = AppColors.Primary, enabled = !busy && localIp.isNotBlank(), compact = true, modifier = Modifier.fillMaxWidth(),
+                onClick = { runAction { ctrl.configureWebhook(device, HikvisionWebhookConfig(true, "HTTP", "ipaddress", localIp, localPort, "/hikvision/event")) } },
+            )
 
             HorizontalDivider(color = AppColors.Line.copy(alpha = 0.5f))
             Text("Thao tác nhanh", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.Text)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvActionButton("Mở cửa", AppColors.Green, { runAction { ctrl.controlDoor(device, HikvisionDoorCommand.OPEN) } }, Modifier.weight(1f), !busy, compact = true)
-                TvActionButton("Bù hôm nay", AppColors.OrbCobalt, {
+                TvActionButton("Mở cửa", AppColors.Primary, { runAction { ctrl.controlDoor(device, HikvisionDoorCommand.OPEN) } }, Modifier.weight(1f), !busy, compact = true)
+                TvActionButton("Bù hôm nay", AppColors.Primary, {
                     runAction {
                         val cfg = container.configRepository.getConfig()
                         val now = container.attendanceEngine.currentServerTimeMillis()
@@ -187,12 +182,7 @@ internal fun HikvisionControlDialog(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TammiOutlinedButton("Đồng bộ giờ VN", { runAction { ctrl.syncVietnamTime(device) } }, Modifier.weight(1f), !busy, compact = true, contentColor = AppColors.Primary)
-                TammiOutlinedButton("Khoá IP tĩnh", { runAction { ctrl.lockStaticIp(device) } }, Modifier.weight(1f), !busy, compact = true, contentColor = AppColors.OrbCobalt)
-            }
-            if (confirmReboot) {
-                TvActionButton("Xác nhận khởi động lại máy", AppColors.Red, { runAction { ctrl.rebootDevice(device) } }, Modifier.fillMaxWidth(), !busy, compact = true)
-            } else {
-                TammiOutlinedButton("Khởi động lại máy chấm công", { confirmReboot = true }, Modifier.fillMaxWidth(), !busy, compact = true, contentColor = AppColors.Red, borderColor = AppColors.Red.copy(alpha = 0.35f))
+                TammiOutlinedButton("Khoá IP tĩnh", { runAction { ctrl.lockStaticIp(device) } }, Modifier.weight(1f), !busy, compact = true, contentColor = AppColors.Primary)
             }
 
             if (otherOnlineHikDevices.isNotEmpty()) {
@@ -227,9 +217,40 @@ internal fun HikvisionControlDialog(
                 )
             }
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppColors.RedSoft)
+                    .border(1.dp, AppColors.Red.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                    .padding(TammiSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
+            ) {
+                Text("Thao tác nguy hiểm (Yêu cầu xác nhận)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.RedText)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TammiOutlinedButton(
+                        text = "Tắt Webhook",
+                        enabled = !busy,
+                        compact = true,
+                        contentColor = AppColors.Red,
+                        borderColor = AppColors.Red.copy(alpha = 0.45f),
+                        modifier = Modifier.weight(0.95f),
+                        onClick = { pendingDangerOp = "CLEAR_WEBHOOK" },
+                    )
+                    TvActionButton(
+                        text = "Khởi động lại máy chấm",
+                        containerColor = AppColors.Red,
+                        enabled = !busy,
+                        compact = true,
+                        modifier = Modifier.weight(1.25f),
+                        onClick = { pendingDangerOp = "REBOOT_HIK" },
+                    )
+                }
+            }
+
             notice?.let { (msg, ok) ->
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) AppColors.GreenSoft else AppColors.RedSoft).padding(TammiSpacing.md)) {
-                    Text(msg, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (ok) AppColors.GreenText else AppColors.RedText)
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) AppColors.PrimarySoft else AppColors.RedSoft).padding(TammiSpacing.md)) {
+                    Text(msg, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (ok) AppColors.PrimaryText else AppColors.RedText)
                 }
             }
 
@@ -237,6 +258,29 @@ internal fun HikvisionControlDialog(
             TammiOutlinedButton("Đóng", enabled = !busy, compact = true, contentColor = AppColors.Text, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
             }
         }
+    }
+
+    when (pendingDangerOp) {
+        "CLEAR_WEBHOOK" -> TvSafeConfirmDialog(
+            title = "Tắt Webhook trên ${device.displayName}?",
+            message = "Khi tắt Webhook, máy chấm công ${device.displayName} (${device.ip}) sẽ ngừng đẩy sự kiện quét mặt tức thì (< 0.5s) về TV Box này và chuyển về chế độ quét định kỳ.",
+            confirmText = "Tắt Webhook",
+            cancelText = "Huỷ an toàn",
+            confirmColor = AppColors.Red,
+            explicitCheckLabel = "Tôi xác nhận tắt Webhook trên máy ${device.displayName}",
+            onConfirm = { runAction { ctrl.clearWebhook(device) } },
+            onDismiss = { pendingDangerOp = null },
+        )
+        "REBOOT_HIK" -> TvSafeConfirmDialog(
+            title = "Khởi động lại phần cứng ${device.displayName}?",
+            message = "Máy chấm công Khuôn mặt ${device.displayName} (${device.ip}) sẽ tắt màn hình và khởi động lại trong khoảng 30–45 giây. Trong thời gian này người dùng chưa thể quét mặt tại cổng.",
+            confirmText = "Khởi động lại máy",
+            cancelText = "Huỷ an toàn",
+            confirmColor = AppColors.Red,
+            explicitCheckLabel = "Tôi đã kiểm tra cổng không đang giờ cao điểm và xác nhận khởi động lại máy",
+            onConfirm = { runAction { ctrl.rebootDevice(device) } },
+            onDismiss = { pendingDangerOp = null },
+        )
     }
 }
 

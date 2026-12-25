@@ -86,7 +86,7 @@ private fun ProtocolOptionCard(
         verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs),
     ) {
         Text(
-            text = if (selected) "$title ✓" else title,
+            text = title,
             fontWeight = FontWeight.Black,
             fontSize = 14.5.sp,
             color = if (selected) AppColors.PrimaryText else AppColors.Text,

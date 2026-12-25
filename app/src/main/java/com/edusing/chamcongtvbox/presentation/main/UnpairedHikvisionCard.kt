@@ -61,16 +61,16 @@ internal fun UnpairedHikvisionCard(
     TammiGlassPanel(
         modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(TammiSpacing.md),
-        borderColor = AppColors.Green.copy(alpha = 0.45f),
+        borderColor = AppColors.Primary.copy(alpha = 0.45f),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(AppColors.GreenBright))
+                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(AppColors.Primary))
                 Text(
                     text = "Tự dò thấy ${devices.size} máy Hikvision trong mạng!",
                     fontWeight = FontWeight.Black,
                     fontSize = 14.5.sp,
-                    color = AppColors.GreenText,
+                    color = AppColors.PrimaryText,
                 )
             }
             devices.forEach { d ->
@@ -90,7 +90,7 @@ internal fun UnpairedHikvisionCard(
             if (!pairError.isNullOrBlank()) TammiErrorStateCard(message = pairError)
             TvActionButton(
                 text = if (isPairing) "Đang kết nối..." else "Nhập mật khẩu 1 lần & Nhận tất cả",
-                containerColor = AppColors.Green,
+                containerColor = AppColors.Primary,
                 enabled = !isPairing,
                 compact = true,
                 onClick = { showDialog = true },
@@ -125,20 +125,20 @@ private fun PairHikvisionModal(
     val colors = tammiFieldColors()
 
     Dialog(onDismissRequest = onDismiss) {
-        TammiGlassPanel(modifier = Modifier.fillMaxWidth(), borderColor = AppColors.Green.copy(alpha = 0.42f), tier = LiquidGlassTier.CHROME) {
+        TammiGlassPanel(modifier = Modifier.fillMaxWidth(), borderColor = AppColors.Primary.copy(alpha = 0.42f), tier = LiquidGlassTier.CHROME) {
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
                 Text("Nhận ${devices.size} máy Hikvision tự động", fontSize = 17.sp, fontWeight = FontWeight.Black, color = AppColors.Text)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(TammiRadii.inputShape)
-                        .background(AppColors.GreenSoft)
-                        .border(1.dp, AppColors.Green.copy(alpha = 0.30f), TammiRadii.inputShape)
+                        .background(AppColors.PrimarySoft)
+                        .border(1.dp, AppColors.Primary.copy(alpha = 0.30f), TammiRadii.inputShape)
                         .padding(TammiSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs),
                 ) {
                     devices.forEach { d ->
-                        Text("${d.model} (${d.ip}:${d.httpPort})", fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = AppColors.GreenText)
+                        Text("${d.model} (${d.ip}:${d.httpPort})", fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                     }
                 }
 
@@ -169,16 +169,16 @@ private fun PairHikvisionModal(
 
                 if (isPairing) {
                     Row(Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(18.dp), strokeWidth = 2.4.dp, color = AppColors.Green)
+                        CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(18.dp), strokeWidth = 2.4.dp, color = AppColors.Primary)
                         Spacer(Modifier.width(8.dp))
-                        Text("Đang kết nối & lưu máy...", fontWeight = FontWeight.Bold, color = AppColors.GreenText)
+                        Text("Đang kết nối & lưu máy...", fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TammiOutlinedButton("Huỷ", onClick = onDismiss, modifier = Modifier.weight(0.75f))
                         TvActionButton(
                             text = "Kết nối & Nhận ngay",
-                            containerColor = AppColors.Green,
+                            containerColor = AppColors.Primary,
                             enabled = password.isNotBlank(),
                             onClick = { onConfirm(username, password) },
                             modifier = Modifier.weight(1.25f),

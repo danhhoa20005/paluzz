@@ -41,7 +41,7 @@ internal class AlertNotifier(
         runCatching {
             val cfg = store.load()
             require(cfg.hasAnyChannel) { "Chưa cấu hình Telegram Bot hoặc Webhook cảnh báo" }
-            val results = dispatch(cfg, orgName, "Kiểm tra kết nối cảnh báo", "Cảnh báo từ TV Box / Chấm công hoạt động bình thường ✓", "Hệ thống", "INFO")
+            val results = dispatch(cfg, orgName, "Kiểm tra kết nối cảnh báo", "Cảnh báo từ TV Box / Chấm công hoạt động bình thường", "Hệ thống", "INFO")
             require(results.any { it.second }) {
                 "Gửi thất bại: ${results.joinToString("; ") { "${it.first}: ${it.third}" }}"
             }

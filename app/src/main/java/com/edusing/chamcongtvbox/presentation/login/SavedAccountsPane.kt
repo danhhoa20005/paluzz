@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.edusing.chamcongtvbox.domain.model.SavedAccount
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
+import com.edusing.chamcongtvbox.presentation.components.TvSafeConfirmDialog
 import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
@@ -49,6 +50,8 @@ internal fun SavedAccountsPane(
     compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    var pendingDeleteAcc by remember { mutableStateOf<SavedAccount?>(null) }
+
     TammiGlassPanel(modifier = modifier, padding = PaddingValues(TammiSpacing.lg)) {
         Text("Tài khoản đã lưu (${accounts.size})", fontWeight = FontWeight.Black, fontSize = 15.sp, color = AppColors.Text)
         Text("Chạm để điền nhanh tài khoản và đăng nhập", fontSize = 12.sp, color = AppColors.TextSecondary)
@@ -56,7 +59,7 @@ internal fun SavedAccountsPane(
 
         if (compact) {
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                accounts.forEach { acc -> SavedAccountRow(acc, { onSelect(acc) }, { onDelete(acc.username) }) }
+                accounts.forEach { acc -> SavedAccountRow(acc, { onSelect(acc) }, { pendingDeleteAcc = acc }) }
             }
         } else {
             LazyColumn(
@@ -64,10 +67,27 @@ internal fun SavedAccountsPane(
                 modifier = Modifier.heightIn(max = 260.dp),
             ) {
                 items(accounts, key = { it.username }) { acc ->
-                    SavedAccountRow(acc, { onSelect(acc) }, { onDelete(acc.username) })
+                    SavedAccountRow(acc, { onSelect(acc) }, { pendingDeleteAcc = acc })
                 }
             }
         }
+    }
+
+    pendingDeleteAcc?.let { target ->
+        TvSafeConfirmDialog(
+            title = "Xoá tài khoản đã lưu?",
+            message = "Xoá tài khoản \"${target.orgName.ifBlank { target.username }}\" (${target.username}) khỏi danh sách ghi nhớ trên TV Box này?",
+            confirmText = "Xoá tài khoản",
+            cancelText = "Huỷ an toàn",
+            confirmColor = AppColors.Red,
+            explicitCheckLabel = "Tôi xác nhận xoá tài khoản ${target.username} khỏi danh sách ghi nhớ",
+            onConfirm = {
+                val u = target.username
+                pendingDeleteAcc = null
+                onDelete(u)
+            },
+            onDismiss = { pendingDeleteAcc = null },
+        )
     }
 }
 

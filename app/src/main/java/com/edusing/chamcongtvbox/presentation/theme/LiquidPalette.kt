@@ -103,35 +103,35 @@ internal val DaylightLiquidPalette = LiquidPalette(
     text = Color(0xFF0F172A),
     textSecondary = Color(0xFF334155),
     muted = Color(0xFF475569),
-    // Màu nhấn chủ đạo Xanh Royal đồng bộ 100% với Web Tổng & PM Quẹt thẻ (#2563EB / #1D4ED8)
+    // Màu nhấn chủ đạo Xanh Dương có chủ đích đồng bộ 100% toàn hệ sinh thái (#2563EB / #1D4ED8)
     primary = Color(0xFF2563EB),
     primaryDark = Color(0xFF1D4ED8),
     primaryText = Color(0xFF1D4ED8),
     primarySoft = Color(0xFFE6EFFE),
     heroIdleColor = Color(0xFF2563EB),
-    heroRunningColor = Color(0xFF059669),
+    heroRunningColor = Color(0xFF2563EB),
     heroSubtitle = Color(0xFF334155),
-    // Màu ngữ nghĩa trung thực, rõ ràng ngay trong 0.1 giây (chỉ dùng cho trạng thái & hành động quan trọng)
+    // Màu ngữ nghĩa có chủ đích: Xanh lá/Vàng chỉ cho chấm tín hiệu trạng thái; Đỏ dành riêng cho Cảnh báo & Thao tác nguy hiểm
     green = Color(0xFF05603A),
     greenBright = Color(0xFF16A34A),
     greenSoft = Color(0xFFDCFCE7),
     greenText = Color(0xFF044E2F),
-    red = Color(0xFFA31624),
-    redText = Color(0xFF8F111E),
-    redSoft = Color(0xFFFEE4E6),
+    red = Color(0xFFDC2626),
+    redText = Color(0xFFB91C1C),
+    redSoft = Color(0xFFFEF2F2),
     amber = Color(0xFF92400E),
     amberBright = Color(0xFFD97706),
     amberSoft = Color(0xFFFEF3C7),
     amberText = Color(0xFF78350F),
-    info = Color(0xFF0A52BD),
-    infoText = Color(0xFF0846A3),
+    info = Color(0xFF1D4ED8),
+    infoText = Color(0xFF1E40AF),
     infoSoft = Color(0xFFE3EEFF),
-    // Thống nhất 1 tông nhấn chính + sắc độ tinh gọn thay vì cầu vồng
-    orbCobalt = Color(0xFF0A52BD),
-    orbTeal = Color(0xFF05603A),
-    orbAmber = Color(0xFF92400E),
-    orbViolet = Color(0xFF0A52BD),
-    orbRose = Color(0xFFB41B2A),
+    // Thống nhất 1 tông Xanh dương chủ đạo (loại bỏ hoàn toàn cầu vồng nhiều màu trên nút/thẻ)
+    orbCobalt = Color(0xFF2563EB),
+    orbTeal = Color(0xFF1D4ED8),
+    orbAmber = Color(0xFF1E40AF),
+    orbViolet = Color(0xFF2563EB),
+    orbRose = Color(0xFFDC2626),
 )
 
 val LocalLiquidPalette = staticCompositionLocalOf { DaylightLiquidPalette }

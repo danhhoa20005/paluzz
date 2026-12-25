@@ -57,8 +57,8 @@ internal fun DetectedTerminalCard(
 ) {
     val isHik = host.isHikvisionTerminal
     val title = if (isHik) host.modelHint.ifBlank { "Hikvision ISAPI" } else "Máy chấm công FK"
-    val borderColor = if (host.alreadyConfigured) AppColors.Primary.copy(alpha = 0.32f) else AppColors.Green.copy(alpha = 0.45f)
-    val bg = if (host.alreadyConfigured) AppColors.PrimarySoft else AppColors.GreenSoft
+    val borderColor = if (host.alreadyConfigured) AppColors.Border else AppColors.Primary.copy(alpha = 0.42f)
+    val bg = if (host.alreadyConfigured) AppColors.SurfaceSubtle else AppColors.PrimarySoft
 
     Column(
         modifier = Modifier
@@ -78,27 +78,27 @@ internal fun DetectedTerminalCard(
             }
             TammiStatusPill(
                 label = when {
-                    host.alreadyConfigured -> "Đã nhận ✓"
+                    host.alreadyConfigured -> "Đã nhận"
                     isHik -> "Hikvision"
                     else -> "FK 5005"
                 },
-                tone = if (host.alreadyConfigured) TammiBadgeTone.PRIMARY else TammiBadgeTone.SUCCESS,
+                tone = if (host.alreadyConfigured) TammiBadgeTone.SUCCESS else TammiBadgeTone.PRIMARY,
             )
         }
 
         if (!host.alreadyConfigured) {
             if (isConnecting) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(18.dp), strokeWidth = 2.4.dp, color = AppColors.Green)
+                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(18.dp), strokeWidth = 2.4.dp, color = AppColors.Primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Đang kết nối & nhận máy...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.GreenText)
+                    Text("Đang kết nối & nhận máy...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                 }
             } else {
                 val btnLabel = if (isHik && !hasSavedHikPassword) "Nhận máy (nhập MK)" else "Nhận máy ngay"
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvActionButton(
                         text = btnLabel,
-                        containerColor = AppColors.Green,
+                        containerColor = AppColors.Primary,
                         enabled = !busyAny,
                         compact = true,
                         onClick = onQuickAccept,

@@ -52,21 +52,21 @@ fun AutoUpdateReadyBanner(
             .liquidGlassLayer(
                 shape = TammiRadii.inputShape,
                 tier = LiquidGlassTier.CHROME,
-                tintOverride = AppColors.GreenSoft,
-                borderOverride = AppColors.GreenText.copy(alpha = 0.42f),
+                tintOverride = AppColors.PrimarySoft,
+                borderOverride = AppColors.Primary.copy(alpha = 0.42f),
                 shadowElevation = 8.dp,
             )
             .padding(horizontal = TammiSpacing.md, vertical = TammiSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
     ) {
-        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.GreenBright))
+        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.Primary))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Bản mới v${rel.versionName} đã tự tải sẵn",
                 fontWeight = FontWeight.Black,
                 fontSize = 13.5.sp,
-                color = AppColors.GreenText,
+                color = AppColors.PrimaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -82,7 +82,7 @@ fun AutoUpdateReadyBanner(
         }
         TvActionButton(
             text = if (updateState.isInstalling) "Đang cài..." else "Cài ngay",
-            containerColor = AppColors.Green,
+            containerColor = AppColors.Primary,
             enabled = !updateState.isInstalling,
             compact = true,
             onClick = onInstallNow,
@@ -128,11 +128,11 @@ fun AutoUpdateCountdownDialog(
     Dialog(onDismissRequest = onSnooze) {
         TammiGlassPanel(
             modifier = Modifier.fillMaxWidth(),
-            borderColor = AppColors.Green.copy(alpha = 0.45f),
+            borderColor = AppColors.Primary.copy(alpha = 0.45f),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(AppColors.GreenBright))
+                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(AppColors.Primary))
                     Text("Tự động cập nhật v${rel.versionName}", fontSize = 17.sp, fontWeight = FontWeight.Black, color = AppColors.Text)
                 }
 
@@ -161,7 +161,7 @@ fun AutoUpdateCountdownDialog(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(16.dp), strokeWidth = 2.2.dp, color = AppColors.Green)
+                    CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(16.dp), strokeWidth = 2.2.dp, color = AppColors.Primary)
                     Text(
                         text = if (isSilentMode) {
                             if (secondsLeft > 0) "Tự động cài đè âm thầm sau ${secondsLeft}s..." else "Đang cài đặt âm thầm..."
@@ -170,7 +170,7 @@ fun AutoUpdateCountdownDialog(
                         },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.GreenText,
+                        color = AppColors.PrimaryText,
                     )
                 }
 
@@ -180,7 +180,7 @@ fun AutoUpdateCountdownDialog(
                     TammiOutlinedButton(text = "Để sau", onClick = onSnooze, modifier = Modifier.weight(0.75f))
                     TvActionButton(
                         text = "Cài ngay",
-                        containerColor = AppColors.Green,
+                        containerColor = AppColors.Primary,
                         onClick = onInstallNow,
                         modifier = Modifier.weight(1.25f),
                     )

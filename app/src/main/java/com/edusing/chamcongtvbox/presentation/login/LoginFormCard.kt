@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +40,6 @@ import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiOfflineBanner
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
 import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
-import com.edusing.chamcongtvbox.presentation.components.TammiSwitchRow
 import com.edusing.chamcongtvbox.presentation.components.TvActionButton
 import com.edusing.chamcongtvbox.presentation.components.tammiFieldColors
 import com.edusing.chamcongtvbox.presentation.theme.AppColors
@@ -49,7 +47,10 @@ import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
 
-/** Thẻ đăng nhập **Clear Liquid Glass Sáng** tối giản, thuần chữ đạt chuẩn WCAG AAA. */
+/**
+ * Thẻ cài đặt & đăng nhập TV Box tối giản:
+ * Bắt buộc nhập đầy đủ 4 thông tin (Tên Trường/Đơn vị, Tên vị trí Box, Tài khoản, Mật khẩu) và tự lưu vĩnh viễn 24/7.
+ */
 @Composable
 internal fun LoginFormCard(
     state: LoginUiState,
@@ -63,20 +64,27 @@ internal fun LoginFormCard(
 
     TammiGlassPanel(
         modifier = modifier,
-        padding = PaddingValues(if (isCompact) TammiSpacing.lg else TammiSpacing.xl),
+        padding = PaddingValues(if (isCompact) TammiSpacing.lg else 20.dp),
     ) {
-        if (!isCompact) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Đăng nhập", fontSize = 19.sp, fontWeight = FontWeight.Black, color = AppColors.Text)
-                    Text("Tài khoản quản trị ${state.orgLabel.lowercase()} trên web tổng", fontSize = 12.5.sp, color = AppColors.TextSecondary)
-                }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Bước 3: Điền 4 thông tin bắt buộc (*)",
+                    fontSize = if (isCompact) 17.sp else 18.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = AppColors.Text,
+                )
+                Text(
+                    text = "Chỉ cài 1 lần duy nhất — TV Box tự nhớ vĩnh viễn kể cả khi mất điện",
+                    fontSize = 12.sp,
+                    color = AppColors.TextSecondary,
+                )
             }
-            Spacer(Modifier.height(TammiSpacing.md))
         }
+        Spacer(Modifier.height(TammiSpacing.sm))
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             if (!state.noticeBanner.isNullOrBlank()) {
                 TammiOfflineBanner(message = state.noticeBanner.orEmpty())
                 if (state.isAutoLoggingIn) {
@@ -89,7 +97,9 @@ internal fun LoginFormCard(
                     )
                 }
             }
-            if (!state.errorMessage.isNullOrBlank()) TammiErrorStateCard(message = state.errorMessage.orEmpty(), onRetry = viewModel::submitLogin)
+            if (!state.errorMessage.isNullOrBlank()) {
+                TammiErrorStateCard(message = state.errorMessage.orEmpty(), onRetry = viewModel::submitLogin)
+            }
             if (!state.serverTestResult.isNullOrBlank()) {
                 val ok = state.serverTestResult.startsWith("Kết nối OK")
                 TammiStatusPill(
@@ -98,10 +108,63 @@ internal fun LoginFormCard(
                 )
             }
 
+            if (!isCompact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = state.schoolOrOrgName,
+                        onValueChange = viewModel::onSchoolOrOrgNameChange,
+                        label = { Text("1. Tên ${state.orgLabel} *", maxLines = 1) },
+                        placeholder = { Text("VD: Trường TH Kim Đồng", maxLines = 1) },
+                        singleLine = true,
+                        shape = TammiRadii.inputShape,
+                        colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = state.boxLocationName,
+                        onValueChange = viewModel::onBoxLocationNameChange,
+                        label = { Text("2. Tên vị trí TV Box *", maxLines = 1) },
+                        placeholder = { Text("VD: Cổng Chính", maxLines = 1) },
+                        singleLine = true,
+                        shape = TammiRadii.inputShape,
+                        colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                OutlinedTextField(
+                    value = state.schoolOrOrgName,
+                    onValueChange = viewModel::onSchoolOrOrgNameChange,
+                    label = { Text("1. Tên ${state.orgLabel} *", maxLines = 1) },
+                    placeholder = { Text("VD: Trường TH Kim Đồng", maxLines = 1) },
+                    singleLine = true,
+                    shape = TammiRadii.inputShape,
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.boxLocationName,
+                    onValueChange = viewModel::onBoxLocationNameChange,
+                    label = { Text("2. Tên vị trí TV Box *", maxLines = 1) },
+                    placeholder = { Text("VD: Cổng Chính", maxLines = 1) },
+                    singleLine = true,
+                    shape = TammiRadii.inputShape,
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             OutlinedTextField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
-                label = { Text("Tên đăng nhập") },
+                label = { Text("3. Tài khoản đăng nhập *") },
                 singleLine = true,
                 shape = TammiRadii.inputShape,
                 colors = fieldColors,
@@ -112,7 +175,7 @@ internal fun LoginFormCard(
             OutlinedTextField(
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
-                label = { Text("Mật khẩu") },
+                label = { Text("4. Mật khẩu *") },
                 singleLine = true,
                 shape = TammiRadii.inputShape,
                 colors = fieldColors,
@@ -136,30 +199,22 @@ internal fun LoginFormCard(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            TammiSwitchRow(
-                title = "Ghi nhớ đăng nhập",
-                subtitle = "Tự động kết nối ở các lần mở sau",
-                checked = state.rememberAccount,
-                onCheckedChange = viewModel::onRememberChange,
-            )
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                var serverFocused by remember { mutableStateOf(false) }
-                TextButton(
-                    onClick = viewModel::toggleAdvancedServer,
-                    modifier = Modifier.onFocusChanged { serverFocused = it.isFocused }.tvFocusRing(serverFocused, 10),
-                ) {
-                    Text(
-                        text = if (state.showAdvancedServer) "Ẩn tuỳ chọn máy chủ" else "Tuỳ chọn máy chủ",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.TextSecondary,
-                    )
-                }
-            }
-
             if (state.showAdvancedServer || !state.errorMessage.isNullOrBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        var serverFocused by remember { mutableStateOf(false) }
+                        TextButton(
+                            onClick = viewModel::toggleAdvancedServer,
+                            modifier = Modifier.onFocusChanged { serverFocused = it.isFocused }.tvFocusRing(serverFocused, 10),
+                        ) {
+                            Text(
+                                text = if (state.showAdvancedServer) "Ẩn địa chỉ máy chủ" else "Đổi địa chỉ máy chủ API",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.TextSecondary,
+                            )
+                        }
+                    }
                     if (state.showAdvancedServer) {
                         OutlinedTextField(
                             value = state.apiDomain,
@@ -170,27 +225,31 @@ internal fun LoginFormCard(
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        TammiOutlinedButton(
+                            text = if (state.isTestingServer) "Đang kiểm tra..." else "Kiểm tra kết nối máy chủ",
+                            enabled = !state.isTestingServer && !state.isLoading,
+                            compact = true,
+                            onClick = viewModel::testServerConnection,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    TammiOutlinedButton(
-                        text = if (state.isTestingServer) "Đang kiểm tra..." else "Kiểm tra kết nối máy chủ",
-                        enabled = !state.isTestingServer && !state.isLoading,
-                        compact = true,
-                        onClick = viewModel::testServerConnection,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
 
             if (state.isLoading) {
                 val loadAccent = AppColors.readableAccent(accent)
-                Row(Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(22.dp), strokeWidth = 2.8.dp, color = loadAccent)
                     Spacer(Modifier.width(TammiSpacing.md))
-                    Text("Đang đăng nhập...", fontWeight = FontWeight.Bold, color = loadAccent)
+                    Text("Đang lưu cấu hình & đăng nhập...", fontWeight = FontWeight.Bold, color = loadAccent)
                 }
             } else {
                 TvActionButton(
-                    text = "Đăng nhập",
+                    text = "Bước 4: Hoàn tất & Bắt đầu vận hành →",
                     containerColor = accent,
                     onClick = viewModel::submitLogin,
                     modifier = Modifier.fillMaxWidth(),

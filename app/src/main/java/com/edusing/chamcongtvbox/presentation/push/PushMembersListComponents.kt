@@ -99,7 +99,7 @@ internal fun PushMemberRowItem(
                 .fillMaxWidth()
                 .padding(start = if (isCompact) TammiSpacing.xs else TammiSpacing.md)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (row.isSelected) AppColors.GreenSoft.copy(alpha = 0.72f) else Color.Transparent)
+                .background(if (row.isSelected) AppColors.PrimarySoft.copy(alpha = 0.72f) else Color.Transparent)
                 .onFocusChanged { focused = it.isFocused }
                 .tvFocusRing(focused, 12)
                 .clickable(enabled = pushable, onClick = onToggle)

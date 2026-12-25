@@ -47,7 +47,7 @@ internal object ServiceEnhancementsObserver {
                         if (alertedOfflineKeys.remove(key) && nowOnline) {
                             val org = container.configRepository.getConfig().orgName
                             scope.launch(Dispatchers.IO) {
-                                container.alertNotifier.notifyAlert(org, "Máy chấm công đã kết nối lại ✓", "Máy ${dev.config.displayName} (${dev.config.ip}) đã hoạt động bình thường.", dev.config.displayName, "INFO")
+                                container.alertNotifier.notifyAlert(org, "Máy chấm công đã kết nối lại", "Máy ${dev.config.displayName} (${dev.config.ip}) đã hoạt động bình thường.", dev.config.displayName, "INFO")
                             }
                         }
                         if (dev.config.isHikvision && key !in prevConnectedKeys) {

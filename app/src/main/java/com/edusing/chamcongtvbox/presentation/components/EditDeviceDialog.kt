@@ -128,7 +128,7 @@ fun EditDeviceDialog(
                     TammiOutlinedButton("Huỷ", onClick = onDismiss, modifier = Modifier.weight(0.75f))
                     TvActionButton(
                         text = "Lưu & Nối lại",
-                        containerColor = AppColors.Green,
+                        containerColor = AppColors.Primary,
                         onClick = {
                             val parts = ip.trim().split('.')
                             val port = portText.toIntOrNull()?.takeIf { it in 1..65535 }

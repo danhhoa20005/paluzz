@@ -78,8 +78,52 @@ object SystemRebootAndBootBridge {
     private val _fullUnlockedFlow = MutableStateFlow(false)
     val fullUnlockedFlow: StateFlow<Boolean> = _fullUnlockedFlow.asStateFlow()
 
+    private val _accessibilityEnabledFlow = MutableStateFlow(false)
+    val accessibilityEnabledFlow: StateFlow<Boolean> = _accessibilityEnabledFlow.asStateFlow()
+
     private val _rootStatusFlow = MutableStateFlow(RootStatusSnapshot())
     val rootStatusFlow: StateFlow<RootStatusSnapshot> = _rootStatusFlow.asStateFlow()
+
+    @Volatile
+    private var pendingAutoReturnAfterA11yEnableUntilMs: Long = 0L
+
+    fun consumePendingReturnOnAccessibilityConnected(): Boolean {
+        val until = pendingAutoReturnAfterA11yEnableUntilMs
+        pendingAutoReturnAfterA11yEnableUntilMs = 0L
+        return until > 0L && SystemClock.elapsedRealtime() <= until
+    }
+
+    fun setAccessibilityEnabledState(enabled: Boolean) {
+        _accessibilityEnabledFlow.value = enabled
+    }
+
+    fun refreshAccessibilityState(context: Context): Boolean {
+        val enabled = TvRemoteAccessibilityService.isEnabled(context.applicationContext)
+        _accessibilityEnabledFlow.value = enabled
+        return enabled
+    }
+
+    fun canResolveAccessibilitySettings(context: Context): Boolean = runCatching {
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).resolveActivity(context.packageManager) != null
+    }.getOrDefault(false)
+
+    /**
+     * Tự gạt BẬT Trợ năng ngay lập tức (< 2ms, 0 gọi su/Root) nếu TV Box đã có quyền WRITE_SECURE_SETTINGS / Device Owner.
+     */
+    fun trySilentEnableAccessibilityFast(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        if (TvRemoteAccessibilityService.isEnabled(appCtx)) {
+            _accessibilityEnabledFlow.value = true
+            return true
+        }
+        if (tryEnableSelfAccessibilityViaSecureSettings(appCtx) && TvRemoteAccessibilityService.isEnabled(appCtx)) {
+            _accessibilityEnabledFlow.value = true
+            _fullUnlockedFlow.value = isFullRemotePowerAndOtaUnlocked(appCtx)
+            return true
+        }
+        _accessibilityEnabledFlow.value = false
+        return false
+    }
 
     @Volatile
     private var powerMenuRebootArmedUntilElapsedMs: Long = 0L
@@ -117,8 +161,13 @@ object SystemRebootAndBootBridge {
     }
 
     private val REBOOT_POSITIVE_LABELS = listOf(
+        "khởi động lại ngay",
+        "khoi dong lai ngay",
         "khởi động lại",
         "khoi dong lai",
+        "system reboot",
+        "restart now",
+        "reboot now",
         "restart",
         "reboot",
         "reset",
@@ -676,6 +725,26 @@ object SystemRebootAndBootBridge {
         }
     }
 
+    /**
+     * Bật hoặc mở thẳng mục Trợ năng trong 1 bước duy nhất (0 gọi su/Root, 0 chờ 18s):
+     * - Nếu đã có quyền WRITE_SECURE_SETTINGS / Device Owner -> tự BẬT Trợ năng ngay.
+     * - Nếu là máy thường -> nhảy thẳng vào dòng Trợ năng của App trên màn hình TV.
+     */
+    fun openOrEnableAccessibilityOneStep(context: Context): Pair<Boolean, String> {
+        val appCtx = context.applicationContext
+        if (trySilentEnableAccessibilityFast(appCtx)) {
+            return true to "Trợ năng TV Box đã BẬT sẵn sàng!"
+        }
+        pendingAutoReturnAfterA11yEnableUntilMs = SystemClock.elapsedRealtime() + 300_000L
+        val opened = TvRemoteAccessibilityService.openSettings(appCtx)
+        return if (opened) {
+            true to "Đã mở thẳng mục Trợ năng trên TV — bấm OK chọn 'Chấm Công TV Box (Điều khiển & Tự cập nhật)' rồi gạt BẬT (ON)!"
+        } else {
+            pendingAutoReturnAfterA11yEnableUntilMs = 0L
+            false to "ROM TV Box này ẩn trang Cài đặt Trợ năng — hãy chạy file Cai_Dat_TVBox_1_Lan_Vinh_Vien từ máy tính để nạp quyền tự động."
+        }
+    }
+
     fun applyWakeAndDismissKeyguard(activity: Activity) {
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -871,8 +940,8 @@ object SystemRebootAndBootBridge {
         val a11ySvc = TvRemoteAccessibilityService.instance
         if (a11ySvc != null) {
             if (armAndTriggerAccessibilityPowerReboot(a11ySvc, appCtx)) {
-                // Đợi tối đa 11 giây cho bảng nguồn Android TV hạ nguồn
-                runCatching { Thread.sleep(11_000L) }
+                // Đợi tối đa 14 giây cho bảng nguồn Android TV (gồm cả hộp thoại xác nhận bước 2) hạ nguồn phần cứng
+                runCatching { Thread.sleep(14_000L) }
             }
         }
 
@@ -933,7 +1002,7 @@ object SystemRebootAndBootBridge {
         val appCtx = context.applicationContext
         val pkg = appCtx.packageName
         scope.launch(Dispatchers.IO) {
-            val checkpointsMs = longArrayOf(0L, 2_000L, 2_500L, 3_500L, 5_000L, 7_000L, 10_000L)
+            val checkpointsMs = longArrayOf(0L, 1_500L, 2_500L, 3_500L, 5_000L, 7_000L, 10_000L, 14_000L)
             val hasRoot = hasRootSu(allowInteractiveGrant = false)
             for (waitMs in checkpointsMs) {
                 if (waitMs > 0L) delay(waitMs)
@@ -955,7 +1024,7 @@ object SystemRebootAndBootBridge {
         SystemClock.elapsedRealtime() < powerMenuRebootArmedUntilElapsedMs
 
     private fun armAndTriggerAccessibilityPowerReboot(service: AccessibilityService, appCtx: Context): Boolean {
-        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 10_500L
+        powerMenuRebootArmedUntilElapsedMs = SystemClock.elapsedRealtime() + 13_500L
         lastPowerMenuClickElapsedMs = 0L
         powerMenuClicksPerformed = 0
         mainHandler?.removeCallbacks(powerMenuPollRunnable)
@@ -963,9 +1032,9 @@ object SystemRebootAndBootBridge {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
         }.getOrDefault(false)
         if (opened) {
-            mainHandler?.postDelayed(powerMenuPollRunnable, 240L)
+            mainHandler?.postDelayed(powerMenuPollRunnable, 220L)
             Thread {
-                runCatching { Thread.sleep(10_600L) }
+                runCatching { Thread.sleep(13_600L) }
                 val clicks = powerMenuClicksPerformed
                 powerMenuRebootArmedUntilElapsedMs = 0L
                 mainHandler?.removeCallbacks(powerMenuPollRunnable)

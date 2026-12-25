@@ -219,21 +219,27 @@ internal class SettingsViewModel(
     fun saveCentralServerSettings() {
         val client = centralClient ?: return
         val s = _uiState.value
+        val cleanBox = s.centralBoxNameInput.trim()
+        val cleanGroup = s.centralGroupNameInput.trim()
+        val missing = buildList {
+            if (cleanBox.isEmpty() || cleanBox.equals("TV Box Chấm Công", ignoreCase = true)) add("Tên vị trí TV Box")
+            if (cleanGroup.isEmpty()) add("Trường / Đơn vị")
+        }
+        if (missing.isNotEmpty()) {
+            showError("Vui lòng nhập đầy đủ: ${missing.joinToString(" và ")}.")
+            return
+        }
         val saved = client.updateCentralSettings(
             serverUrl = s.centralServerUrlInput,
-            boxName = s.centralBoxNameInput,
-            groupName = s.centralGroupNameInput,
+            boxName = cleanBox,
+            groupName = cleanGroup,
         )
         _uiState.update {
             it.copy(
                 centralServerUrlInput = saved.serverUrl,
                 centralBoxNameInput = saved.boxName,
                 centralGroupNameInput = saved.groupName,
-                savedBanner = if (saved.serverUrl.isNotBlank()) {
-                    "Đã lưu tên, nhóm phân loại & Server Trung Tâm (${saved.serverUrl}) — đang kết nối..."
-                } else {
-                    "Đã lưu tên, nhóm phân loại & bật tự dò Server Trung Tâm trong mạng LAN."
-                },
+                savedBanner = "Đã lưu định danh TV Box (${saved.boxName} · ${saved.groupName}) và đồng bộ Web Tổng.",
                 errorMessage = null,
             )
         }

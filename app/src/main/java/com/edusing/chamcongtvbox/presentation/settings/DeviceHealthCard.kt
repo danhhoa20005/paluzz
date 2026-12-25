@@ -34,6 +34,7 @@ import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
 import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
 import com.edusing.chamcongtvbox.presentation.components.TvActionButton
+import com.edusing.chamcongtvbox.presentation.components.TvSafeConfirmDialog
 import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 import com.edusing.chamcongtvbox.presentation.theme.readDeviceHealthInfo
@@ -60,6 +61,7 @@ internal fun DeviceHealthCard(
         mutableStateOf(com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context))
     }
     val liveFullUnlocked by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.fullUnlockedFlow.collectAsStateWithLifecycle()
+    val liveAccEnabled by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
     val rootSnap by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.collectAsStateWithLifecycle()
     var checkingRootNow by remember { mutableStateOf(false) }
     val unlockBusy by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBusyFlow.collectAsStateWithLifecycle()
@@ -76,6 +78,7 @@ internal fun DeviceHealthCard(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context)
                 health = readDeviceHealthInfo(context)
                 fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
                 powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
@@ -85,15 +88,22 @@ internal fun DeviceHealthCard(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val allReady = health.ignoringBatteryOptimizations && health.canAutoOpenUiOnBoot && fullUnlocked
+    val permSnap = remember(health, liveAccEnabled, fullUnlocked) { StartupPermissionsHelper.evaluate(context) }
+    val allReady = permSnap.allMandatoryGranted && health.ignoringBatteryOptimizations && health.canAutoOpenUiOnBoot && fullUnlocked && liveAccEnabled
+    var showSystemDetails by remember { mutableStateOf(false) }
+    var confirmHardwareReboot by remember { mutableStateOf(false) }
 
-    TammiGlassPanel(modifier = modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg)) {
+    TammiGlassPanel(
+        modifier = modifier.fillMaxWidth(),
+        padding = PaddingValues(TammiSpacing.lg),
+        borderColor = if (!liveAccEnabled) AppColors.Red.copy(alpha = 0.72f) else null,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Vận hành 24/7", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
+                    Text("Toàn quyền hệ thống, Trợ năng & 24/7", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
                     Text(
-                        text = "${health.networkLabel} • ${health.localIp}",
+                        text = "Đã cấp ${permSnap.grantedMandatoryCount}/${permSnap.totalMandatoryCount} quyền bắt buộc • ${health.networkLabel} • ${health.localIp}" + if (webConsoleUrl.isNotBlank()) " • LAN ${webConsoleUrl.removePrefix("http://")}" else "",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         color = AppColors.TextSecondary,
@@ -102,133 +112,51 @@ internal fun DeviceHealthCard(
                     )
                 }
                 TammiStatusPill(
-                    label = if (allReady) "Sẵn sàng" else "Cần cấp quyền",
-                    tone = if (allReady) TammiBadgeTone.SUCCESS else TammiBadgeTone.WARNING,
+                    label = if (allReady) "Đủ toàn quyền" else "Thiếu quyền",
+                    tone = if (allReady) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
                 )
-            }
-
-            if (webConsoleUrl.isNotBlank()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Web quản trị LAN", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary)
-                    Text(
-                        text = webConsoleUrl.removePrefix("http://"),
-                        fontSize = 12.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.PrimaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
 
             HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Trạng thái Root TV Box", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = AppColors.Text)
+                    Text("Trợ năng TV Box (Bắt buộc)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = AppColors.Text)
                     Text(
-                        text = rootSnap.detailLabel,
+                        text = if (liveAccEnabled) {
+                            "Đã bật — Tự cập nhật ngầm & điều khiển từ xa 24/7"
+                        } else {
+                            "CHƯA BẬT — Bắt buộc bật 1 bước (không cần Root)"
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = when {
-                            !rootSnap.checked -> AppColors.PrimaryText
-                            rootSnap.isRooted -> AppColors.GreenText
-                            else -> AppColors.Amber
-                        },
+                        color = if (liveAccEnabled) AppColors.GreenText else AppColors.Red,
                     )
                 }
                 TammiStatusPill(
-                    label = when {
-                        checkingRootNow || !rootSnap.checked -> "Đang dò..."
-                        rootSnap.isRooted -> "Đã Root"
-                        else -> "Chưa Root"
-                    },
-                    tone = when {
-                        checkingRootNow || !rootSnap.checked -> TammiBadgeTone.INFO
-                        rootSnap.isRooted -> TammiBadgeTone.SUCCESS
-                        else -> TammiBadgeTone.WARNING
-                    },
+                    label = if (liveAccEnabled) "Đã bật" else "CHƯA BẬT",
+                    tone = if (liveAccEnabled) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
                 )
             }
-            TammiOutlinedButton(
-                text = if (checkingRootNow) "Đang kiểm tra quyền Root (uid=0)..." else "Kiểm tra lại Root TV Box",
-                contentColor = AppColors.Primary,
-                compact = true,
-                enabled = !checkingRootNow && !unlockBusy,
-                onClick = {
-                    cardScope.launch {
-                        checkingRootNow = true
-                        try {
-                            withContext(Dispatchers.IO) {
-                                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshRootStatusNow(
-                                    context = context,
-                                    allowInteractiveGrant = true,
-                                )
-                            }
-                            health = readDeviceHealthInfo(context)
-                            fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
-                            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
-                        } finally {
-                            checkingRootNow = false
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
-            Text(
-                text = powerLabel,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (fullUnlocked) AppColors.GreenText else AppColors.Amber,
-            )
-            if (unlockBanner.isNotBlank()) {
+            if (!liveAccEnabled) {
                 Text(
-                    text = unlockBanner,
-                    fontSize = 11.5.sp,
+                    text = "Hướng dẫn bật trực tiếp trên Box: Bấm nút Đỏ bên dưới (hoặc mở Cài đặt TV › Tùy chọn thiết bị › Hỗ trợ tiếp cận / Trợ năng › Dịch vụ đã tải xuống) › Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm Cho phép / OK.",
+                    fontSize = 11.8.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AppColors.TextSecondary,
+                    color = AppColors.Red,
+                    lineHeight = 17.sp,
                 )
-            }
-            if (!fullUnlocked) {
                 TvActionButton(
-                    text = if (unlockBusy) "Đang tự mở khóa quyền hệ thống..." else "Mở khóa toàn quyền TV Box (1 chạm)",
-                    containerColor = AppColors.Green,
+                    text = "CẢNH BÁO ĐỎ · Bật Trợ năng TV Box ngay (1 bước)",
+                    containerColor = AppColors.Red,
                     compact = true,
                     enabled = !unlockBusy,
                     onClick = {
-                        cardScope.launch {
-                            withContext(Dispatchers.IO) {
-                                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
-                                    context = context,
-                                    interactiveOnTv = true,
-                                )
-                            }
-                            health = readDeviceHealthInfo(context)
-                            fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
-                            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                TammiOutlinedButton(
-                    text = if (unlockBusy) "Đang nạp lại quyền..." else "Nạp lại toàn quyền Nguồn + Tự cập nhật + 24/7",
-                    contentColor = AppColors.Green,
-                    compact = true,
-                    enabled = !unlockBusy,
-                    onClick = {
-                        cardScope.launch {
-                            withContext(Dispatchers.IO) {
-                                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
-                                    context = context,
-                                    interactiveOnTv = true,
-                                )
-                            }
-                            health = readDeviceHealthInfo(context)
-                            fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
-                            powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
-                        }
+                        val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(context)
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context)
+                        health = readDeviceHealthInfo(context)
+                        fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                        powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -237,7 +165,7 @@ internal fun DeviceHealthCard(
             if (!health.ignoringBatteryOptimizations) {
                 TvActionButton(
                     text = "Bỏ giới hạn pin để chạy nền 24/7",
-                    containerColor = AppColors.Amber,
+                    containerColor = AppColors.Primary,
                     compact = true,
                     onClick = { StartupPermissionsHelper.openBatteryOptimizationSettings(context) },
                     modifier = Modifier.fillMaxWidth(),
@@ -252,7 +180,116 @@ internal fun DeviceHealthCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
+            TammiOutlinedButton(
+                text = "Khởi động lại cứng & Vào thẳng App",
+                contentColor = AppColors.Red,
+                borderColor = AppColors.Red.copy(alpha = 0.45f),
+                compact = true,
+                enabled = !unlockBusy,
+                onClick = { confirmHardwareReboot = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            TammiOutlinedButton(
+                text = if (showSystemDetails) "Ẩn chi tiết Root & Nguồn" else "Xem chi tiết (${rootSnap.shortLabel})",
+                contentColor = AppColors.TextSecondary,
+                compact = true,
+                onClick = { showSystemDetails = !showSystemDetails },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (showSystemDetails) {
+                HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
+                Text(
+                    text = "Root: ${rootSnap.detailLabel}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (rootSnap.isRooted) AppColors.GreenText else AppColors.TextSecondary,
+                )
+                Text(
+                    text = powerLabel,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (fullUnlocked) AppColors.GreenText else AppColors.Amber,
+                )
+                if (unlockBanner.isNotBlank()) {
+                    Text(
+                        text = unlockBanner,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.TextSecondary,
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TammiOutlinedButton(
+                        text = if (checkingRootNow) "Đang dò..." else "Kiểm tra Root",
+                        contentColor = AppColors.Primary,
+                        compact = true,
+                        enabled = !checkingRootNow && !unlockBusy,
+                        onClick = {
+                            cardScope.launch {
+                                checkingRootNow = true
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshRootStatusNow(
+                                            context = context,
+                                            allowInteractiveGrant = true,
+                                        )
+                                    }
+                                    health = readDeviceHealthInfo(context)
+                                    fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                                    powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+                                } finally {
+                                    checkingRootNow = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TammiOutlinedButton(
+                        text = if (unlockBusy) "Đang nạp..." else "Nạp quyền Nguồn/OTA",
+                        contentColor = AppColors.Primary,
+                        compact = true,
+                        enabled = !unlockBusy,
+                        onClick = {
+                            cardScope.launch {
+                                withContext(Dispatchers.IO) {
+                                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                                        context = context,
+                                        interactiveOnTv = true,
+                                    )
+                                }
+                                health = readDeviceHealthInfo(context)
+                                fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
+                                powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
+    }
+
+    if (confirmHardwareReboot) {
+        TvSafeConfirmDialog(
+            title = "Khởi động lại cứng TV Box & Vào thẳng App?",
+            message = "TV Box sẽ tắt nguồn phần cứng và tự bật lại (mất khoảng 45–60 giây). Ngay khi có điện và lên hình, máy sẽ tự mở khóa màn hình và vào thẳng màn hình Chấm công trực 24/7.",
+            confirmText = "Khởi động lại & Vào thẳng App",
+            cancelText = "Huỷ an toàn",
+            confirmColor = AppColors.Red,
+            explicitCheckLabel = "Tôi xác nhận khởi động lại nguồn phần cứng TV Box này và tự mở thẳng vào App",
+            onConfirm = {
+                confirmHardwareReboot = false
+                val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestRemoteSystemReboot(
+                    context = context,
+                    lockSystemHome = true,
+                )
+                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+            },
+            onDismiss = { confirmHardwareReboot = false },
+        )
     }
 }
 
@@ -261,6 +298,7 @@ internal fun DeviceHealthCard(
 internal fun TvHomeLauncherAdvancedSection() {
     val context = LocalContext.current
     var health by remember { mutableStateOf(readDeviceHealthInfo(context)) }
+    var confirmDisableHome by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = AppColors.Border.copy(alpha = 0.5f))
@@ -277,7 +315,7 @@ internal fun TvHomeLauncherAdvancedSection() {
         if (!health.isDefaultHomeLauncher) {
             TammiOutlinedButton(
                 text = if (health.isTvHomeLauncherEnabled) "Chọn làm Màn hình chính mặc định" else "Bật chế độ Màn hình chính TV Box",
-                contentColor = AppColors.Green,
+                contentColor = AppColors.Primary,
                 compact = true,
                 onClick = {
                     TvAutoBootHelper.enableTvHomeLauncherAndPrompt(context)
@@ -289,24 +327,38 @@ internal fun TvHomeLauncherAdvancedSection() {
         if (health.isTvHomeLauncherEnabled) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TammiOutlinedButton(
-                    text = "Tắt màn hình chính",
-                    onClick = {
-                        TvAutoBootHelper.disableTvHomeLauncher(context)
-                        health = readDeviceHealthInfo(context)
-                    },
-                    compact = true,
-                    contentColor = AppColors.Red,
-                    borderColor = AppColors.Red.copy(alpha = 0.34f),
-                    modifier = Modifier.weight(1f),
-                )
-                TammiOutlinedButton(
                     text = "Cài đặt Android",
                     onClick = { TvAutoBootHelper.openSystemSettings(context) },
                     compact = true,
                     contentColor = AppColors.Primary,
                     modifier = Modifier.weight(1f),
                 )
+                TammiOutlinedButton(
+                    text = "Tắt màn hình chính",
+                    onClick = { confirmDisableHome = true },
+                    compact = true,
+                    contentColor = AppColors.Red,
+                    borderColor = AppColors.Red.copy(alpha = 0.42f),
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
+    }
+
+    if (confirmDisableHome) {
+        TvSafeConfirmDialog(
+            title = "Tắt chế độ Màn hình chính TV Box?",
+            message = "Nếu tắt chế độ này, khi mất điện có lại hoặc bấm nút Home trên điều khiển, TV Box sẽ thoát ra giao diện Android mặc định thay vì tự mở thẳng vào màn hình Chấm công 24/7.",
+            confirmText = "Tắt màn hình chính",
+            cancelText = "Giữ nguyên an toàn",
+            confirmColor = AppColors.Red,
+            explicitCheckLabel = "Tôi hiểu hậu quả và xác nhận tắt chế độ Màn hình chính TV Box",
+            onConfirm = {
+                confirmDisableHome = false
+                TvAutoBootHelper.disableTvHomeLauncher(context)
+                health = readDeviceHealthInfo(context)
+            },
+            onDismiss = { confirmDisableHome = false },
+        )
     }
 }

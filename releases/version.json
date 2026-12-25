@@ -1,7 +1,7 @@
 {
-  "versionCode": 30104,
-  "versionName": "3.1.4",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.1.4/ChamCong_DiemDanh_v3.1.4.apk",
-  "sha256": "d5bd648f7dd29a4e3df40a689468bcf25eaa3e3aaea0d6eed919f3df87c8a84e",
-  "notes": "PM Chấm công v3.1.4: Nâng cấp bảo mật Web Localhost (:8080) — chống dò mật khẩu tự động khóa IP tạm thời (HTTP 429), chặn CSRF/CSWSH chéo miền, bổ sung HTTP Security Headers và đồng bộ thời gian thực qua đường hầm RBAC Web Tổng v3.2.0."
+  "versionCode": 30202,
+  "versionName": "3.2.2",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.2.2/ChamCong_DiemDanh_v3.2.2.apk",
+  "sha256": "385be08a795c8e217aebdc6ad3b4d6512ed5e7997dbfa36fc665ea75a6d50f65",
+  "notes": "PM Chấm công v3.2.2: Đồng bộ tức thì telemetry Toàn quyền 24/7 (grantedMandatoryPermissions / totalMandatoryPermissions / isDeviceOwner) về Web Tổng CMIS v5.3.0, Báo ĐỎ nổi bật khi chưa bật Trợ năng, kèm Sơ đồ 2D bật trực tiếp trên TV Box và Khởi động lại cứng vào thẳng App 24/7."
 }

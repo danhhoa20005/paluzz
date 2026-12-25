@@ -70,6 +70,15 @@ fun PushMembersScreen(
         }
 
         val isFloatingTv = ui.isTwoPane && onBack == null
+        Text(
+            text = "Trình tự: 1. Chọn máy nhận  →  2. Tích chọn danh sách  →  3. Bấm nút Đẩy xuống máy ở thanh dưới",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.PrimaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = ui.horizontalPadding, vertical = 4.dp),
+        )
         PushTargetAndFilterBars(state = state, isCompact = ui.isCompact, floating = isFloatingTv, horizontalPadding = ui.horizontalPadding, viewModel = viewModel)
 
         if (!state.errorMessage.isNullOrBlank() || !state.exportSuccessPath.isNullOrBlank() || state.progress != null) {
@@ -81,14 +90,14 @@ fun PushMembersScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(AppColors.GreenSoft)
-                            .border(1.dp, AppColors.Green.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                            .background(AppColors.PrimarySoft)
+                            .border(1.dp, AppColors.Primary.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Đã xuất Word: ${File(path).name}", color = AppColors.GreenText, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("Đã xuất Word: ${File(path).name}", color = AppColors.PrimaryText, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
-                        TvActionButton("Chia sẻ", AppColors.Green, compact = true, onClick = {
+                        TvActionButton("Chia sẻ", AppColors.Primary, compact = true, onClick = {
                             runCatching {
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -165,7 +174,7 @@ fun PushMembersScreen(
                 )
                 TvActionButton(
                     text = state.pushButtonLabel,
-                    containerColor = if (state.isTargetAll && state.targetHandles.size > 1) AppColors.Red else AppColors.Green,
+                    containerColor = if (state.isTargetAll && state.targetHandles.size > 1) AppColors.Red else AppColors.Primary,
                     enabled = !state.isLoading && !state.isPushing && state.selectedKeys.isNotEmpty() && state.targetHandles.isNotEmpty(),
                     compact = false,
                     onClick = viewModel::requestPushSelected,

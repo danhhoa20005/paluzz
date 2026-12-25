@@ -47,7 +47,11 @@ internal class AndroidRemoteScreenGateway(
     override suspend fun sendText(text: String, replace: Boolean, submitEnter: Boolean) = controller.sendText(text, replace, submitEnter)
 
     override fun handleSystemAction(action: String): Pair<Boolean, String> = when (action.lowercase()) {
-        "unlock_system_permissions", "open_accessibility" -> {
+        "open_accessibility" -> {
+            controller.wakeScreen()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(context)
+        }
+        "unlock_system_permissions" -> {
             controller.wakeScreen()
             com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
                 context = context,

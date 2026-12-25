@@ -13,53 +13,180 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edusing.chamcongtvbox.domain.model.AppMode
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassTier
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 
-/** Khung giới thiệu **Clear Liquid Glass Sáng** tối giản cho màn hình rộng TV Box / Tablet. */
+/**
+ * Bảng hướng dẫn cài đặt TV Box mới (4 bước chuẩn, tự đánh dấu tiến độ trực tiếp):
+ * thay thế hoàn toàn nội dung giới thiệu cũ bằng quy trình thực tế rõ ràng, tối giản.
+ */
 @Composable
 internal fun LoginHeroPanel(
     mode: AppMode,
-    title: String,
-    orgLabel: String,
+    missingFields: List<String>,
+    shortId: String = "",
+    pairingCode: String = "",
+    centralConnected: Boolean = false,
+    webConsoleUrl: String = "",
     modifier: Modifier = Modifier,
 ) {
-    TammiGlassPanel(modifier = modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.lg), tier = LiquidGlassTier.CHROME) {
-        Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
+    val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
+    val localShortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsStateWithLifecycle()
+    val effShortId = shortId.ifBlank { localShortId }
+    val allInfoComplete = missingFields.isEmpty()
+
+    TammiGlassPanel(
+        modifier = modifier.fillMaxWidth(),
+        padding = PaddingValues(TammiSpacing.lg),
+        tier = LiquidGlassTier.CHROME,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.GreenBright))
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.Black, color = AppColors.Text)
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.Primary))
+                Text(
+                    text = "Trình tự cài đặt lần đầu (Làm lần lượt 1 → 4)",
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = AppColors.Text,
+                )
             }
-            Text("Trạm cầu nối 3-trong-1 • Chạy nền 24/7", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary)
+
+            SetupStepRow(
+                stepNumber = "1",
+                done = a11yOn,
+                urgent = !a11yOn,
+                title = if (a11yOn) "Bước 1: Trợ năng TV Box đã bật" else "Bước 1: Bật Trợ năng TV Box (Bắt buộc)",
+                subtitle = if (a11yOn) "Đã sẵn sàng tự cập nhật ngầm & điều khiển từ xa" else "Bấm nút bật 1 bước để mở khóa ngay",
+            )
+
+            SetupStepRow(
+                stepNumber = "2",
+                done = true,
+                urgent = false,
+                title = "Bước 2: Chọn Hệ thống (${mode.shortLabel})",
+                subtitle = "Đổi ở thanh chọn Hệ thống phía trên nếu cần",
+            )
+
+            SetupStepRow(
+                stepNumber = "3",
+                done = allInfoComplete,
+                urgent = false,
+                title = if (allInfoComplete) "Bước 3: Đã điền đủ 4 mục bắt buộc" else "Bước 3: Điền đủ 4 ô thông tin (*)",
+                subtitle = if (allInfoComplete) {
+                    "Đã đủ Tên đơn vị, Vị trí Box, Tài khoản & Mật khẩu"
+                } else {
+                    "Còn thiếu: ${missingFields.joinToString(", ")}"
+                },
+            )
+
+            SetupStepRow(
+                stepNumber = "4",
+                done = a11yOn && allInfoComplete,
+                urgent = false,
+                title = "Bước 4: Bấm Hoàn tất để bắt đầu",
+                subtitle = "Ứng dụng sẽ tự dò máy quét trong mạng LAN & trực 24/7",
+            )
+
+            HorizontalDivider(color = AppColors.Border.copy(alpha = 0.5f))
+
+            val idPart = if (effShortId.isNotBlank()) "ID $effShortId" else "ID ---"
+            val pairPart = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
+            val cmisPart = if (centralConnected) " • Web Tổng OK" else " • Tự nối Web Tổng"
+            val lanPart = if (webConsoleUrl.isNotBlank()) " • LAN ${webConsoleUrl.removePrefix("http://")}" else ""
+            Text(
+                text = "$idPart$pairPart$cmisPart$lanPart",
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.PrimaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Spacer(Modifier.height(TammiSpacing.md))
-        HorizontalDivider(color = AppColors.Border.copy(alpha = 0.55f))
-        Spacer(Modifier.height(TammiSpacing.md))
-        HeroFeatureRow("Đẩy chấm công tức thì về web $orgLabel")
-        Spacer(Modifier.height(TammiSpacing.sm))
-        HeroFeatureRow("Tự dò LAN & tự phục hồi kết nối 24/7")
-        Spacer(Modifier.height(TammiSpacing.sm))
-        HeroFeatureRow("Đẩy danh sách thẻ & xuất Word 1 chạm")
     }
 }
 
 @Composable
-private fun HeroFeatureRow(title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(AppColors.Primary))
-        Spacer(Modifier.width(TammiSpacing.md))
-        Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AppColors.Text)
+private fun SetupStepRow(
+    stepNumber: String,
+    done: Boolean,
+    urgent: Boolean,
+    title: String,
+    subtitle: String,
+) {
+    val badgeBg = when {
+        done -> AppColors.Green
+        urgent -> AppColors.Red
+        else -> AppColors.Primary.copy(alpha = 0.14f)
+    }
+    val badgeFg = when {
+        done || urgent -> Color.White
+        else -> AppColors.PrimaryText
+    }
+    val rowBg = when {
+        done -> AppColors.GreenSoft
+        urgent -> Color(0xFFFEE2E2)
+        else -> AppColors.SurfaceSubtle
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(rowBg)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(badgeBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stepNumber,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Black,
+                color = badgeFg,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (urgent) AppColors.RedText else AppColors.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = AppColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

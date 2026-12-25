@@ -66,7 +66,7 @@ fun MainTopAppBar(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs)) {
                 Text(
                     text = "PM CHẤM CÔNG · v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
-                    color = AppColors.GreenText,
+                    color = AppColors.PrimaryText,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 10.5.sp,
                     letterSpacing = 0.5.sp,
@@ -84,10 +84,24 @@ fun MainTopAppBar(
                 TammiModeBadgeButton(activeMode = state.activeMode, onClick = onModeClick)
             }
             Spacer(Modifier.width(TammiSpacing.sm))
+            val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
+            if (!a11yOn) {
+                TammiStatusPill(
+                    label = "Trợ năng: CHƯA BẬT",
+                    tone = TammiBadgeTone.DANGER,
+                )
+                Spacer(Modifier.width(TammiSpacing.xs))
+            }
             TammiStatusPill("${state.connectedCount}/${state.totalDeviceCount}", tone = if (state.connectedCount > 0) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL)
             if (!state.isRunning) {
                 Spacer(Modifier.width(TammiSpacing.sm))
-                TammiOutlinedButton("Đổi TK", onLogoutClick, compact = true, contentColor = AppColors.TextSecondary)
+                TammiOutlinedButton(
+                    text = "Đổi TK",
+                    onClick = onLogoutClick,
+                    compact = true,
+                    contentColor = AppColors.Red,
+                    borderColor = AppColors.Red.copy(alpha = 0.38f),
+                )
             }
         }
         if (state.isBusy) LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = AppColors.Primary)
@@ -138,7 +152,7 @@ internal fun GatewayHeroPanel(
         else -> "Bắt đầu"
     }
     val ctaBgColor = when {
-        isWifiOff -> AppColors.Amber
+        isWifiOff -> AppColors.Primary
         state.isDiscovering -> AppColors.Red
         state.isRunning -> AppColors.Red
         else -> AppColors.Primary

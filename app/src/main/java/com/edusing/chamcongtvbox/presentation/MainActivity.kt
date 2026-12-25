@@ -14,11 +14,25 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +41,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,12 +63,20 @@ import com.edusing.chamcongtvbox.domain.model.StartupPermissionsSnapshot
 import com.edusing.chamcongtvbox.presentation.adddevice.AddDeviceScreen
 import com.edusing.chamcongtvbox.presentation.adddevice.AddDeviceViewModel
 import com.edusing.chamcongtvbox.presentation.components.AutoUpdateCountdownDialog
+import com.edusing.chamcongtvbox.presentation.components.TammiBadgeTone
+import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
+import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
+import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
+import com.edusing.chamcongtvbox.presentation.components.TvActionButton
 import com.edusing.chamcongtvbox.presentation.login.LoginScreen
 import com.edusing.chamcongtvbox.presentation.login.LoginViewModel
 import com.edusing.chamcongtvbox.presentation.main.AppShellScaffold
 import com.edusing.chamcongtvbox.presentation.permissions.StartupPermissionsScreen
+import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.AppTvTheme
 import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassBackdrop
+import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassTier
+import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 import com.edusing.chamcongtvbox.presentation.theme.detectIsTvDevice
 import com.edusing.chamcongtvbox.service.AttendanceForegroundService
 import com.edusing.chamcongtvbox.service.StartupPermissionsHelper
@@ -103,30 +134,44 @@ class MainActivity : ComponentActivity() {
         setContent {
             val perms by permissionsState.collectAsStateWithLifecycle()
             val eng by container.attendanceEngine.state.collectAsStateWithLifecycle()
+            val central by container.centralClient.state.collectAsStateWithLifecycle()
+            val rootSnap by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.collectAsStateWithLifecycle()
+            val unlockBusy by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBusyFlow.collectAsStateWithLifecycle()
+            val unlockBanner by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockBannerFlow.collectAsStateWithLifecycle()
             AppTvTheme {
                 LiquidGlassBackdrop {
                     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding()) {
                         val snap = perms ?: StartupPermissionsHelper.evaluate(this@MainActivity)
                         val cfgNow = container.configRepository.getConfig()
-                        // Zero-Touch TV Box: trên Android TV Box (isTv = true) luôn vào thẳng ứng dụng & kết nối hệ sinh thái CMIS 0 cần cầm Remote!
-                        val skipGate = isTv ||
-                            freshBootOrForced ||
-                            cfgNow.isLoggedIn ||
-                            (cfgNow.rememberAccount && cfgNow.username.isNotBlank()) ||
-                            StartupPermissionsHelper.isSetupBypassed(this@MainActivity) ||
-                            remember { AndroidApkInstaller(this@MainActivity).isDeviceOwner() }
-                        if (!snap.allMandatoryGranted && !skipGate) {
+                        if (!snap.allMandatoryGranted) {
                             StartupPermissionsScreen(
                                 snapshot = snap,
                                 webConsoleUrl = eng.webConsoleUrl,
+                                shortId = central.shortId,
+                                pairingCode = central.pairingCode,
+                                rootShortLabel = rootSnap.shortLabel,
+                                unlockBusy = unlockBusy,
+                                unlockBanner = unlockBanner,
                                 showDefaultPinHint = !cfgNow.isLoggedIn,
                                 onRequestPermission = ::requestMandatoryPermission,
-                                onEnableTvHomeLauncher = { TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this@MainActivity) },
-                                onRecheckNow = ::refreshStartupPermissions,
-                                onSkipRomUnsupported = {
-                                    StartupPermissionsHelper.markSetupBypassed(this@MainActivity)
+                                onEnableTvHomeLauncher = {
+                                    TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this@MainActivity)
                                     refreshStartupPermissions()
                                 },
+                                onAutoUnlockAllOneClick = {
+                                    lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
+                                            context = applicationContext,
+                                            interactiveOnTv = true,
+                                            openAccessibilityOnFail = false,
+                                            showProgressBanner = true,
+                                        )
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            refreshStartupPermissions()
+                                        }
+                                    }
+                                },
+                                onRecheckNow = ::refreshStartupPermissions,
                             )
                         } else {
                             AttendanceTvRoot(container, isTvDevice = isTv) {
@@ -169,7 +214,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) refreshStartupPermissions() }
     override fun onPause() { TvAutoBootHelper.setAppInForeground(false); super.onPause() }
-    private fun refreshStartupPermissions() { permissionsState.value = StartupPermissionsHelper.evaluate(this) }
+    private fun refreshStartupPermissions() {
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(this)
+        permissionsState.value = StartupPermissionsHelper.evaluate(this)
+    }
 
     private fun requestMandatoryPermission(type: StartupPermissionType) {
         when (type) {
@@ -177,13 +225,9 @@ class MainActivity : ComponentActivity() {
             StartupPermissionType.BATTERY_UNRESTRICTED -> StartupPermissionsHelper.openBatteryOptimizationSettings(this)
             StartupPermissionType.INSTALL_UPDATES -> StartupPermissionsHelper.openInstallUnknownAppsSettings(this)
             StartupPermissionType.REMOTE_ACCESSIBILITY -> {
-                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
-                        context = this@MainActivity,
-                        interactiveOnTv = true,
-                    )
-                    refreshStartupPermissions()
-                }
+                val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(this)
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                refreshStartupPermissions()
             }
             StartupPermissionType.NOTIFICATIONS -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -267,20 +311,34 @@ private fun AttendanceTvRoot(container: AppContainer, isTvDevice: Boolean = fals
                 viewModel = vm,
                 webConsoleUrl = engineSnap.webConsoleUrl,
                 centralPairingCode = centralSnap.pairingCode,
+                centralShortId = centralSnap.shortId,
                 centralConnected = centralSnap.connected,
                 centralServerLabel = centralSnap.activeServerUrl.ifBlank { "cmis.io.vn" },
             )
         }
 
-        AppScreen.Shell -> AppShellScaffold(
-            container = container,
-            factory = factory,
-            onOpenAddDevice = {
-                container.attendanceEngine.stopDiscovery()
-                screen = AppScreen.AddDevice(++subScreenCounter)
-            },
-            onLoggedOut = { suppressAutoLogin = true; screen = AppScreen.Login() },
-        )
+        AppScreen.Shell -> {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val forcedAfterBoot = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.consumePendingBootStraightIntoApp(ctx.applicationContext)
+                    val cfg = container.configRepository.getConfig()
+                    if (cfg.isLoggedIn && (forcedAfterBoot || cfg.autoStartRunning || cfg.autoStartOnBoot) && !container.attendanceEngine.state.value.isRunning) {
+                        if (!cfg.autoStartRunning) container.configRepository.setAutoStartRunning(true)
+                        container.attendanceEngine.autoDiscoverConnectAndReady(fromInternetRecovery = false)
+                    }
+                }
+            }
+            AppShellScaffold(
+                container = container,
+                factory = factory,
+                onOpenAddDevice = {
+                    container.attendanceEngine.stopDiscovery()
+                    screen = AppScreen.AddDevice(++subScreenCounter)
+                },
+                onLoggedOut = { suppressAutoLogin = true; screen = AppScreen.Login() },
+            )
+        }
         is AppScreen.AddDevice -> {
             val vm: AddDeviceViewModel = viewModel(key = "add_device_${dest.session}", factory = factory)
             AddDeviceScreen(viewModel = vm, onBack = { screen = AppScreen.Shell })

@@ -35,6 +35,7 @@ import com.edusing.chamcongtvbox.presentation.components.TammiBadgeTone
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
 import com.edusing.chamcongtvbox.presentation.components.TammiStatusPill
+import com.edusing.chamcongtvbox.presentation.components.TvSafeConfirmDialog
 import com.edusing.chamcongtvbox.presentation.components.TvSegmentedTabs
 import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
@@ -54,6 +55,7 @@ internal fun LiveActivityPane(
     modifier: Modifier = Modifier,
 ) {
     var onlyCheckIns by rememberSaveable { mutableStateOf(true) }
+    var confirmClearLogs by remember { mutableStateOf(false) }
     val checkInEvents = remember(events) {
         events.filter { it.cardId != "-" || it.severity == EventSeverity.ERROR }
     }
@@ -83,10 +85,11 @@ internal fun LiveActivityPane(
             }
             if (events.isNotEmpty()) {
                 TammiOutlinedButton(
-                    text = "Xoá",
-                    onClick = onClearLogs,
+                    text = "Xoá log",
+                    onClick = { confirmClearLogs = true },
                     compact = true,
-                    contentColor = AppColors.TextSecondary,
+                    contentColor = AppColors.Red,
+                    borderColor = AppColors.Red.copy(alpha = 0.36f),
                 )
             }
         }
@@ -131,6 +134,22 @@ internal fun LiveActivityPane(
                 }
             }
         }
+    }
+
+    if (confirmClearLogs) {
+        TvSafeConfirmDialog(
+            title = "Xoá nhật ký trực tiếp trên màn hình?",
+            message = "Toàn bộ ${events.size} dòng nhật ký đang hiển thị trên TV Box sẽ bị xoá khỏi màn hình trực (dữ liệu đã gửi lên máy chủ Web vẫn giữ nguyên).",
+            confirmText = "Xoá nhật ký",
+            cancelText = "Huỷ an toàn",
+            confirmColor = AppColors.Red,
+            explicitCheckLabel = "Tôi xác nhận xoá danh sách nhật ký hiển thị trên TV Box này",
+            onConfirm = {
+                confirmClearLogs = false
+                onClearLogs()
+            },
+            onDismiss = { confirmClearLogs = false },
+        )
     }
 }
 

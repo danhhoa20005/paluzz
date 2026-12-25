@@ -281,6 +281,7 @@ class AttendanceEngine(
     }
 
     suspend fun stopAttendance() { stopAttendanceInternal(persistFlag = true); loopRunner.triggerHeartbeatAsync() }
+    suspend fun flushPendingNow() { loopRunner.flushPendingQueueNow(); loopRunner.triggerHeartbeatAsync() }
     suspend fun disconnectAllAndStop() { autoPushScheduler.stop(); internetWatchdog.stop(); stopAttendanceInternal(persistFlag = false); connManager.disconnectAll() }
     fun onSystemNetworkLost() = internetWatchdog.notifySystemNetworkLost()
     fun onNetworkRestored() { attendanceRepository.resetNetworkConnections(); internetWatchdog.notifySystemNetworkAvailable() }

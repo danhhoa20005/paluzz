@@ -133,16 +133,16 @@ internal fun QuickAcceptDeviceDialog(
 
                 if (isSaving) {
                     Row(Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(20.dp), strokeWidth = 2.6.dp, color = AppColors.Green)
+                        CircularProgressIndicator(progress = { 0.72f }, modifier = Modifier.size(20.dp), strokeWidth = 2.6.dp, color = AppColors.Primary)
                         Spacer(Modifier.width(TammiSpacing.md))
-                        Text("Đang kết nối & nhận máy...", fontWeight = FontWeight.Bold, color = AppColors.GreenText)
+                        Text("Đang kết nối & nhận máy...", fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TammiOutlinedButton(text = "Huỷ", onClick = onDismiss, modifier = Modifier.weight(0.75f))
                         TvActionButton(
                             text = "Kết nối & Nhận",
-                            containerColor = AppColors.Green,
+                            containerColor = AppColors.Primary,
                             onClick = onConfirm,
                             modifier = Modifier.weight(1.25f),
                         )

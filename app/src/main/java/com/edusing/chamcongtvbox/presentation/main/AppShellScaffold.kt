@@ -81,7 +81,7 @@ fun AppShellScaffold(
     }
 
     val memberTabLabel = if (mainState.isOffice) "Nhân sự" else "Học sinh"
-    val tabs = listOf("Trạm trực", memberTabLabel, "Trên máy", "Cấu hình")
+    val tabs = listOf("1. Trực 24/7", "2. Đồng bộ", "3. Trên máy", "4. Cài đặt")
 
     val tabBody: @Composable () -> Unit = {
         when (selectedTab) {
@@ -195,11 +195,11 @@ private fun GuardedDeviceTab(
     ) {
         TammiGlassPanel {
             TammiEmptyStateView(
-                accentColor = if (isRunning) AppColors.Amber else AppColors.Red,
-                title = if (isRunning) "Đang chấm công 24/7" else "Chưa có máy Online",
-                subtitle = if (isRunning) "Tạm dừng chấm công ở Trạm trực để mở \"$featureTitle\"."
-                else "Về Trạm trực kết nối máy chấm công để mở \"$featureTitle\".",
-                actionLabel = "Về Trạm trực",
+                accentColor = if (isRunning) AppColors.Primary else AppColors.Red,
+                title = if (isRunning) "Hệ thống đang trực 24/7" else "Bước 1 chưa xong: Chưa nối máy quét",
+                subtitle = if (isRunning) "Để mở \"$featureTitle\", hãy về mục \"1. Trực 24/7\" và bấm Tạm dừng trước."
+                else "Hãy về mục \"1. Trực 24/7\" → bấm \"Dò LAN\" để kết nối máy Khuôn mặt / Vân tay trước.",
+                actionLabel = "Về 1. Trực 24/7",
                 onAction = onBackToDashboard,
             )
         }

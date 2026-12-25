@@ -107,7 +107,7 @@ class ScanLanDevicesUseCase(
                             isHikvisionTerminal = true,
                             detectedProtocol = DeviceProtocol.HIKVISION_ISAPI,
                             modelHint = hikLabel.removePrefix("Hikvision ").trim(),
-                            note = if (host.alreadyConfigured) "$hikLabel • Đã lưu" else "$hikLabel (cổng $hikvisionPort) ✓",
+                            note = if (host.alreadyConfigured) "$hikLabel • Đã lưu" else "$hikLabel (cổng $hikvisionPort)",
                         )
                     }
                     val res = gateway.connect(machineNo, host.ip, fkPort, timeoutMs = 2_000, netPassword = password, license = license, useUdp = useUdp)
@@ -118,7 +118,7 @@ class ScanLanDevicesUseCase(
                             port = fkPort,
                             isFkTerminal = true,
                             detectedProtocol = DeviceProtocol.FK,
-                            note = if (host.alreadyConfigured) "Máy chấm công FK ($profile) • Đã lưu" else "Máy chấm công FK ($profile) ✓",
+                            note = if (host.alreadyConfigured) "Máy chấm công FK ($profile) • Đã lưu" else "Máy chấm công FK ($profile)",
                         )
                     } else host
                 }
@@ -142,7 +142,7 @@ class ScanLanDevicesUseCase(
             detectedProtocol = DeviceProtocol.HIKVISION_ISAPI,
             modelHint = dev.model,
             serialHint = dev.serialNumber,
-            note = "${dev.model} (cổng ${dev.httpPort} • $ipMode$actTag)${if (already) " • Đã lưu" else " ✓"}",
+            note = "${dev.model} (cổng ${dev.httpPort} • $ipMode$actTag)${if (already) " • Đã lưu" else ""}",
         )
     }
 

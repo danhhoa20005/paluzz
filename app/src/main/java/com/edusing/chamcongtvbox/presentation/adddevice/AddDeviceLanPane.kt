@@ -123,8 +123,8 @@ internal fun AddDeviceLanPane(
                 item(key = "other_toggle") {
                     HorizontalDivider(color = AppColors.Border.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
                     TammiOutlinedButton(
-                        text = if (state.showOtherHosts) "Thu gọn dải IP & thiết bị khác ▲"
-                        else "Đổi dải IP / Xem ${others.size} thiết bị mạng khác ▾",
+                        text = if (state.showOtherHosts) "Thu gọn dải IP & thiết bị khác"
+                        else "Đổi dải IP / Xem ${others.size} thiết bị mạng khác",
                         compact = true,
                         onClick = onToggleOtherHosts,
                         modifier = Modifier.fillMaxWidth().padding(top = TammiSpacing.sm),

@@ -101,7 +101,7 @@ internal fun AddDeviceFormPane(
                 }
                 if (state.hasSavedHikPassword && state.hikPassword.isNotBlank()) {
                     Text(
-                        text = "✓ Đã tự điền tài khoản Hikvision lưu sẵn (${state.hikUsername})",
+                        text = "Đã tự điền tài khoản Hikvision lưu sẵn (${state.hikUsername})",
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.GreenText,
                     )
                 }
@@ -118,8 +118,8 @@ internal fun AddDeviceFormPane(
             )
 
             TammiOutlinedButton(
-                text = if (state.showAdvanced) "Thu gọn tuỳ chọn nâng cao ▲"
-                else "Tuỳ chọn nâng cao (Cổng ${state.port}, IP tĩnh...) ▾",
+                text = if (state.showAdvanced) "Thu gọn tuỳ chọn nâng cao"
+                else "Tuỳ chọn nâng cao (Cổng ${state.port}, IP tĩnh...)",
                 compact = true,
                 onClick = viewModel::toggleAdvanced,
                 modifier = Modifier.fillMaxWidth(),
@@ -139,7 +139,7 @@ internal fun AddDeviceFormPane(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvActionButton(
                         text = "Kết nối & Nhận máy",
-                        containerColor = AppColors.Green,
+                        containerColor = AppColors.Primary,
                         onClick = { viewModel.saveDevice(verifyFirst = true) },
                         modifier = Modifier.weight(1.35f),
                     )

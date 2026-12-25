@@ -41,6 +41,15 @@ class TvRemoteAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(true)
+        if (com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.consumePendingReturnOnAccessibilityConnected()) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                runCatching {
+                    com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(applicationContext)
+                }
+            }, 350L)
+            return
+        }
         // Kích hoạt sớm ngay khi SystemUI vừa khởi chạy sau khi bật nguồn TV Box (nhanh hơn BOOT_COMPLETED 15–25s)
         if (android.os.SystemClock.elapsedRealtime() < 180_000L ||
             com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)
@@ -65,6 +74,7 @@ class TvRemoteAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
     override fun onDestroy() {
         if (instance === this) instance = null
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(false)
         runCatching { screenshotExecutor.shutdownNow() }
         super.onDestroy()
     }
@@ -269,6 +279,16 @@ class TvRemoteAccessibilityService : AccessibilityService() {
         }
 
         fun openSettings(context: Context): Boolean = runCatching {
+            val comp = ComponentName(context.packageName, TvRemoteAccessibilityService::class.java.name).flattenToString()
+            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(":settings:fragment_args_key", comp)
+                val b = android.os.Bundle().apply { putString(":settings:fragment_args_key", comp) }
+                putExtra(":settings:show_fragment_args", b)
+            }
+            context.startActivity(intent)
+            true
+        }.recoverCatching {
             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         }.getOrDefault(false)

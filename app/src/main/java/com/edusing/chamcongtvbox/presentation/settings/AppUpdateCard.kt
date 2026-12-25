@@ -52,7 +52,7 @@ internal fun AppUpdateCard(
                 }
                 TammiStatusPill(
                     label = if (updateState.hasUpdateAvailable) "Có bản mới" else "Mới nhất",
-                    tone = if (updateState.hasUpdateAvailable) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
+                    tone = if (updateState.hasUpdateAvailable) TammiBadgeTone.PRIMARY else TammiBadgeTone.NEUTRAL,
                 )
             }
 
@@ -83,7 +83,7 @@ internal fun AppUpdateCard(
                     val ver = updateState.availableRelease?.versionName.orEmpty()
                     TvActionButton(
                         text = if (updateState.isInstalling || updateState.isDownloading) "Đang cập nhật..." else "Cài v$ver",
-                        containerColor = AppColors.Green,
+                        containerColor = AppColors.Primary,
                         compact = true,
                         enabled = !updateState.isBusy,
                         onClick = onInstallNow,
