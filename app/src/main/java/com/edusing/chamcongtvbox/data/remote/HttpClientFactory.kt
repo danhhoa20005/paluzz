@@ -148,9 +148,11 @@ internal object HttpClientFactory {
             runCatching {
                 val f = File(suPath)
                 if (!f.exists() || !f.canExecute()) return@runCatching
-                Runtime.getRuntime()
+                val proc = Runtime.getRuntime()
                     .exec(arrayOf(suPath, "-c", "toybox date -u @$sec >/dev/null 2>&1 || date -u @$sec >/dev/null 2>&1"))
-                    .waitFor(2, TimeUnit.SECONDS)
+                if (!com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.waitForProcessCompat(proc, 2_000L)) {
+                    com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.destroyProcessCompat(proc)
+                }
                 return
             }
         }

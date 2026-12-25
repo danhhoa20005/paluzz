@@ -928,10 +928,10 @@ object SystemRebootAndBootBridge {
             runCatching { Thread.sleep(2_600L) }
         }
 
-        // Tầng 5: PowerManager.reboot
+        // Tầng 5: PowerManager.reboot (trên ROM OEM cài trong /system/priv-app có cấp sẵn quyền hệ thống)
         runCatching {
             val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            pm?.reboot(null)
+            pm?.javaClass?.getMethod("reboot", String::class.java)?.invoke(pm, null)
         }
         runCatching { Thread.sleep(1_000L) }
 

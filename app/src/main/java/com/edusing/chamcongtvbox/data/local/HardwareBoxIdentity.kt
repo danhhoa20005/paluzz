@@ -249,8 +249,8 @@ object HardwareBoxIdentity {
                 try {
                     proc = Runtime.getRuntime().exec(cmd)
                     runCatching { proc.outputStream.close() }
-                    if (!proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                        proc.destroyForcibly()
+                    if (!AndroidApkInstaller.waitForProcessCompat(proc, 2_000L)) {
+                        AndroidApkInstaller.destroyProcessCompat(proc)
                         continue
                     }
                     val lines = proc.inputStream.bufferedReader(Charsets.UTF_8).readLines()
@@ -258,7 +258,7 @@ object HardwareBoxIdentity {
                         normalizeGlobalBurnedInMac(line)?.let { return it }
                     }
                 } catch (_: Throwable) {
-                    runCatching { proc?.destroyForcibly() }
+                    AndroidApkInstaller.destroyProcessCompat(proc)
                 }
             }
         }

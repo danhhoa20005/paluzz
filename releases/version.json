@@ -1,7 +1,7 @@
 {
-  "versionCode": 30202,
-  "versionName": "3.2.2",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.2.2/ChamCong_DiemDanh_v3.2.2.apk",
-  "sha256": "385be08a795c8e217aebdc6ad3b4d6512ed5e7997dbfa36fc665ea75a6d50f65",
-  "notes": "PM Chấm công v3.2.2: Đồng bộ tức thì telemetry Toàn quyền 24/7 (grantedMandatoryPermissions / totalMandatoryPermissions / isDeviceOwner) về Web Tổng CMIS v5.3.0, Báo ĐỎ nổi bật khi chưa bật Trợ năng, kèm Sơ đồ 2D bật trực tiếp trên TV Box và Khởi động lại cứng vào thẳng App 24/7."
+  "versionCode": 30203,
+  "versionName": "3.2.3",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.2.3/ChamCong_DiemDanh_v3.2.3.apk",
+  "sha256": "9ecd28d4c9272e696fac6b887be69f0048b7c152c3fe89880f88f517d3747189",
+  "notes": "PM Chấm công v3.2.3: Chuẩn hóa tương thích 100% Android TV Box API 24..36 (0 lỗi lintRelease), đồng bộ tức thì telemetry Toàn quyền 24/7 về Web Tổng CMIS v5.4.0, Báo ĐỎ khi chưa bật Trợ năng, kèm Sơ đồ 2D bật trực tiếp trên Box và Khởi động lại cứng vào thẳng App 24/7."
 }

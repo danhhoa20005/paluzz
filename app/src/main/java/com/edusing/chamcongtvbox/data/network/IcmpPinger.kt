@@ -126,9 +126,9 @@ object IcmpPinger {
             val proc = ProcessBuilder("/system/bin/ping", "-c", "1", "-W", waitSec.toString(), ip)
                 .redirectErrorStream(true)
                 .start()
-            val finished = proc.waitFor((waitSec * 1000L) + 500L, TimeUnit.MILLISECONDS)
+            val finished = com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.waitForProcessCompat(proc, (waitSec * 1000L) + 500L)
             if (!finished) {
-                proc.destroyForcibly()
+                com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.destroyProcessCompat(proc)
                 return false
             }
             val output = proc.inputStream.bufferedReader().use { it.readText() }

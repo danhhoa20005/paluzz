@@ -41,7 +41,7 @@ object StartupPermissionsHelper {
         val notifGranted = if (sdk >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } else true
-        val installGranted = if (sdk >= Build.VERSION_CODES.O) {
+        val installGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
         } else true
         val a11yGranted = SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(context)

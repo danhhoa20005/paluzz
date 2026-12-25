@@ -95,18 +95,10 @@ class InternetProbeImpl(
             val wm = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             val hasEth = hasEthernetTransport()
 
-            // Trên TV Box Android 7–9 (API < 29): chủ động bật lại Wi-Fi, reconnect, reassociate và kích lại mạng đã lưu
+            // Trên TV Box Android 7–9 (API < 29): chủ động bật lại Wi-Fi, reconnect và reassociate mạng đã lưu (không cần quyền GPS)
             if (!hasEth && wm != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 if (!wm.isWifiEnabled) {
                     wm.isWifiEnabled = true
-                }
-                val connectedId = runCatching { wm.connectionInfo?.networkId ?: -1 }.getOrDefault(-1)
-                if (connectedId < 0) {
-                    runCatching {
-                        wm.configuredNetworks?.forEach { net ->
-                            if (net.networkId >= 0) wm.enableNetwork(net.networkId, false)
-                        }
-                    }
                 }
                 wm.reconnect()
                 wm.reassociate()

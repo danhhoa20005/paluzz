@@ -316,9 +316,9 @@ class AndroidApkInstaller(
                     start()
                 }
 
-                val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+                val finished = waitForProcessCompat(proc, timeoutMs)
                 if (!finished) {
-                    runCatching { proc.destroyForcibly() }
+                    destroyProcessCompat(proc)
                     return false to true
                 }
                 runCatching { readerThread.join(350L) }
@@ -329,10 +329,37 @@ class AndroidApkInstaller(
                 }
                 return (code == 0) to false
             } catch (_: Throwable) {
-                runCatching { proc?.destroyForcibly() }
+                destroyProcessCompat(proc)
                 return false to false
             } finally {
                 runCatching { proc?.destroy() }
+            }
+        }
+
+        internal fun waitForProcessCompat(proc: Process, timeoutMs: Long): Boolean {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                return proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            }
+            val deadlineMs = (System.nanoTime() / 1_000_000L) + timeoutMs.coerceAtLeast(1L)
+            while (true) {
+                try {
+                    proc.exitValue()
+                    return true
+                } catch (_: IllegalThreadStateException) {
+                    if ((System.nanoTime() / 1_000_000L) >= deadlineMs) return false
+                    runCatching { Thread.sleep(25L) }
+                }
+            }
+        }
+
+        internal fun destroyProcessCompat(proc: Process?) {
+            if (proc == null) return
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    proc.destroyForcibly()
+                } else {
+                    proc.destroy()
+                }
             }
         }
 
