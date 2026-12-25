@@ -146,6 +146,8 @@ internal class LocalWebConsoleServer(
             }
             val response = when {
                 req.path == "/" || req.path == "/index.html" -> WebHttpResponse(200, HTML_TYPE, dashboardHtml)
+                (req.path == "/favicon.svg" || req.path == "/favicon.ico") && (req.method == "GET" || req.method == "HEAD") ->
+                    WebHttpResponse(200, "image/svg+xml; charset=utf-8", FAVICON_SVG)
                 req.path.trimEnd('/') == "/hikvision/event" && req.method == "POST" -> {
                     onHikvisionWebhook(remoteIp, req.body)
                     scheduleLiveWsBroadcast()
@@ -329,6 +331,8 @@ internal class LocalWebConsoleServer(
         private const val WS_IDLE_TIMEOUT_MS = 45_000
         private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private const val HTML_TYPE = "text/html; charset=utf-8"
+        private const val FAVICON_SVG =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="15" fill="#059669"/><path d="M16 23V18C16 16.9 16.9 16 18 16H23" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/><path d="M41 16H46C47.1 16 48 16.9 48 18V23" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/><path d="M16 41V46C16 47.1 16.9 48 18 48H23" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/><path d="M41 48H46C47.1 48 48 47.1 48 46V41" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="27" r="6" fill="#FFFFFF"/><path d="M21.5 43C22.8 37.8 26.8 35 32 35C37.2 35 41.2 37.8 42.5 43" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/></svg>"""
         private val CANDIDATE_PORTS = listOf(8080, 8081, 8082, 8088)
 
         internal data class LanEndpoint(

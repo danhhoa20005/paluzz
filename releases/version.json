@@ -1,7 +1,7 @@
 {
-  "versionCode": 30302,
-  "versionName": "3.3.2",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.2/ChamCong_DiemDanh_v3.3.2.apk",
-  "sha256": "3eece8a8029225c01e148d6dccd0df0ab80914d5d07bc69b2f95f31c3d3be727",
-  "notes": "PM Chấm công v3.3.2: Khóa cứng cổng BẬT HẾT 100% yêu cầu hệ thống (Trợ năng TV Box + Hệ điều hành TV / Thay thế Giao diện Hệ thống + Pin 24/7 + Thông báo + OTA) thì mới hiển thị trang Đăng nhập và mới cho phép Đăng nhập trên cả màn hình TV Box và cổng Localhost :8080; đồng bộ CMIS Web Tổng v5.5.2."
+  "versionCode": 30303,
+  "versionName": "3.3.3",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.3/ChamCong_DiemDanh_v3.3.3.apk",
+  "sha256": "5e7e69aad637ac67fc77f082c239151e43ef237a59f775f280c76bad1af2552d",
+  "notes": "PM Chấm công v3.3.3: Gỡ bỏ hình minh họa poster 2D không chính xác khỏi cổng quản trị :8080, bổ sung biểu tượng favicon chấm công sinh trắc học chuẩn sắc nét, giữ nguyên khóa cứng đủ 5/5 quyền hệ thống & Hệ điều hành TV mới mở khóa Đăng nhập; đồng bộ CMIS Web Tổng v5.5.3."
 }
