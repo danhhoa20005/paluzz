@@ -225,11 +225,21 @@
       <span id="loginA11yInstallPill" class="pill soft">Trợ năng: ...</span>
       <span id="loginHomeOsInstallPill" class="pill soft">Hệ điều hành TV: ...</span>
     </div>
-    <p class="sub" style="margin:8px 0 0">Nhập mật khẩu tài khoản Web tổng để điều khiển TV Box (mặc định <b>1234</b> khi chưa đăng nhập).</p>
-    <div class="row" style="margin-top:14px">
-      <input id="pw" type="password" placeholder="Mật khẩu quản trị..." style="flex:1;min-width:170px" onkeydown="if(event.key==='Enter')doConsoleLogin()" />
-      <button class="ghost" type="button" onclick="togglePwVis('pw',this)" style="width:64px">Hiện</button>
-      <button type="button" onclick="doConsoleLogin()">Đăng nhập</button>
+    <div id="consoleLoginPermGate" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger)">
+      <b id="consoleLoginPermGateTitle" style="display:block;font-size:13.5px;margin-bottom:5px">ĐÃ KHÓA TRANG ĐĂNG NHẬP — CHƯA BẬT HẾT YÊU CẦU HỆ THỐNG TRÊN TV BOX</b>
+      <div class="sub" style="color:var(--tx);line-height:1.5">Bạn phải <b>BẬT HẾT 100%</b> các mục yêu cầu hệ thống trực tiếp trên màn hình TV Box thì trang Đăng nhập này mới hiển thị và mới cho phép đăng nhập:</div>
+      <div id="consoleLoginPermGateList" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:12.5px"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="soft" type="button" onclick="refreshLoginInstallPills()">Đã bật đủ trên TV → Kiểm tra lại</button>
+      </div>
+    </div>
+    <div id="consoleLoginFormWrap" class="hide">
+      <p class="sub" style="margin:8px 0 0">Nhập mật khẩu tài khoản Web tổng để điều khiển TV Box (mặc định <b>1234</b> khi chưa đăng nhập).</p>
+      <div class="row" style="margin-top:14px">
+        <input id="pw" type="password" placeholder="Mật khẩu quản trị..." style="flex:1;min-width:170px" onkeydown="if(event.key==='Enter')doConsoleLogin()" />
+        <button class="ghost" type="button" onclick="togglePwVis('pw',this)" style="width:64px">Hiện</button>
+        <button type="button" onclick="doConsoleLogin()">Đăng nhập</button>
+      </div>
     </div>
     <p id="loginErr" class="sub" style="color:var(--danger);margin:8px 0 0"></p>
   </div>
@@ -733,26 +743,33 @@
           <button class="err" type="button" onclick="remoteLogout()">Đăng xuất</button>
         </div>
 
-        <div class="row" style="margin-top:10px">
-          <select id="modeSel" style="width:260px">
-            <option value="DIEMDANH">Điểm danh HS (diemdanhhs.com)</option>
-            <option value="PALUZZ">PALUZZ Cơ quan (paluzz.com)</option>
-            <option value="DONTRA">Đón trả HS (dontrahs.com)</option>
-          </select>
-          <button class="soft" type="button" onclick="switchMode()">Đổi chế độ</button>
+        <div id="accPermLockGate" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger)">
+          <b id="accPermLockGateTitle" style="display:block;font-size:13px;margin-bottom:4px">ĐÃ KHÓA ĐĂNG NHẬP TÀI KHOẢN — CHƯA BẬT HẾT QUYỀN TRÊN TV BOX</b>
+          <div class="sub" style="color:var(--tx)">Phải bật hết toàn bộ quyền bắt buộc ở mục Cài đặt kỹ thuật &amp; Quyền hệ thống bên dưới thì ô Đăng nhập tài khoản mới hiển thị và mới cho phép đăng nhập.</div>
         </div>
 
-        <div class="row" style="margin-top:10px">
-          <input id="accUser" placeholder="Tài khoản" style="flex:1;min-width:145px" />
-          <input id="accPass" type="password" placeholder="Mật khẩu" style="flex:1;min-width:145px" />
-          <button class="ghost" type="button" onclick="togglePwVis('accPass',this)" style="width:64px">Hiện</button>
-          <input id="accDomain" class="hide" placeholder="Địa chỉ API" />
-          <button type="button" onclick="remoteLogin()">Đăng nhập</button>
-        </div>
+        <div id="accLoginFormWrap" class="hide">
+          <div class="row" style="margin-top:10px">
+            <select id="modeSel" style="width:260px">
+              <option value="DIEMDANH">Điểm danh HS (diemdanhhs.com)</option>
+              <option value="PALUZZ">PALUZZ Cơ quan (paluzz.com)</option>
+              <option value="DONTRA">Đón trả HS (dontrahs.com)</option>
+            </select>
+            <button class="soft" type="button" onclick="switchMode()">Đổi chế độ</button>
+          </div>
 
-        <div id="savedAccWrap" class="drawer hide">
-          <b style="font-size:13px;color:var(--pri-tx);display:block;margin-bottom:6px">Tài khoản đã ghi nhớ trên TV Box:</b>
-          <div id="savedAccList"></div>
+          <div class="row" style="margin-top:10px">
+            <input id="accUser" placeholder="Tài khoản" style="flex:1;min-width:145px" />
+            <input id="accPass" type="password" placeholder="Mật khẩu" style="flex:1;min-width:145px" />
+            <button class="ghost" type="button" onclick="togglePwVis('accPass',this)" style="width:64px">Hiện</button>
+            <input id="accDomain" class="hide" placeholder="Địa chỉ API" />
+            <button type="button" onclick="remoteLogin()">Đăng nhập</button>
+          </div>
+
+          <div id="savedAccWrap" class="drawer hide">
+            <b style="font-size:13px;color:var(--pri-tx);display:block;margin-bottom:6px">Tài khoản đã ghi nhớ trên TV Box:</b>
+            <div id="savedAccList"></div>
+          </div>
         </div>
       </div>
 
@@ -1143,13 +1160,16 @@ function renderLoginInstallPills(info){
   if(!info) return;
   const a11yOk = !!info.accessibilityEnabled;
   const homeOk = !!(info.isDefaultHomeLauncher || info.systemHomeOsEnabled);
-  const doneCnt = (a11yOk ? 1 : 0) + (homeOk ? 1 : 0);
+  const allOk = info.allMandatoryGranted !== undefined ? !!info.allMandatoryGranted : (a11yOk && homeOk);
+  const gCnt = info.grantedMandatoryCount !== undefined ? Number(info.grantedMandatoryCount) : ((a11yOk ? 1 : 0) + (homeOk ? 1 : 0));
+  const tCnt = info.totalMandatoryCount !== undefined ? Number(info.totalMandatoryCount) : 2;
+  window._pzAllMandatoryGranted = allOk;
   const sumEl = document.getElementById('loginInstallSummaryPill');
   const a11yEl = document.getElementById('loginA11yInstallPill');
   const homeEl = document.getElementById('loginHomeOsInstallPill');
   if(sumEl){
-    sumEl.className = 'pill ' + ((a11yOk && homeOk) ? 'solid' : 'err');
-    sumEl.textContent = (a11yOk && homeOk) ? 'Hệ thống: ĐÃ CÀI ĐỦ 2/2' : ('Hệ thống: CHƯA CÀI ĐỦ (' + doneCnt + '/2)');
+    sumEl.className = 'pill ' + (allOk ? 'solid' : 'err');
+    sumEl.textContent = allOk ? ('Hệ thống: ĐÃ BẬT ĐỦ ' + gCnt + '/' + tCnt) : ('Hệ thống: CHƯA BẬT HẾT (' + gCnt + '/' + tCnt + ')');
   }
   if(a11yEl){
     a11yEl.className = 'pill ' + (a11yOk ? 'solid' : 'err');
@@ -1158,6 +1178,22 @@ function renderLoginInstallPills(info){
   if(homeEl){
     homeEl.className = 'pill ' + (homeOk ? 'solid' : 'err');
     homeEl.textContent = homeOk ? 'Hệ điều hành TV: ĐÃ CÀI' : 'Hệ điều hành TV: CHƯA CÀI';
+  }
+  const gateEl = document.getElementById('consoleLoginPermGate');
+  const formWrapEl = document.getElementById('consoleLoginFormWrap');
+  if(gateEl && formWrapEl){
+    gateEl.classList.toggle('hide', allOk);
+    formWrapEl.classList.toggle('hide', !allOk);
+    const titleEl = document.getElementById('consoleLoginPermGateTitle');
+    if(titleEl && !allOk){
+      titleEl.textContent = 'ĐÃ KHÓA TRANG ĐĂNG NHẬP (' + gCnt + '/' + tCnt + ' ĐÃ BẬT) — PHẢI BẬT HẾT MỚI HIỂN THỊ & CHO ĐĂNG NHẬP';
+    }
+    const listEl = document.getElementById('consoleLoginPermGateList');
+    if(listEl && Array.isArray(info.items)){
+      listEl.innerHTML = info.items.map((it, idx) =>
+        `<div style="padding:6px 9px;border-radius:7px;background:var(--surface);border:1px solid ${it.granted?'#86efac':'var(--danger-line)'};color:${it.granted?'#15803d':'var(--danger)'};font-weight:700">${idx+1}. [${it.granted?'ĐÃ BẬT':'CHƯA BẬT - BẮT BUỘC'}] ${esc(it.title||'')}</div>`
+      ).join('');
+    }
   }
 }
 async function refreshLoginInstallPills(){
@@ -1171,6 +1207,10 @@ function showLogin(){disconnectConsoleWs();stopTvLoop();document.getElementById(
 function showApp(){document.getElementById('loginBox').classList.add('hide');document.getElementById('appBox').classList.remove('hide');setSectionTab(activeSecTab);connectConsoleWebSocket();refresh();loadAlertCfg();}
 
 async function doConsoleLogin(){
+  if(window._pzAllMandatoryGranted === false){
+    document.getElementById('loginErr').textContent = 'Phải bật hết toàn bộ yêu cầu hệ thống trên TV Box mới cho phép đăng nhập!';
+    return;
+  }
   const pw=document.getElementById('pw').value;document.getElementById('loginErr').textContent='';
   try{
     const r = await fetch('/api/console-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(x=>x.json());
@@ -2219,7 +2259,25 @@ function applyStatusSnapshot(s){
     const st=s.startup||{};
     const a11yNow = !!(s.accessibilityEnabled || st.accessibilityEnabled);
     const homeNow = !!(s.isDefaultHomeLauncher || st.isDefaultHomeLauncher || s.systemHomeOsEnabled || st.systemHomeOsEnabled || s.isDeviceOwner || st.isDeviceOwner);
-    renderLoginInstallPills({ accessibilityEnabled: a11yNow, isDefaultHomeLauncher: homeNow });
+    renderLoginInstallPills({
+      accessibilityEnabled: a11yNow,
+      isDefaultHomeLauncher: homeNow,
+      allMandatoryGranted: !!st.allMandatoryGranted,
+      grantedMandatoryCount: st.grantedMandatoryCount || 0,
+      totalMandatoryCount: st.totalMandatoryCount || 0,
+      items: st.items || []
+    });
+    const accGateEl = document.getElementById('accPermLockGate');
+    const accFormEl = document.getElementById('accLoginFormWrap');
+    if (accGateEl && accFormEl) {
+      const allStOk = !!st.allMandatoryGranted;
+      accGateEl.classList.toggle('hide', allStOk);
+      accFormEl.classList.toggle('hide', !allStOk);
+      const accGateTitle = document.getElementById('accPermLockGateTitle');
+      if (accGateTitle && !allStOk) {
+        accGateTitle.textContent = 'ĐÃ KHÓA ĐĂNG NHẬP TÀI KHOẢN (' + (st.grantedMandatoryCount || 0) + '/' + (st.totalMandatoryCount || 0) + ' ĐÃ BẬT) — PHẢI BẬT HẾT MỚI HIỂN THỊ & CHO ĐĂNG NHẬP';
+      }
+    }
     const topA11yEl = document.getElementById('topA11yPill');
     if (topA11yEl) {
       topA11yEl.className = 'pill ' + (a11yNow ? 'solid' : 'err');
@@ -2824,7 +2882,12 @@ window.addEventListener('storage', (ev) => {
 (async ()=>{
   try{const a = await refreshLoginInstallPills();if(a && a.authenticated) showApp(); else showLogin();}
   catch(_){showLogin();}
-  setInterval(()=>{ if(!document.hidden && !consoleWsConnected) refresh(); }, 3500);
+  setInterval(()=>{
+    if(!document.hidden){
+      if(!document.getElementById('loginBox').classList.contains('hide')) refreshLoginInstallPills();
+      else if(!consoleWsConnected) refresh();
+    }
+  }, 2500);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && token) refresh(); });
 })();
 </script>

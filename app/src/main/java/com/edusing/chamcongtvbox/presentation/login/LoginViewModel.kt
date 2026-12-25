@@ -63,6 +63,7 @@ class LoginViewModel internal constructor(
     private val loginUseCase: LoginUseCase,
     private val internetProbe: InternetProbe,
     private val centralClient: PaluzzCentralClient? = null,
+    private val areAllMandatoryPermissionsGranted: () -> Boolean = { true },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(buildStateFromCurrentConfig())
@@ -121,6 +122,10 @@ class LoginViewModel internal constructor(
      * Chờ kết nối Internet → Đếm ngược 2 giây → Tự đăng nhập (tự thử lại nếu router đang khởi động).
      */
     fun startAutoLoginIfSaved() {
+        if (!areAllMandatoryPermissionsGranted()) {
+            cancelAutoLogin()
+            return
+        }
         val cfg = configRepository.getConfig()
         val saved = cfg.savedAccounts.firstOrNull()
         val user = cfg.username.ifBlank { saved?.username.orEmpty() }.trim()
@@ -241,6 +246,14 @@ class LoginViewModel internal constructor(
 
     fun submitLogin() {
         cancelAutoLogin()
+        if (!areAllMandatoryPermissionsGranted()) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Bắt buộc bật hết toàn bộ quyền hệ thống & Hệ điều hành TV trên TV Box mới cho phép đăng nhập!",
+                )
+            }
+            return
+        }
         val missing = _uiState.value.missingMandatoryFields
         if (missing.isNotEmpty()) {
             _uiState.update {
@@ -254,6 +267,16 @@ class LoginViewModel internal constructor(
     }
 
     private suspend fun submitLoginInternal(clearAutoFlag: Boolean, enforceCompleteSetup: Boolean) = run {
+        if (!areAllMandatoryPermissionsGranted()) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isAutoLoggingIn = false,
+                    errorMessage = "Bắt buộc bật hết toàn bộ quyền hệ thống & Hệ điều hành TV trên TV Box mới cho phép đăng nhập!",
+                )
+            }
+            return@run null
+        }
         val state = _uiState.value
         if (state.isLoading) return@run null
         if (enforceCompleteSetup) {

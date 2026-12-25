@@ -24,7 +24,7 @@ import java.util.Locale
  * 1. **Trụ cột 1 (`REMOTE_ACCESSIBILITY`):** Bật Trợ năng TV Box (Điều khiển từ xa, Khởi động lại nguồn & Tự cập nhật OTA).
  * 2. **Trụ cột 2 (`AUTO_LAUNCH_ON_BOOT` / System Home OS):** Đặt App thay thế Giao diện Hệ thống (Màn hình chính mặc định)
  *    để khi mở lại máy / mất điện có lại sẽ vào thẳng App ngay lập tức (0 giây).
- * - Các quyền nền 24/7 (Bỏ giới hạn Pin, Thông báo 24/7, Tự cập nhật OTA) được đánh dấu `required = false` và tự động xin gọn kèm theo.
+ * - Toàn bộ các quyền vận hành 24/7 (Trợ năng, Hệ điều hành TV, Bỏ giới hạn Pin, Thông báo 24/7, Tự cập nhật OTA) đều bắt buộc (`required = true`) — phải bật hết mới hiển thị và cho phép Đăng nhập.
  */
 object StartupPermissionsHelper {
 
@@ -126,15 +126,15 @@ object StartupPermissionsHelper {
             )
         }
 
-        // Các quyền nền 24/7 đi kèm (required = false — không chặn cổng, tự động xin gọn 1 lần sau khi đạt 2 trụ cột)
+        // Bắt buộc BẬT HẾT 100% toàn bộ quyền hệ thống & vận hành 24/7 trước khi hiển thị hoặc cho phép Đăng nhập
         if (sdkInt >= Build.VERSION_CODES.M && canResolveBattery) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.BATTERY_UNRESTRICTED,
                 title = "Chạy nền 24/7 (Bỏ giới hạn pin)",
-                description = "Quyền nền 24/7 tự xin kèm theo: Ngăn Android tự đóng ngầm dịch vụ chấm công khi chạy liên tục cả ngày đêm.",
+                description = "Bắt buộc bật: Ngăn Android tự đóng ngầm dịch vụ chấm công khi chạy liên tục cả ngày đêm.",
                 actionLabel = "Bỏ giới hạn pin",
                 granted = ignoringBattery,
-                required = false,
+                required = true,
             )
         }
 
@@ -142,10 +142,10 @@ object StartupPermissionsHelper {
             items += StartupPermissionItem(
                 type = StartupPermissionType.NOTIFICATIONS,
                 title = "Thông báo trạng thái trực 24/7",
-                description = "Quyền nền 24/7 tự xin kèm theo: Hiển thị thanh trạng thái dịch vụ đang trực và cảnh báo khi mất mạng.",
+                description = "Bắt buộc bật: Hiển thị thanh trạng thái dịch vụ đang trực và giữ tiến trình hoạt động 24/7.",
                 actionLabel = "Cho phép thông báo",
                 granted = notifGranted,
-                required = false,
+                required = true,
             )
         }
 
@@ -153,10 +153,10 @@ object StartupPermissionsHelper {
             items += StartupPermissionItem(
                 type = StartupPermissionType.INSTALL_UPDATES,
                 title = "Cho phép tự cập nhật phần mềm (OTA)",
-                description = "Quyền nền 24/7 tự xin kèm theo: Cho phép tự động nâng cấp phiên bản mới từ hệ thống.",
+                description = "Bắt buộc bật: Cho phép tự động nâng cấp phiên bản mới từ hệ thống không gián đoạn.",
                 actionLabel = "Cho phép cài đặt OTA",
                 granted = installGranted,
-                required = false,
+                required = true,
             )
         }
 

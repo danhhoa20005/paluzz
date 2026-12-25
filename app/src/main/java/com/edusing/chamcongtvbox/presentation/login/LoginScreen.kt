@@ -37,6 +37,12 @@ fun LoginScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val ui = rememberDeviceUiSpec()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val permSnap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(context)
+    if (!permSnap.allMandatoryGranted) {
+        // Bật hết 100% yêu cầu hệ thống mới hiển thị trang đăng nhập (tuyệt đối không render form đăng nhập khi còn thiếu bất kỳ quyền nào)
+        return
+    }
 
     Box(
         modifier = Modifier

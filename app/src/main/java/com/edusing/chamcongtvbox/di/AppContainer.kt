@@ -79,6 +79,9 @@ class AppContainer(appContext: Context) {
     internal val centralConfigStore = CentralConfigStore(appContext)
     val configRepository: ConfigRepository = ConfigRepositoryImpl(configStore)
     internal val alertNotifier = AlertNotifier(AlertConfigStore(appContext))
+    internal val areAllMandatoryPermissionsGranted: () -> Boolean = {
+        com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(appContext).allMandatoryGranted
+    }
 
     @Volatile
     internal var activeApiHandler: WebConsoleApiHandler? = null

@@ -1,7 +1,7 @@
 {
-  "versionCode": 30301,
-  "versionName": "3.3.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.1/ChamCong_DiemDanh_v3.3.1.apk",
-  "sha256": "6071fec9a00d33e120300c2e54e1d4cc6c7cc82e0cbd048ed76e86e6c6b679cf",
-  "notes": "PM Chấm công v3.3.1: Hiển thị trực tiếp trạng thái ĐÃ CÀI / CHƯA CÀI của 2 yêu cầu hệ thống bắt buộc (1. Trợ năng TV Box & 2. Hệ điều hành TV / Thay thế Giao diện Hệ thống vào thẳng App) ngay trên Giao diện Đăng nhập, Bên trong Giao diện làm việc (Thanh điều hướng, Bảng Trạm trực, Kiosk 24/7) và Cổng Localhost :8080; đồng bộ CMIS Web Tổng v5.5.1."
+  "versionCode": 30302,
+  "versionName": "3.3.2",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.2/ChamCong_DiemDanh_v3.3.2.apk",
+  "sha256": "3eece8a8029225c01e148d6dccd0df0ab80914d5d07bc69b2f95f31c3d3be727",
+  "notes": "PM Chấm công v3.3.2: Khóa cứng cổng BẬT HẾT 100% yêu cầu hệ thống (Trợ năng TV Box + Hệ điều hành TV / Thay thế Giao diện Hệ thống + Pin 24/7 + Thông báo + OTA) thì mới hiển thị trang Đăng nhập và mới cho phép Đăng nhập trên cả màn hình TV Box và cổng Localhost :8080; đồng bộ CMIS Web Tổng v5.5.2."
 }

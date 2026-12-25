@@ -56,6 +56,17 @@ internal class WebConsoleApiHandler(
             val stSnap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(context.applicationContext)
             val a11yNow = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context.applicationContext)
             val homeNow = com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(context.applicationContext)
+            val itemsArr = org.json.JSONArray().apply {
+                stSnap.mandatoryItems.forEach { it ->
+                    put(
+                        JSONObject()
+                            .put("type", it.type.name)
+                            .put("title", it.title)
+                            .put("granted", it.granted)
+                            .put("required", it.required)
+                    )
+                }
+            }
             val body = JSONObject()
                 .put("authenticated", true)
                 .put("needsInitialSetup", !authCfg.isLoggedIn && authCfg.password.isBlank())
@@ -67,6 +78,7 @@ internal class WebConsoleApiHandler(
                 .put("allMandatoryGranted", stSnap.allMandatoryGranted)
                 .put("grantedMandatoryCount", stSnap.grantedMandatoryCount)
                 .put("totalMandatoryCount", stSnap.totalMandatoryCount)
+                .put("items", itemsArr)
                 .toString()
             return jsonOk(body)
         }
@@ -173,8 +185,19 @@ internal class WebConsoleApiHandler(
             val stSnap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(context.applicationContext)
             val a11yNow = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context.applicationContext)
             val homeNow = com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(context.applicationContext)
+            val itemsArr = org.json.JSONArray().apply {
+                stSnap.mandatoryItems.forEach { it ->
+                    put(
+                        JSONObject()
+                            .put("type", it.type.name)
+                            .put("title", it.title)
+                            .put("granted", it.granted)
+                            .put("required", it.required)
+                    )
+                }
+            }
             val body = JSONObject()
-                .put("authenticated", isAuthed)
+                .put("authenticated", isAuthed && stSnap.allMandatoryGranted)
                 .put("needsInitialSetup", !authCfg.isLoggedIn && authCfg.password.isBlank())
                 .put("orgName", authCfg.orgName.ifBlank { authCfg.username })
                 .put("mode", authCfg.mode.shortLabel)
@@ -184,6 +207,7 @@ internal class WebConsoleApiHandler(
                 .put("allMandatoryGranted", stSnap.allMandatoryGranted)
                 .put("grantedMandatoryCount", stSnap.grantedMandatoryCount)
                 .put("totalMandatoryCount", stSnap.totalMandatoryCount)
+                .put("items", itemsArr)
                 .toString()
             return jsonOk(body)
         }
@@ -193,6 +217,12 @@ internal class WebConsoleApiHandler(
 
     private suspend fun dispatchAuthed(method: String, path: String, query: String, rawBody: String): WebHttpResponse {
         return try {
+            if (path == "/api/auth/login-saved" && method == "POST") {
+                val permSnap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(context.applicationContext)
+                if (!permSnap.allMandatoryGranted) {
+                    return jsonBad("Chưa bật hết ${permSnap.grantedMandatoryCount}/${permSnap.totalMandatoryCount} yêu cầu hệ thống trên TV Box — phải bật hết mới cho phép đăng nhập!")
+                }
+            }
             if (path.startsWith("/api/screen/") && screenHandler != null) return screenHandler.handle(method, path, query, rawBody)
             fullFeatureHelper?.handle(method, path, query, rawBody)?.let { return it }
             startupMembersHelper?.handle(method, path, rawBody)?.let { return it }
@@ -276,6 +306,17 @@ internal class WebConsoleApiHandler(
     }
 
     private fun handleConsoleLogin(rawBody: String, remoteIp: String = ""): WebHttpResponse {
+        val permSnap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(context.applicationContext)
+        if (!permSnap.allMandatoryGranted) {
+            return WebHttpResponse(
+                403,
+                JSON_TYPE,
+                JSONObject()
+                    .put("ok", false)
+                    .put("error", "Chưa bật hết ${permSnap.grantedMandatoryCount}/${permSnap.totalMandatoryCount} yêu cầu hệ thống trên màn hình TV Box — phải bật hết mới cho phép đăng nhập!")
+                    .toString()
+            )
+        }
         val remainSec = auth.checkIpLockoutRemainingSec(remoteIp)
         if (remainSec > 0L) {
             val mins = ((remainSec + 59L) / 60L).coerceAtLeast(1L)
@@ -395,6 +436,10 @@ internal class WebConsoleApiHandler(
     }
 
     private suspend fun handleRemoteAccountLogin(rawBody: String): WebHttpResponse {
+        val permSnap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(context.applicationContext)
+        if (!permSnap.allMandatoryGranted) {
+            return jsonBad("Chưa bật hết ${permSnap.grantedMandatoryCount}/${permSnap.totalMandatoryCount} yêu cầu hệ thống trên TV Box — phải bật hết mới cho phép đăng nhập!")
+        }
         val j = JSONObject(rawBody)
         val user = j.optString("username", "").trim(); val pass = j.optString("password", "")
         val domain = j.optString("apiDomain", "").trim().ifBlank { null }

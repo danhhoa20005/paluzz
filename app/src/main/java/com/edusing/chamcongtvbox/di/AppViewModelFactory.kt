@@ -24,6 +24,7 @@ class AppViewModelFactory(
             loginUseCase = container.loginUseCase,
             internetProbe = container.internetProbe,
             centralClient = container.centralClient,
+            areAllMandatoryPermissionsGranted = container.areAllMandatoryPermissionsGranted,
         ) as T
 
         modelClass.isAssignableFrom(MainViewModel::class.java) -> MainViewModel(

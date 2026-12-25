@@ -209,10 +209,8 @@ private fun PermissionsHeaderBanner(
     val anyMissing = !a11yGranted || !homeOsGranted || done < total
 
     val headerTitle = when {
-        !a11yGranted && !homeOsGranted -> "CẢNH BÁO ĐỎ: CHƯA HOÀN THÀNH 2 YÊU CẦU HỆ THỐNG"
-        !a11yGranted -> "CẢNH BÁO ĐỎ (1/2): CHƯA BẬT TRỢ NĂNG TV BOX"
-        !homeOsGranted -> "CẢNH BÁO ĐỎ (2/2): CHƯA ĐẶT LÀM GIAO DIỆN HỆ THỐNG"
-        else -> "ĐÃ ĐẠT ĐỦ 2 YÊU CẦU HỆ THỐNG BẮT BUỘC"
+        anyMissing -> "KHÓA ĐĂNG NHẬP · CHƯA BẬT HẾT YÊU CẦU HỆ THỐNG ($done/$total)"
+        else -> "ĐÃ BẬT HẾT $done/$total YÊU CẦU HỆ THỐNG · MỞ TRANG ĐĂNG NHẬP"
     }
 
     Column(
@@ -236,12 +234,12 @@ private fun PermissionsHeaderBanner(
                     modifier = Modifier.weight(1f),
                 )
                 TammiStatusPill(
-                    label = if (anyMissing) "BẮT BUỘC $done/$total" else "ĐÃ HOÀN THÀNH $done/$total",
+                    label = if (anyMissing) "BẮT BUỘC BẬT HẾT $done/$total" else "ĐÃ BẬT HẾT $done/$total",
                     tone = if (done >= total) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
                 )
             }
             Text(
-                text = "Bấm nút ĐỎ bên dưới trên Remote TV để hoàn thành đủ 2 trụ cột bắt buộc: (1) Bật Trợ năng TV Box và (2) Đặt App thay thế Giao diện Hệ thống để mở lại máy là vào thẳng App 24/7.",
+                text = "Trang Đăng nhập đang được ẩn khóa — bạn phải BẬT HẾT toàn bộ $total/$total mục bên dưới (Trợ năng TV Box, Đặt làm Hệ điều hành TV vào thẳng App, Bỏ giới hạn Pin 24/7, Thông báo & Tự cập nhật OTA) thì mới hiển thị trang Đăng nhập và mới cho phép đăng nhập.",
                 fontSize = if (isTv) 13.5.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,

@@ -29,8 +29,8 @@ class StartupPermissionsHelperTest {
             canResolveA11y = true,
         )
         assertFalse(snap.allMandatoryGranted)
-        assertEquals(2, snap.totalMandatoryCount)
-        assertEquals(3, snap.companionItems.size)
+        assertEquals(5, snap.totalMandatoryCount)
+        assertEquals(0, snap.companionItems.size)
         assertEquals(0, snap.grantedMandatoryCount)
         assertFalse(snap.isAccessibilityGranted)
         assertFalse(snap.isSystemHomeOsGranted)
@@ -55,16 +55,16 @@ class StartupPermissionsHelperTest {
             canResolveA11y = true,
         )
         assertFalse(snap.allMandatoryGranted)
-        assertEquals(2, snap.totalMandatoryCount)
-        assertEquals(1, snap.grantedMandatoryCount)
+        assertEquals(5, snap.totalMandatoryCount)
+        assertEquals(4, snap.grantedMandatoryCount)
         assertTrue(snap.isAccessibilityGranted)
         assertFalse(snap.isSystemHomeOsGranted)
         assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, snap.nextPending?.type)
     }
 
     @Test
-    fun android15TvBox_bothPillarsGranted_unlocksImmediatelyWhileCompanionPermissionsRemainNonBlocking() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
+    fun android15TvBox_onlyTwoPillarsGranted_stillBlocksLoginUntilAllFivePermissionsEnabled() {
+        val partialSnap = StartupPermissionsHelper.evaluateForCapabilities(
             sdkInt = 35,
             isTvDevice = true,
             canAutoBoot = true,
@@ -79,14 +79,32 @@ class StartupPermissionsHelperTest {
             a11yGranted = true,
             canResolveA11y = true,
         )
-        assertTrue(snap.allMandatoryGranted)
-        assertNull(snap.nextPending)
-        assertEquals(2, snap.totalMandatoryCount)
-        assertEquals(2, snap.grantedMandatoryCount)
-        assertTrue(snap.isAccessibilityGranted)
-        assertTrue(snap.isSystemHomeOsGranted)
-        assertEquals(3, snap.companionItems.size)
-        assertTrue(snap.companionItems.none { it.required })
+        assertFalse(partialSnap.allMandatoryGranted)
+        assertEquals(5, partialSnap.totalMandatoryCount)
+        assertEquals(2, partialSnap.grantedMandatoryCount)
+        assertEquals(StartupPermissionType.BATTERY_UNRESTRICTED, partialSnap.nextPending?.type)
+
+        val fullSnap = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = 35,
+            isTvDevice = true,
+            canAutoBoot = true,
+            isDefaultHomeLauncher = true,
+            canResolveOverlay = true,
+            canResolveHome = true,
+            ignoringBattery = true,
+            canResolveBattery = true,
+            notifGranted = true,
+            installGranted = true,
+            canResolveInstall = true,
+            a11yGranted = true,
+            canResolveA11y = true,
+        )
+        assertTrue(fullSnap.allMandatoryGranted)
+        assertNull(fullSnap.nextPending)
+        assertEquals(5, fullSnap.totalMandatoryCount)
+        assertEquals(5, fullSnap.grantedMandatoryCount)
+        assertTrue(fullSnap.isAccessibilityGranted)
+        assertTrue(fullSnap.isSystemHomeOsGranted)
     }
 
     @Test
@@ -107,8 +125,8 @@ class StartupPermissionsHelperTest {
             canResolveA11y = true,
         )
         assertFalse(blockedOverlay.allMandatoryGranted)
-        assertEquals(2, blockedOverlay.totalMandatoryCount)
-        assertEquals(1, blockedOverlay.grantedMandatoryCount)
+        assertEquals(3, blockedOverlay.totalMandatoryCount)
+        assertEquals(2, blockedOverlay.grantedMandatoryCount)
         assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, blockedOverlay.nextPending?.type)
 
         val unlockedOverlay = StartupPermissionsHelper.evaluateForCapabilities(
