@@ -37,42 +37,36 @@ data class DeviceUiSpec(
     val isCompact: Boolean get() = widthDp < 600 && !isTvDevice
     val isTwoPane: Boolean get() = widthDp >= 760 || isTvDevice
 
-    /** Chiều rộng thanh điều hướng kính nổi bên trái trên TV Box / Tablet. */
+    /** Chiều rộng thanh điều hướng bên trái chuẩn lưới 8dp Google M3 trên TV Box / Tablet. */
     val sidebarWidth: Dp get() = when {
-        isTvDevice -> 212.dp
-        widthDp >= 960 -> 200.dp
-        else -> 182.dp
+        isTvDevice -> 224.dp
+        widthDp >= 960 -> 208.dp
+        else -> 192.dp
     }
 
-    /** Lề ngang an toàn (TV Box chừa overscan rộng để viền TV không cắt giao diện). */
+    /** Lề ngang an toàn chuẩn lưới 4dp/8dp Google M3 (TV Box 24dp overscan, Tablet 16dp, Phone 12dp). */
     val screenPadding: Dp get() = when {
-        isTvDevice -> 22.dp
+        isTvDevice -> 24.dp
         isCompact -> 12.dp
         else -> 16.dp
     }
     val horizontalPadding: Dp get() = when {
-        isTvDevice -> 22.dp
+        isTvDevice -> 24.dp
         isCompact -> 12.dp
-        else -> 18.dp
+        else -> 16.dp
     }
     val verticalPadding: Dp get() = when {
         isTvDevice -> 16.dp
-        isCompact -> 10.dp
-        else -> 14.dp
+        isCompact -> 12.dp
+        else -> 16.dp
     }
-    val cardSpacing: Dp get() = when {
-        isTvDevice -> 14.dp
-        isCompact -> 10.dp
-        else -> 12.dp
-    }
+    val cardSpacing: Dp get() = 12.dp
     val sectionTitleSize: TextUnit get() = when {
-        isTvDevice -> 17.5.sp
-        isCompact -> 15.sp
+        isTvDevice -> 18.sp
         else -> 16.sp
     }
     val bodyTextSize: TextUnit get() = when {
         isTvDevice -> 14.sp
-        isCompact -> 12.5.sp
         else -> 13.sp
     }
 }

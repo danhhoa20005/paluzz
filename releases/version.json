@@ -1,7 +1,7 @@
 {
-  "versionCode": 30306,
-  "versionName": "3.3.6",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.6/ChamCong_DiemDanh_v3.3.6.apk",
-  "sha256": "1fed214564a93253b8bdae31df6b6649546f6bba5f8926ea583e0651437ce45d",
-  "notes": "PM Chấm công v3.3.6: Tái cấu trúc & chuẩn hóa bố cục toàn bộ giao diện — Cổng bắt buộc 2 cột 16:9 trên TV (sửa nhãn Yêu cầu 1/5..5/5 & thu gọn mục đã bật), căn đỉnh màn Đăng nhập, gom gọn Sidebar TV và chuẩn hóa Header 3 tầng tích hợp 5 Tab đúng thứ tự 1..5 trên cổng :8080; đồng bộ CMIS Web Tổng v5.7.1."
+  "versionCode": 30307,
+  "versionName": "3.3.7",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.7/ChamCong_DiemDanh_v3.3.7.apk",
+  "sha256": "749f9f67b3c3d929621873a0383b3105c491275a939e91a3d2032bfcac6b086c",
+  "notes": "PM Chấm công v3.3.7: Chuẩn hóa kích thước đồng nhất theo Google Material Design 3 — TammiRadii 12dp/8dp/6dp, lưới 4dp/8dp, khóa chiều cao TvActionButton & TammiOutlinedButton bằng nhau (48dp/40dp), chip 28dp; cổng Web :8080 đồng bộ 100% nút/ô lọc/thanh tab 36px, chip 24px và lưới thẻ cao bằng nhau 100%; đồng bộ CMIS Web Tổng v5.7.3."
 }

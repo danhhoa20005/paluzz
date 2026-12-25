@@ -53,12 +53,12 @@ fun LoginScreen(
     ) {
         if (ui.isTwoPane) {
             Row(
-                modifier = Modifier.widthIn(max = 1080.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.lg),
+                modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md),
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(
-                    modifier = Modifier.weight(0.95f).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(ui.cardSpacing),
                 ) {
                     TammiModeSwitcherCard(
@@ -88,7 +88,7 @@ fun LoginScreen(
                     state = state,
                     viewModel = viewModel,
                     isCompact = false,
-                    modifier = Modifier.weight(1.05f).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 )
             }
         } else {

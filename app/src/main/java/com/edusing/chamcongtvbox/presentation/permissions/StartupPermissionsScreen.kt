@@ -94,11 +94,11 @@ fun StartupPermissionsScreen(
         if (ui.isTwoPane) {
             Row(
                 modifier = Modifier.widthIn(max = 1140.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md),
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(
-                    modifier = Modifier.weight(0.95f).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
                 ) {
                     PermissionsHeaderBanner(
@@ -123,8 +123,8 @@ fun StartupPermissionsScreen(
                 }
 
                 Column(
-                    modifier = Modifier.weight(1.05f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
                 ) {
                     snapshot.mandatoryItems.forEachIndexed { idx, item ->
                         PermissionRequirementCard(

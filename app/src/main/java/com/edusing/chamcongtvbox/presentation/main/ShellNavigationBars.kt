@@ -130,7 +130,7 @@ internal fun TvSideNavigationRail(
     val safeIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val itemHeight = if (ui.isTvDevice) 48.dp else 44.dp
     val itemGap = TammiSpacing.sm
-    val itemShape = RoundedCornerShape(16.dp)
+    val itemShape = RoundedCornerShape(8.dp)
 
     Box(
         modifier = Modifier
@@ -151,33 +151,37 @@ internal fun TvSideNavigationRail(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .height(24.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color(0xFF0F172A))
                         .border(BorderStroke(1.dp, Color(0xFF334155)), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         text = idBadgeText,
                         color = Color(0xFFF8FAFC),
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
                         maxLines = 1,
                     )
                 }
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .height(24.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color(0xFFDBEAFE))
                         .border(BorderStroke(1.dp, Color(0xFF93C5FD)), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         text = "PM CHẤM CÔNG",
                         color = Color(0xFF1E3A8A),
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
                         maxLines = 1,
                     )
                 }
@@ -226,7 +230,7 @@ internal fun TvSideNavigationRail(
                                 .clip(itemShape)
                                 .then(if (!isSel) Modifier.background(AppColors.SurfaceSubtle) else Modifier)
                                 .onFocusChanged { focused = it.isFocused }
-                                .tvFocusRing(focused, cornerRadiusDp = 16, onDark = isSel)
+                                .tvFocusRing(focused, cornerRadiusDp = 8, onDark = isSel)
                                 .semantics { role = Role.Tab; selected = isSel }
                                 .clickable { onSelect(idx) }
                                 .padding(horizontal = TammiSpacing.md),

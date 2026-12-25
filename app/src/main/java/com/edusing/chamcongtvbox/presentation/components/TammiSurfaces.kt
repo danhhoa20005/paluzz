@@ -109,12 +109,13 @@ fun TammiStatusPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .height(28.dp)
             .clip(TammiRadii.badgeShape).background(bg).border(1.dp, fg.copy(alpha = 0.34f), TammiRadii.badgeShape)
-            .padding(horizontal = TammiSpacing.md, vertical = TammiSpacing.xs),
+            .padding(horizontal = 10.dp),
     ) {
-        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dot))
-        Spacer(Modifier.width(TammiSpacing.sm))
-        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(dot))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -203,8 +204,8 @@ fun TammiSwitchRow(
     var focused by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = TammiSpacing.touchMin).clip(RoundedCornerShape(12.dp))
-            .onFocusChanged { focused = it.isFocused }.tvFocusRing(focused, 12)
+        modifier = modifier.fillMaxWidth().heightIn(min = TammiSpacing.touchMin).clip(RoundedCornerShape(8.dp))
+            .onFocusChanged { focused = it.isFocused }.tvFocusRing(focused, 8)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }.padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -67,21 +67,21 @@ fun TvActionButton(
 
     Box(
         modifier = modifier
-            .heightIn(min = if (compact) 44.dp else TammiSpacing.touchMin)
+            .height(if (compact) 40.dp else TammiSpacing.touchMin)
             .alpha(if (enabled) 1f else 0.56f)
             .then(surfaceMod)
             .onFocusChanged { focused = it.isFocused }
-            .tvFocusRing(focused, cornerRadiusDp = 16, onDark = onDarkSurface || containerColor != Color.White)
+            .tvFocusRing(focused, cornerRadiusDp = 8, onDark = onDarkSurface || containerColor != Color.White)
             .semantics { role = Role.Button }
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = if (compact) TammiSpacing.md else TammiSpacing.xl, vertical = if (compact) TammiSpacing.sm else TammiSpacing.md),
+            .padding(horizontal = if (compact) TammiSpacing.md else TammiSpacing.lg),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = if (enabled) contentColor else AppColors.Muted,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = if (compact) 13.sp else 14.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (compact) 13.sp else 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -126,14 +126,14 @@ fun TammiOutlinedButton(
 
     Box(
         modifier = modifier
-            .heightIn(min = if (compact) 44.dp else TammiSpacing.touchMin)
+            .height(if (compact) 40.dp else TammiSpacing.touchMin)
             .alpha(if (enabled) 1f else 0.56f)
             .then(glassMod)
             .onFocusChanged { focused = it.isFocused }
-            .tvFocusRing(focused, cornerRadiusDp = 16, onDark = onDarkSurface)
+            .tvFocusRing(focused, cornerRadiusDp = 8, onDark = onDarkSurface)
             .semantics { role = Role.Button }
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = if (compact) TammiSpacing.md else TammiSpacing.lg, vertical = TammiSpacing.sm),
+            .padding(horizontal = if (compact) TammiSpacing.md else TammiSpacing.lg),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -162,10 +162,10 @@ fun LiquidGlassChip(
     var focused by remember { mutableStateOf(false) }
 
     val surfaceMod = if (selected) {
-        Modifier.stainedLiquidGlass(shape = CircleShape, baseColor = selectedColor)
+        Modifier.stainedLiquidGlass(shape = TammiRadii.buttonShape, baseColor = selectedColor)
     } else {
         Modifier.liquidGlassLayer(
-            shape = CircleShape,
+            shape = TammiRadii.buttonShape,
             tier = LiquidGlassTier.CHROME,
             tintOverride = Color.White,
             borderOverride = AppColors.Border,
@@ -174,14 +174,14 @@ fun LiquidGlassChip(
 
     Box(
         modifier = modifier
-            .heightIn(min = 40.dp)
+            .height(36.dp)
             .alpha(if (enabled) 1f else 0.55f)
             .then(surfaceMod)
             .onFocusChanged { focused = it.isFocused }
-            .tvFocusRing(focused, cornerRadiusDp = 24, onDark = selected)
+            .tvFocusRing(focused, cornerRadiusDp = 8, onDark = selected)
             .semantics { role = Role.Tab; this.selected = selected }
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = TammiSpacing.md, vertical = TammiSpacing.sm),
+            .padding(horizontal = TammiSpacing.md),
         contentAlignment = Alignment.Center,
     ) {
         Text(

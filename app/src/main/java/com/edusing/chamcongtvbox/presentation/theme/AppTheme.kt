@@ -33,20 +33,20 @@ object TammiSpacing {
     val touchMin = 48.dp
 }
 
-/** Thang bo góc cong liên tục chuẩn Apple iOS 26 Liquid Glass. */
+/** Thang bo góc chuẩn Google Material Design 3 (Extra Small 6dp, Small 8dp, Medium Card 12dp, Large 16dp). */
 object TammiRadii {
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 16.dp
-    val xl = 22.dp
-    val xxl = 28.dp
+    val sm = 6.dp
+    val md = 8.dp
+    val lg = 12.dp
+    val xl = 12.dp
+    val xxl = 16.dp
     val pill = 999.dp
 
-    val cardShape = RoundedCornerShape(xl)
-    val panelShape = RoundedCornerShape(xxl)
-    val inputShape = RoundedCornerShape(lg)
-    val buttonShape = RoundedCornerShape(lg)
-    val badgeShape = RoundedCornerShape(pill)
+    val cardShape = RoundedCornerShape(12.dp)
+    val panelShape = RoundedCornerShape(12.dp)
+    val inputShape = RoundedCornerShape(8.dp)
+    val buttonShape = RoundedCornerShape(8.dp)
+    val badgeShape = RoundedCornerShape(6.dp)
 }
 
 /**
@@ -181,7 +181,7 @@ fun AppTvTheme(
 @Composable
 fun Modifier.tvFocusRing(
     focused: Boolean,
-    cornerRadiusDp: Int = 16,
+    cornerRadiusDp: Int = 8,
     onDark: Boolean = false,
 ): Modifier = if (focused) {
     border(BorderStroke(3.dp, if (onDark) AppColors.FocusRing else AppColors.PrimaryDark), RoundedCornerShape(cornerRadiusDp.dp))

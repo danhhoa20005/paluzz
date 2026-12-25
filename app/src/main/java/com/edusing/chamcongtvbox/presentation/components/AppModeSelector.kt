@@ -82,12 +82,12 @@ fun TammiModeSwitcherCard(
         }
         Spacer(Modifier.height(TammiSpacing.sm))
 
-        val trackShape = RoundedCornerShape(16.dp)
-        val thumbShape = RoundedCornerShape(12.dp)
+        val trackShape = RoundedCornerShape(8.dp)
+        val thumbShape = RoundedCornerShape(6.dp)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlassLayer(shape = trackShape, tier = LiquidGlassTier.CHROME, tintOverride = AppColors.SurfaceMuted, shadowElevation = 4.dp)
+                .liquidGlassLayer(shape = trackShape, tier = LiquidGlassTier.CHROME, tintOverride = AppColors.SurfaceMuted, shadowElevation = 2.dp)
                 .padding(4.dp),
         ) {
             val segWidth = maxWidth / modes.size
@@ -96,8 +96,8 @@ fun TammiModeSwitcherCard(
                 modifier = Modifier
                     .offset(x = thumbOffset)
                     .width(segWidth)
-                    .height(42.dp)
-                    .stainedLiquidGlass(shape = thumbShape, baseColor = AppColors.Primary, shadowElevation = 6.dp),
+                    .height(40.dp)
+                    .stainedLiquidGlass(shape = thumbShape, baseColor = AppColors.Primary, shadowElevation = 2.dp),
             )
             Row(modifier = Modifier.fillMaxWidth()) {
                 modes.forEach { mode ->
@@ -106,10 +106,10 @@ fun TammiModeSwitcherCard(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
+                            .height(40.dp)
                             .clip(thumbShape)
                             .onFocusChanged { focused = it.isFocused }
-                            .tvFocusRing(focused, cornerRadiusDp = 12, onDark = selected)
+                            .tvFocusRing(focused, cornerRadiusDp = 6, onDark = selected)
                             .clickable(enabled = enabled) { if (!selected) onSelectMode(mode) }
                             .padding(horizontal = TammiSpacing.sm),
                         contentAlignment = Alignment.Center,
@@ -139,19 +139,20 @@ fun TammiModeBadgeButton(
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
+            .height(28.dp)
             .liquidGlassLayer(
-                shape = CircleShape,
+                shape = TammiRadii.badgeShape,
                 tier = LiquidGlassTier.CHROME,
                 tintOverride = AppColors.PrimarySoft,
                 borderOverride = AppColors.Primary.copy(alpha = 0.40f),
-                shadowElevation = 4.dp,
+                shadowElevation = 2.dp,
             )
             .onFocusChanged { focused = it.isFocused }
-            .tvFocusRing(focused, cornerRadiusDp = 24)
+            .tvFocusRing(focused, cornerRadiusDp = 6)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = TammiSpacing.md, vertical = TammiSpacing.xs),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(AppColors.Primary))
         Text(activeMode.compactTabLabel(), color = AppColors.PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

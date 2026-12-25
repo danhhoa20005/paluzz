@@ -65,7 +65,7 @@ internal fun LoginFormCard(
 
     TammiGlassPanel(
         modifier = modifier,
-        padding = PaddingValues(if (isCompact) TammiSpacing.lg else 20.dp),
+        padding = PaddingValues(TammiSpacing.lg),
     ) {
         SystemInstallStatusStrip(
             showSummary = true,
@@ -90,7 +90,7 @@ internal fun LoginFormCard(
         }
         Spacer(Modifier.height(TammiSpacing.sm))
 
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
             if (!state.noticeBanner.isNullOrBlank()) {
                 TammiOfflineBanner(message = state.noticeBanner.orEmpty())
                 if (state.isAutoLoggingIn) {
@@ -117,7 +117,7 @@ internal fun LoginFormCard(
             if (!isCompact) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md),
                 ) {
                     OutlinedTextField(
                         value = state.schoolOrOrgName,

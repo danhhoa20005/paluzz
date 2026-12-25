@@ -28,7 +28,9 @@
     --scroll-track:#edf2f9;
     --scroll-thumb:#b9cbe3;
     --shadow:none;
-    --r:14px;
+    --r:12px;
+    --m3-chip-h:24px;
+    --m3-ctrl-h:36px;
   }
   html[data-theme="dark"]{
     color-scheme:dark;
@@ -58,9 +60,9 @@
   ::-webkit-scrollbar-track{background:var(--scroll-track);border-radius:8px}
   ::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:8px}
   ::-webkit-scrollbar-thumb:hover{background:var(--border-strong)}
-  body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);caret-color:var(--pri);padding:14px 16px 36px;line-height:1.45}
-  .wrap{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);caret-color:var(--pri);padding:16px 16px 36px;line-height:1.45}
+  .wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;min-width:0}
   h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.02em;color:var(--tx);text-wrap:balance}
   h2{font-size:18.5px}
   h3{font-size:16px}
@@ -83,51 +85,51 @@
 
   /* Thanh chia khu chức năng rõ ràng gắn liền thanh đỉnh (0-Animation / 0-Blur nhẹ tuyệt đối) */
   *,*::before,*::after{animation:none!important;transition:none!important}
-  .nav-tabs{display:flex;gap:5px;overflow-x:auto;padding-top:9px;border-top:1px solid var(--line);scrollbar-width:none}
+  .nav-tabs{display:flex;gap:6px;overflow-x:auto;padding-top:10px;border-top:1px solid var(--line);scrollbar-width:none}
   .nav-tabs::-webkit-scrollbar{display:none}
-  button.nav-tab{background:transparent;color:var(--sub);border:1px solid transparent;box-shadow:none;min-height:37px;padding:6px 14px;border-radius:9px;font-weight:600;font-size:13px;white-space:nowrap}
+  button.nav-tab{background:transparent;color:var(--sub);border:1px solid transparent;box-shadow:none;height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);padding:0 14px;border-radius:8px;font-weight:600;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center}
   button.nav-tab:hover:not(:disabled){background:var(--surface-2);color:var(--tx);border-color:transparent}
   button.nav-tab.active,button.nav-tab.active:hover:not(:disabled){background:var(--pri);color:#ffffff;border-color:var(--pri)}
 
-  /* Thanh chuyển mục con (Sub-switch) */
-  .seg-bar{display:inline-flex;gap:4px;padding:4px;background:var(--surface-2);border-radius:10px;border:1px solid var(--border)}
-  button.seg-btn{background:transparent;color:var(--sub);border:none;box-shadow:none;min-height:34px;padding:5px 14px;border-radius:7px;font-weight:600;font-size:13px}
+  /* Thanh chuyển mục con (Sub-switch chuẩn Google M3 cao đúng 36px bằng khít nút bên cạnh) */
+  .seg-bar{display:inline-flex;align-items:center;gap:3px;padding:3px;height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);background:var(--surface-2);border-radius:8px;border:1px solid var(--border)}
+  button.seg-btn{background:transparent;color:var(--sub);border:none;box-shadow:none;height:28px;min-height:28px;padding:0 12px;border-radius:6px;font-weight:600;font-size:13px;display:inline-flex;align-items:center}
   button.seg-btn:hover:not(:disabled){color:var(--tx);background:var(--hover)}
   button.seg-btn.active,button.seg-btn.active:hover:not(:disabled){background:var(--pri);color:#ffffff}
 
   .tab-pane{animation:none}
 
-  /* Nhãn trạng thái & Huy hiệu đồng bộ toàn hệ sinh thái */
-  .id-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;font-weight:800;letter-spacing:.02em;background:#0f172a;color:#f8fafc;border:1px solid #334155;white-space:nowrap}
+  /* Nhãn trạng thái & Huy hiệu cao đều đúng 24px chuẩn Google M3 Chip */
+  .id-pill{display:inline-flex;align-items:center;height:var(--m3-chip-h);min-height:var(--m3-chip-h);padding:0 8px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:800;line-height:1;letter-spacing:.02em;background:#0f172a;color:#f8fafc;border:1px solid #334155;white-space:nowrap}
   html[data-theme="dark"] .id-pill{background:#e2e8f0;color:#0f172a;border-color:#cbd5e1}
-  .lh-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;font-weight:700;background:var(--surface-2);color:var(--pri-tx);border:1px solid var(--border-strong);cursor:pointer;white-space:nowrap}
+  .lh-chip{display:inline-flex;align-items:center;gap:5px;height:var(--m3-chip-h);min-height:var(--m3-chip-h);padding:0 8px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:700;line-height:1;background:var(--surface-2);color:var(--pri-tx);border:1px solid var(--border-strong);cursor:pointer;white-space:nowrap}
   .lh-chip:hover{background:var(--pri-bg)}
-  .id-guard-box{margin-top:12px;padding:11px 14px;border-radius:11px;background:var(--surface-2);border:1.5px solid var(--border-strong);display:flex;flex-direction:column;gap:8px}
-  .id-guard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
-  .id-guard-cell{padding:7px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}
+  .id-guard-box{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border-strong);display:flex;flex-direction:column;gap:8px}
+  .id-guard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;align-items:stretch}
+  .id-guard-cell{height:100%;padding:10px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--border);display:flex;flex-direction:column;justify-content:center}
   .id-guard-cell > span{display:block;font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:2px}
   .id-guard-cell > b{display:block;font-size:13.5px;color:var(--tx);word-break:break-word}
-  .mismatch-alert{padding:9px 12px;border-radius:9px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger);font-size:12.5px;font-weight:700;line-height:1.45}
+  .mismatch-alert{padding:10px 12px;border-radius:8px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger);font-size:12.5px;font-weight:700;line-height:1.45}
   html.is-central-embed body{padding:10px}
   html.is-central-embed .wrap{max-width:100%}
   details.pz-drop{position:relative;display:inline-flex}
-  details.pz-drop>summary{list-style:none;cursor:pointer;user-select:none;white-space:nowrap;border:1px solid var(--border);border-radius:9px;padding:7px 12px;min-height:36px;font-weight:600;font-size:13px;background:var(--surface);color:var(--tx);display:inline-flex;align-items:center}
+  details.pz-drop>summary{list-style:none;cursor:pointer;user-select:none;white-space:nowrap;border:1px solid var(--border);border-radius:8px;padding:0 12px;height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);font-weight:600;font-size:13px;background:var(--surface);color:var(--tx);display:inline-flex;align-items:center}
   details.pz-drop>summary::-webkit-details-marker{display:none}
   details.pz-drop[open]>summary{border-color:var(--pri);color:var(--pri-tx);background:var(--pri-bg)}
-  .pz-drop-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:80;min-width:205px;padding:6px;border-radius:11px;background:var(--surface);border:1px solid var(--border-strong);box-shadow:0 12px 28px rgba(15,23,42,.18);display:flex;flex-direction:column;gap:4px}
-  .pz-drop-menu button{width:100%;text-align:left;min-height:34px;padding:6px 10px}
-  .sw-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;border:1px solid transparent;white-space:nowrap}
+  .pz-drop-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:80;min-width:210px;padding:6px;border-radius:12px;background:var(--surface);border:1px solid var(--border-strong);box-shadow:0 12px 28px rgba(15,23,42,.18);display:flex;flex-direction:column;gap:4px}
+  .pz-drop-menu button{width:100%;justify-content:flex-start;text-align:left;height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);padding:0 10px}
+  .sw-pill{display:inline-flex;align-items:center;height:var(--m3-chip-h);min-height:var(--m3-chip-h);padding:0 8px;border-radius:6px;font-size:12px;font-weight:700;line-height:1;border:1px solid transparent;white-space:nowrap}
   .sw-bio{background:#dbeafe;color:#1e3a8a;border-color:#93c5fd}
   html[data-theme="dark"] .sw-bio{background:rgba(30,64,175,.28);color:#bfdbfe;border-color:rgba(147,197,253,.42)}
-  .badge-ver{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--surface-2);border:1px solid var(--border);color:var(--sub)}
-  .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong);font-variant-numeric:tabular-nums}
+  .badge-ver{display:inline-flex;align-items:center;height:var(--m3-chip-h);min-height:var(--m3-chip-h);padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;background:var(--surface-2);border:1px solid var(--border);color:var(--sub)}
+  .pill{display:inline-flex;align-items:center;gap:5px;height:var(--m3-chip-h);min-height:var(--m3-chip-h);padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;line-height:1;background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
   .pill.solid{background:#ecfdf5;color:#15803d;border-color:#86efac}
   html[data-theme="dark"] .pill.solid{background:rgba(16,185,129,.16);color:#6ee7b7;border-color:rgba(52,211,153,.38)}
   .pill.soft{background:var(--surface-2);color:var(--sub);border:1px solid var(--border)}
   .pill.err{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
 
-  /* Nút bấm & Ô nhập */
-  button{border:1px solid var(--pri);border-radius:9px;padding:8px 14px;min-height:38px;font-weight:600;font-size:13px;cursor:pointer;background:var(--pri);color:#ffffff}
+  /* Nút bấm & Ô nhập đồng bộ tuyệt đối chiều cao 36px trên cùng 1 hàng chuẩn Google M3 */
+  button:not(.tv-node):not(.seg-btn){border:1px solid var(--pri);border-radius:8px;padding:0 12px;height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);font-weight:600;font-size:13px;line-height:1.15;cursor:pointer;background:var(--pri);color:#ffffff;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
   button:hover:not(:disabled){background:var(--pri-dark);border-color:var(--pri-dark)}
   button.soft{background:var(--pri-bg);color:var(--pri-tx);border:1px solid var(--border-strong)}
   button.soft:hover:not(:disabled){background:var(--hover)}
@@ -137,19 +139,19 @@
   button.err:hover:not(:disabled){background:#dc2626;color:#ffffff;border-color:#dc2626}
   button.btn-danger-solid{background:#dc2626;color:#ffffff;border:1px solid #b91c1c;font-weight:700}
   button.btn-danger-solid:hover:not(:disabled){background:#b91c1c;border-color:#991b1b}
-  .danger-zone-box{margin-top:14px;padding:12px 14px;border-radius:11px;background:var(--danger-bg);border:1.5px solid var(--danger-line);display:flex;flex-direction:column;gap:8px}
+  .danger-zone-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--danger-bg);border:1.5px solid var(--danger-line);display:flex;flex-direction:column;gap:8px}
   .danger-zone-head{font-size:12.5px;font-weight:800;color:var(--danger);letter-spacing:.01em}
   .danger-modal-bg{position:fixed;inset:0;z-index:125;background:rgba(2,6,23,.74);display:flex;align-items:center;justify-content:center;padding:16px}
-  .danger-modal-card{background:var(--surface);border:2px solid var(--danger-line);border-radius:var(--r);box-shadow:0 20px 48px rgba(0,0,0,.38);padding:20px;width:100%;max-width:500px;display:flex;flex-direction:column;gap:11px}
-  .danger-badge{display:inline-flex;align-items:center;align-self:flex-start;padding:3px 10px;border-radius:999px;background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--danger);font-size:11.5px;font-weight:800}
-  .danger-conseq{margin:0;padding:10px 12px 10px 28px;border-radius:9px;background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--tx);font-size:13px;line-height:1.5}
-  .danger-check-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:9px;background:var(--surface-2);border:1.5px solid var(--border);cursor:pointer;font-size:13px;font-weight:700;color:var(--tx);line-height:1.45;user-select:none}
+  .danger-modal-card{background:var(--surface);border:2px solid var(--danger-line);border-radius:var(--r);box-shadow:0 20px 48px rgba(0,0,0,.38);padding:20px;width:100%;max-width:500px;display:flex;flex-direction:column;gap:12px}
+  .danger-badge{display:inline-flex;align-items:center;align-self:flex-start;height:var(--m3-chip-h);min-height:var(--m3-chip-h);padding:0 8px;border-radius:6px;background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--danger);font-size:12px;font-weight:800;line-height:1}
+  .danger-conseq{margin:0;padding:10px 12px 10px 28px;border-radius:8px;background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--tx);font-size:13px;line-height:1.5}
+  .danger-check-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1.5px solid var(--border);cursor:pointer;font-size:13px;font-weight:700;color:var(--tx);line-height:1.45;user-select:none}
   .danger-check-row.is-checked{background:var(--danger-bg);border-color:var(--danger)}
   .danger-check-row input[type="checkbox"]{accent-color:#dc2626;margin-top:2px;flex-shrink:0}
-  .step-guide-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .step-guide-cell{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--border);cursor:pointer}
+  .step-guide-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+  .step-guide-cell{height:100%;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border);cursor:pointer}
   .step-guide-cell.is-next{background:var(--pri-bg);border:1.5px solid var(--pri)}
-  .step-guide-num{width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  .step-guide-num{width:24px;height:24px;border-radius:50%;background:var(--pri);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
   .step-guide-cell.is-done .step-guide-num{background:#16a34a}
   @media(max-width:860px){.step-guide-strip{grid-template-columns:1fr}}
   button.active-toggle{background:var(--pri);color:#ffffff;border-color:var(--pri)}
@@ -157,7 +159,8 @@
   button:disabled{opacity:.48;cursor:not-allowed}
   button:focus-visible,input:focus-visible,select:focus-visible,.tv-stage:focus-visible,summary:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 
-  input,select{padding:8px 12px;min-height:38px;border-radius:9px;border:1px solid var(--border);font-size:13.5px;background:var(--surface-2);color:var(--tx);width:100%;accent-color:var(--pri)}
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select{padding:0 12px;height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);border-radius:8px;border:1px solid var(--border);font-size:13px;background:var(--surface-2);color:var(--tx);width:100%;accent-color:var(--pri)}
+  input[type="file"]{padding:5px 10px;font-size:12.5px}
   input::placeholder{color:var(--muted)}
   input:focus,select:focus{border-color:var(--pri)}
   input[type="checkbox"]{width:16px;height:16px;min-height:16px;padding:0;cursor:pointer}
@@ -194,14 +197,14 @@
   .tv-hud{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(9,30,58,.82);color:#f0f6ff;font-size:11.5px;font-weight:600;pointer-events:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tv-dock{border-left:1px solid var(--line);padding-left:18px;display:flex;flex-direction:column;gap:12px}
   @media(max-width:860px){.tv-dock{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
-  .dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:220px;margin:0 auto;width:100%}
-  .dpad button{min-height:44px;border-radius:11px;font-size:13px;padding:0}
+  .dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:220px;margin:0 auto;width:100%}
+  .dpad button{height:44px;min-height:44px;border-radius:8px;font-size:13px;padding:0}
   .dpad .dp-ok{background:var(--pri);color:#ffffff;font-weight:700}
   .dpad-empty{visibility:hidden}
-  .tv-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-  .tv-keys button{min-height:35px;padding:5px 6px;font-size:12px;border-radius:9px}
+  .tv-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tv-keys button{height:var(--m3-ctrl-h);min-height:var(--m3-ctrl-h);padding:0 6px;font-size:12px;border-radius:8px}
   .tv-chip-bar{display:flex;gap:6px;flex-wrap:wrap;max-height:124px;overflow:auto;padding:8px 0;border-top:1px solid var(--line);margin-top:8px}
-  .tv-chip{min-height:30px;padding:4px 10px;font-size:12px;border-radius:999px}
+  .tv-chip{height:28px;min-height:28px;padding:0 10px;font-size:12px;border-radius:6px}
   .tv-panel.theater{position:fixed;inset:0;z-index:90;border-radius:0;margin:0;padding:14px;overflow:auto;background:var(--bg)}
   .tv-panel.theater .tv-stage{max-height:calc(100vh - 145px)}
   .cam{width:100%;max-height:300px;object-fit:contain;border-radius:12px;border:1px solid var(--border-strong);background:#091e3a;margin-top:8px}
@@ -267,7 +270,7 @@
             <span class="id-pill" id="topShortId" style="cursor:pointer" title="Mã ID gắn cố định với TV Box này (bấm để sao chép)">ID ---</span>
             <span class="sw-pill sw-bio">PM Chấm công</span>
             <h2 id="orgTitle">TV Box Chấm Công</h2>
-            <span class="badge-ver hide" id="topVerPill">v3.3.6</span>
+            <span class="badge-ver hide" id="topVerPill">v3.3.7</span>
           </div>
           <div class="topbar-meta-row">
             <span class="lh-chip" id="topLocalhostChip" title="Địa chỉ Localhost riêng của TV Box này (bấm để sao chép)">http://chamcong.local:8080</span>
@@ -330,8 +333,8 @@
       <div class="row sp" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
         <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c">CẢNH BÁO ĐỎ: TV BOX CHƯA ĐỦ 2 YÊU CẦU HỆ THỐNG BẮT BUỘC (TRỢ NĂNG &amp; GIAO DIỆN HỆ THỐNG)</b>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
-          <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px;background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
+          <button type="button" class="btn-danger-solid" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
+          <button type="button" class="btn-danger-solid" style="background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
         </div>
       </div>
       <div style="font-size:12px;line-height:1.48;color:#7f1d1d">
@@ -345,7 +348,7 @@
     <div id="pzFeatureGuideDrawer" class="panel hide" style="padding:14px 16px">
       <div class="row sp" style="margin-bottom:8px">
         <b style="font-size:13.5px;color:var(--pri-tx)">Giới thiệu &amp; Hướng dẫn chi tiết 5 phân khu trên TV Box Chấm công (:8080)</b>
-        <button type="button" class="ghost" style="min-height:30px;padding:4px 10px;font-size:12px" onclick="togglePzFeatureGuide()">Đóng hướng dẫn</button>
+        <button type="button" class="ghost" onclick="togglePzFeatureGuide()">Đóng hướng dẫn</button>
       </div>
       <div class="id-guard-grid">
         <div class="id-guard-cell">
@@ -418,7 +421,7 @@
       <div id="manualAddBox" class="drawer hide">
         <div class="row sp" style="margin-bottom:10px">
           <b style="color:var(--pri-tx);font-size:13.5px">Thêm máy chấm công thủ công</b>
-          <button class="ghost" type="button" onclick="suggestFreeStaticIp()" style="min-height:32px;padding:4px 10px;font-size:12px">Gợi ý IP tĩnh trống</button>
+          <button class="ghost" type="button" onclick="suggestFreeStaticIp()">Gợi ý IP tĩnh trống</button>
         </div>
         <div id="freeIpBanner" class="sub hide" style="margin-bottom:8px;color:var(--pri-tx)"></div>
         <div class="row">
@@ -660,7 +663,7 @@
         <div class="sub" id="tvPermText" style="color:var(--pri-tx);flex:1;min-width:200px">
           Máy chưa Root: cần dùng Remote/Chuột bật <b>Trợ năng hệ thống</b> trực tiếp trên TV Box để điều khiển màn hình từ xa.
         </div>
-        <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')" style="min-height:34px;padding:5px 12px">Mở trang Trợ năng trên TV</button>
+        <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')">Mở trang Trợ năng trên TV</button>
       </div>
 
       <div class="tv-studio">
@@ -685,8 +688,8 @@
             <div class="row sp" style="margin-top:10px">
               <span class="sub" id="tvNodesCountLine" style="font-weight:600;color:var(--pri-tx)">Các mục chọn trực tiếp trên màn hình:</span>
               <div class="row">
-                <input id="tvNodeFilter" placeholder="Lọc nhanh tên nút..." oninput="renderTvNodes()" style="width:200px;min-height:32px;padding:4px 10px;font-size:12.5px" />
-                <button class="ghost" type="button" onclick="fetchTvNodes(true)" style="min-height:32px;padding:4px 10px;font-size:12px">Làm mới mục</button>
+                <input id="tvNodeFilter" placeholder="Lọc nhanh tên nút..." oninput="renderTvNodes()" style="width:200px" />
+                <button class="ghost" type="button" onclick="fetchTvNodes(true)">Làm mới mục</button>
               </div>
             </div>
             <div id="tvQuickNodeList" class="tv-chip-bar"></div>
@@ -717,13 +720,13 @@
           <details>
             <summary>Tùy chỉnh màn hình &amp; Phím TV nâng cao</summary>
             <div class="row" style="margin-top:8px">
-              <select id="tvFpsSel" aria-label="Tốc độ khung hình" onchange="onTvFpsChange()" style="flex:1;min-height:32px;padding:4px 8px;font-size:12px">
+              <select id="tvFpsSel" aria-label="Tốc độ khung hình" onchange="onTvFpsChange()" style="flex:1">
                 <option value="180">Mượt (5 FPS)</option>
                 <option value="340" selected>Chuẩn (3 FPS)</option>
                 <option value="900">Tiết kiệm (1 FPS)</option>
                 <option value="0">Tạm dừng</option>
               </select>
-              <select id="tvTapModeSel" aria-label="Chế độ chạm chuột" onchange="onTvTapModeChange()" style="flex:1;min-height:32px;padding:4px 8px;font-size:12px">
+              <select id="tvTapModeSel" aria-label="Chế độ chạm chuột" onchange="onTvTapModeChange()" style="flex:1">
                 <option value="tap">Chạm: Chọn</option>
                 <option value="double_tap">Chạm: Nhấp đúp</option>
                 <option value="long_press">Chạm: Nhấn giữ</option>
@@ -1286,7 +1289,7 @@ async function scanHikSadp(){
     const r=await api('/api/hikvision/discover-sadp','POST',{});
     const list=(r.devices||[]).filter(d=>d.isAccessTerminal!==false);
     if(!list.length){box.innerHTML='<div class="row sp"><span class="sub">Không thấy máy Hikvision mới qua SADP. Hãy thử Dò toàn mạng hoặc Thêm thủ công.</span><button class="ghost" type="button" onclick="document.getElementById(\'sadpBox\').classList.add(\'hide\')">Đóng</button></div>';return;}
-    box.innerHTML='<div class="row sp" style="margin-bottom:6px"><b style="color:var(--pri-tx)">Tìm thấy '+list.length+' máy Hikvision:</b><button class="ghost" type="button" onclick="document.getElementById(\'sadpBox\').classList.add(\'hide\')" style="min-height:30px;padding:3px 10px">Đóng</button></div>'+list.map(d=>
+    box.innerHTML='<div class="row sp" style="margin-bottom:6px"><b style="color:var(--pri-tx)">Tìm thấy '+list.length+' máy Hikvision:</b><button class="ghost" type="button" onclick="document.getElementById(\'sadpBox\').classList.add(\'hide\')">Đóng</button></div>'+list.map(d=>
       `<div class="item-row"><div><b>${esc(d.model)}</b> <span class="sub num">${esc(d.ip)}:${d.port} • ${d.dhcp?'DHCP':'IP tĩnh'}</span></div>
       <div class="row">${d.alreadyAdded?'<span class="pill soft">Đã lưu</span>':`<button type="button" onclick="quickAcceptHost('${esc(d.ip)}',${d.port},'HIKVISION','${esc(d.model)}')">Nhận máy</button><button class="ghost" type="button" onclick="fillManualHost('${esc(d.ip)}',${d.port},'HIKVISION','${esc(d.model)}')">Điền form</button>`}</div></div>`
     ).join('');
