@@ -126,7 +126,7 @@ internal fun DeviceHealthCard(
                         text = if (liveAccEnabled) {
                             "Đã bật — Tự cập nhật ngầm & điều khiển từ xa 24/7"
                         } else {
-                            "CHƯA BẬT — Bắt buộc bật 1 bước (không cần Root)"
+                            "CHƯA BẬT — Máy chưa Root, bắt buộc bật trực tiếp trên TV Box"
                         },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -147,7 +147,7 @@ internal fun DeviceHealthCard(
                     lineHeight = 17.sp,
                 )
                 TvActionButton(
-                    text = "CẢNH BÁO ĐỎ · Bật Trợ năng TV Box ngay (1 bước)",
+                    text = "CẢNH BÁO ĐỎ · Mở Cài đặt Trợ năng trên TV Box",
                     containerColor = AppColors.Red,
                     compact = true,
                     enabled = !unlockBusy,
@@ -185,7 +185,7 @@ internal fun DeviceHealthCard(
             }
             if (!homeOsActive) {
                 TvActionButton(
-                    text = "CẢNH BÁO ĐỎ · Đặt làm Giao diện Hệ thống TV ngay (1 bước)",
+                    text = "CẢNH BÁO ĐỎ · Mở chọn Giao diện Hệ thống trên TV Box",
                     containerColor = AppColors.Red,
                     compact = true,
                     enabled = !unlockBusy,
@@ -287,23 +287,10 @@ internal fun DeviceHealthCard(
                         modifier = Modifier.weight(1f),
                     )
                     TammiOutlinedButton(
-                        text = if (unlockBusy) "Đang nạp..." else "Nạp quyền Nguồn/OTA",
+                        text = "Mở Cài đặt Android",
                         contentColor = AppColors.Primary,
                         compact = true,
-                        enabled = !unlockBusy,
-                        onClick = {
-                            cardScope.launch {
-                                withContext(Dispatchers.IO) {
-                                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
-                                        context = context,
-                                        interactiveOnTv = true,
-                                    )
-                                }
-                                health = readDeviceHealthInfo(context)
-                                fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
-                                powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
-                            }
-                        },
+                        onClick = { TvAutoBootHelper.openSystemSettings(context) },
                         modifier = Modifier.weight(1f),
                     )
                 }

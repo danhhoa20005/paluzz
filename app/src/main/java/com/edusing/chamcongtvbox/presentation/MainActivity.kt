@@ -184,19 +184,6 @@ class MainActivity : ComponentActivity() {
                                     android.widget.Toast.makeText(this@MainActivity, msg, android.widget.Toast.LENGTH_LONG).show()
                                     refreshStartupPermissions()
                                 },
-                                onAutoUnlockAllOneClick = {
-                                    lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.unlockAllTvBoxPermissionsOneClick(
-                                            context = applicationContext,
-                                            interactiveOnTv = true,
-                                            openAccessibilityOnFail = false,
-                                            showProgressBanner = true,
-                                        )
-                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                            refreshStartupPermissions()
-                                        }
-                                    }
-                                },
                                 onRecheckNow = ::refreshStartupPermissions,
                             )
                         } else {

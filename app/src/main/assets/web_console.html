@@ -234,7 +234,7 @@
     </div>
     <div id="consoleLoginPermGate" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger)">
       <b id="consoleLoginPermGateTitle" style="display:block;font-size:13.5px;margin-bottom:5px">ĐÃ KHÓA TRANG ĐĂNG NHẬP — CHƯA BẬT HẾT YÊU CẦU HỆ THỐNG TRÊN TV BOX</b>
-      <div class="sub" style="color:var(--tx);line-height:1.5">Bạn phải <b>BẬT HẾT 100%</b> các mục yêu cầu hệ thống trực tiếp trên màn hình TV Box thì trang Đăng nhập này mới hiển thị và mới cho phép đăng nhập:</div>
+      <div class="sub" style="color:var(--tx);line-height:1.5">Máy TV Box chưa Root — bạn phải dùng Remote/Chuột <b>BẬT HẾT 100%</b> các mục yêu cầu hệ thống trực tiếp trên máy TV Box thì trang Đăng nhập này mới hiển thị và mới cho phép đăng nhập:</div>
       <div id="consoleLoginPermGateList" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:12.5px"></div>
       <div class="row" style="margin-top:10px">
         <button class="soft" type="button" onclick="refreshLoginInstallPills()">Đã bật đủ trên TV → Kiểm tra lại</button>
@@ -329,12 +329,11 @@
           <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c">CẢNH BÁO ĐỎ: TV BOX CHƯA ĐỦ 2 YÊU CẦU HỆ THỐNG BẮT BUỘC (TRỢ NĂNG &amp; GIAO DIỆN HỆ THỐNG)</b>
           <div class="row" style="gap:6px;flex-wrap:wrap">
             <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
-            <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px;background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Đặt làm Giao diện Hệ thống TV</button>
-            <button type="button" class="ghost" style="min-height:31px;padding:4px 10px;font-size:12px;border-color:#ef4444;color:#b91c1c" onclick="tvSysAction('unlock_system_permissions')">Mở khóa Toàn quyền 1 chạm</button>
+            <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px;background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
           </div>
         </div>
         <div style="font-size:12px;line-height:1.48;color:#7f1d1d">
-          <div><b>Hai yêu cầu bắt buộc để cài hoàn thành hệ thống:</b> (1) Bật <b>Chấm công &amp; Điểm danh</b> trong <b>Trợ năng</b> › Gạt <b>BẬT (ON)</b>; (2) Chọn <b>Chấm công &amp; Điểm danh</b> làm <b>Ứng dụng Màn hình chính mặc định (Giao diện Hệ thống)</b> để khi mở lại máy sẽ vào thẳng App.</div>
+          <div><b>Máy TV Box chưa Root — bắt buộc dùng Remote/Chuột cài trực tiếp trên máy:</b> (1) Bật <b>Chấm công &amp; Điểm danh</b> trong <b>Trợ năng</b> › Gạt <b>BẬT (ON)</b>; (2) Chọn <b>Chấm công &amp; Điểm danh</b> làm <b>Ứng dụng Màn hình chính mặc định (Giao diện Hệ thống)</b> để khi mở lại máy sẽ vào thẳng App.</div>
           <div id="pzOnBoxChecklistLine" style="margin-top:4px;font-weight:700"></div>
         </div>
       </div>
@@ -391,9 +390,9 @@
 
       <div id="tvPermBanner" class="row sp hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
         <div class="sub" id="tvPermText" style="color:var(--pri-tx);flex:1;min-width:200px">
-          Bật <b>Trợ năng hệ thống</b> để điều khiển toàn bộ màn hình TV từ xa.
+          Máy chưa Root: cần dùng Remote/Chuột bật <b>Trợ năng hệ thống</b> trực tiếp trên TV Box để điều khiển màn hình từ xa.
         </div>
-        <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')" style="min-height:34px;padding:5px 12px">Bật Trợ năng (1 bước)</button>
+        <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')" style="min-height:34px;padding:5px 12px">Mở trang Trợ năng trên TV</button>
       </div>
 
       <div class="tv-studio">
@@ -755,7 +754,7 @@
 
         <div id="accPermLockGate" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger)">
           <b id="accPermLockGateTitle" style="display:block;font-size:13px;margin-bottom:4px">ĐÃ KHÓA ĐĂNG NHẬP TÀI KHOẢN — CHƯA BẬT HẾT QUYỀN TRÊN TV BOX</b>
-          <div class="sub" style="color:var(--tx)">Phải bật hết toàn bộ quyền bắt buộc ở mục Cài đặt kỹ thuật &amp; Quyền hệ thống bên dưới thì ô Đăng nhập tài khoản mới hiển thị và mới cho phép đăng nhập.</div>
+          <div class="sub" style="color:var(--tx)">Máy TV Box chưa Root — phải dùng Remote/Chuột bật trực tiếp toàn bộ quyền bắt buộc ngay trên máy TV Box thì ô Đăng nhập tài khoản mới hiển thị và mới cho phép đăng nhập.</div>
         </div>
 
         <div id="accLoginFormWrap" class="hide">

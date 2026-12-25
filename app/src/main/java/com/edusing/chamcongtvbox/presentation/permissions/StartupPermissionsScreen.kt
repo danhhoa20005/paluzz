@@ -66,7 +66,6 @@ fun StartupPermissionsScreen(
     showDefaultPinHint: Boolean = false,
     onRequestPermission: (StartupPermissionType) -> Unit,
     onEnableTvHomeLauncher: () -> Unit,
-    onAutoUnlockAllOneClick: () -> Unit = {},
     onRecheckNow: () -> Unit,
 ) {
     BackHandler(enabled = !snapshot.allMandatoryGranted) { onRecheckNow() }
@@ -105,7 +104,6 @@ fun StartupPermissionsScreen(
                 nextPending = nextPending,
                 primaryFocusRequester = primaryFocusRequester,
                 onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
-                onAutoUnlockAllOneClick = onAutoUnlockAllOneClick,
                 onRecheckNow = onRecheckNow,
             )
 
@@ -198,7 +196,6 @@ private fun PermissionsHeaderBanner(
     nextPending: StartupPermissionItem?,
     primaryFocusRequester: FocusRequester,
     onRequestNext: () -> Unit,
-    onAutoUnlockAllOneClick: () -> Unit,
     onRecheckNow: () -> Unit,
 ) {
     val total = snapshot.totalMandatoryCount.coerceAtLeast(1)
@@ -239,7 +236,7 @@ private fun PermissionsHeaderBanner(
                 )
             }
             Text(
-                text = "Trang Đăng nhập đang được ẩn khóa — bạn phải BẬT HẾT toàn bộ $total/$total mục bên dưới (Trợ năng TV Box, Đặt làm Hệ điều hành TV vào thẳng App, Bỏ giới hạn Pin 24/7, Thông báo & Tự cập nhật OTA) thì mới hiển thị trang Đăng nhập và mới cho phép đăng nhập.",
+                text = "Máy TV Box chưa Root — bạn phải dùng Remote/Chuột bật trực tiếp toàn bộ $total/$total mục bên dưới ngay trên máy TV Box (Trợ năng TV Box, Đặt làm Hệ điều hành TV vào thẳng App, Bỏ giới hạn Pin 24/7, Thông báo & Tự cập nhật OTA) thì mới hiển thị trang Đăng nhập và mới cho phép đăng nhập.",
                 fontSize = if (isTv) 13.5.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,
@@ -262,30 +259,21 @@ private fun PermissionsHeaderBanner(
             }
             if (nextPending != null) {
                 TvActionButton(
-                    text = "Bấm OK bật ngay (${done + 1}/$total): ${nextPending.actionLabel}",
+                    text = "Bấm OK mở cài trên máy (${done + 1}/$total): ${nextPending.actionLabel}",
                     containerColor = AppColors.Red,
                     enabled = !unlockBusy,
                     onClick = onRequestNext,
                     modifier = Modifier.fillMaxWidth().focusRequester(primaryFocusRequester),
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                TammiOutlinedButton(
-                    text = if (unlockBusy) "Đang tự nạp toàn quyền..." else "Mở khóa Toàn quyền 1 chạm (Root / ADB)",
-                    onClick = onAutoUnlockAllOneClick,
-                    enabled = !unlockBusy,
-                    contentColor = AppColors.Primary,
-                    compact = true,
-                    modifier = Modifier.weight(1f),
-                )
-                TammiOutlinedButton(
-                    text = "Kiểm tra lại",
-                    onClick = onRecheckNow,
-                    enabled = !unlockBusy,
-                    contentColor = AppColors.Primary,
-                    compact = true,
-                )
-            }
+            TammiOutlinedButton(
+                text = "Đã bật trên máy → Kiểm tra lại",
+                onClick = onRecheckNow,
+                enabled = !unlockBusy,
+                contentColor = AppColors.Primary,
+                compact = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

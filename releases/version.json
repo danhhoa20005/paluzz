@@ -1,7 +1,7 @@
 {
-  "versionCode": 30304,
-  "versionName": "3.3.4",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.4/ChamCong_DiemDanh_v3.3.4.apk",
-  "sha256": "c73736bac0e050d43d601386171cdc2ba5cbc7efb0503fdd3495110bce9b6881",
-  "notes": "PM Chấm công v3.3.4: Tối ưu giao diện cổng quản trị Localhost :8080 chống rối mắt bằng menu thả xuống Tiện ích ▾ (tự đóng khi bấm ra ngoài hoặc nhấn Esc), giữ nguyên 100% chức năng & khóa cứng 5/5 quyền hệ thống; đồng bộ CMIS Web Tổng v5.6.0."
+  "versionCode": 30305,
+  "versionName": "3.3.5",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.5/ChamCong_DiemDanh_v3.3.5.apk",
+  "sha256": "031e909bc27d8ac256a2822448056fdba63c4234a3692e63a4c978d2b62d856b",
+  "notes": "PM Chấm công v3.3.5: Chuẩn hóa cho 100% TV Box chưa Root — gỡ bỏ toàn bộ nút Mở khóa Toàn quyền 1 chạm trên màn hình TV và cổng quản trị :8080, hướng dẫn dùng Remote/Chuột bật trực tiếp từng mục bắt buộc ngay trên máy TV Box; đồng bộ CMIS Web Tổng v5.6.1."
 }
