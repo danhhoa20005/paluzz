@@ -297,12 +297,18 @@ internal fun TvSideNavigationRail(
                     InternetStatus.RECOVERING -> "Đang nối..." to TammiBadgeTone.WARNING
                     InternetStatus.CHECKING -> "Kiểm tra" to TammiBadgeTone.INFO
                 }
-                TammiStatusPill(netLabel, Modifier.fillMaxWidth(), netTone)
-                TammiStatusPill(
-                    "${state.connectedCount}/${state.totalDeviceCount} máy",
-                    Modifier.fillMaxWidth(),
-                    if (state.connectedCount > 0) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TammiStatusPill(netLabel, Modifier.weight(1f), netTone)
+                    TammiStatusPill(
+                        "${state.connectedCount}/${state.totalDeviceCount} máy",
+                        Modifier.weight(1f),
+                        if (state.connectedCount > 0) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
+                    )
+                }
                 if (!state.isRunning) {
                     TammiOutlinedButton(
                         text = "Đổi TK",

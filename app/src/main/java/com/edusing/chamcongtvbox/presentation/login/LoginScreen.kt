@@ -53,9 +53,9 @@ fun LoginScreen(
     ) {
         if (ui.isTwoPane) {
             Row(
-                modifier = Modifier.widthIn(max = 1060.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.xl),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.widthIn(max = 1080.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.lg),
+                verticalAlignment = Alignment.Top,
             ) {
                 Column(
                     modifier = Modifier.weight(0.95f).verticalScroll(rememberScrollState()),

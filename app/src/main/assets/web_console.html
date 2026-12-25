@@ -58,29 +58,34 @@
   ::-webkit-scrollbar-track{background:var(--scroll-track);border-radius:8px}
   ::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:8px}
   ::-webkit-scrollbar-thumb:hover{background:var(--border-strong)}
-  body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);caret-color:var(--pri);padding:16px;line-height:1.45}
-  .wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);caret-color:var(--pri);padding:14px 16px 36px;line-height:1.45}
+  .wrap{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
   h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.02em;color:var(--tx);text-wrap:balance}
-  h2{font-size:19px}
+  h2{font-size:18.5px}
   h3{font-size:16px}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .sp{justify-content:space-between}
   .sub{font-size:13px;color:var(--sub)}
   .num{font-variant-numeric:tabular-nums}
-  .divider{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+  .divider{border-top:1px solid var(--line);margin-top:15px;padding-top:15px}
 
-  /* Thanh đầu trang tối giản */
-  .topbar{display:flex;flex-direction:column;gap:12px;padding:16px 20px}
-  .metrics-strip{display:flex;flex-wrap:wrap;gap:18px;padding-top:12px;border-top:1px solid var(--line);align-items:center;justify-content:space-between}
-  .metric-group{display:flex;flex-wrap:wrap;gap:22px;align-items:center}
-  .metric-item{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--sub)}
-  .metric-item b{font-size:16px;color:var(--pri-tx);font-variant-numeric:tabular-nums}
+  /* Thanh đầu trang chuẩn 3 tầng gọn gàng (1: Định danh + Nút chính | 2: Chỉ số trực | 3: 5 Tab điều hướng) */
+  .topbar{position:sticky;top:10px;z-index:45;display:flex;flex-direction:column;gap:10px;padding:14px 18px 10px}
+  .topbar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .topbar-brand-col{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1 1 320px}
+  .topbar-meta-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .topbar-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex-shrink:0}
+  .metrics-strip{display:flex;flex-wrap:wrap;gap:16px;padding-top:9px;border-top:1px solid var(--line);align-items:center;justify-content:space-between}
+  .metric-group{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+  .metric-item{display:flex;align-items:baseline;gap:6px;font-size:12.5px;color:var(--sub)}
+  .metric-item b{font-size:15px;color:var(--pri-tx);font-variant-numeric:tabular-nums}
 
-  /* Thanh chia khu chức năng rõ ràng (0-Animation / 0-Blur nhẹ tuyệt đối) */
+  /* Thanh chia khu chức năng rõ ràng gắn liền thanh đỉnh (0-Animation / 0-Blur nhẹ tuyệt đối) */
   *,*::before,*::after{animation:none!important;transition:none!important}
-  .nav-tabs{position:sticky;top:10px;z-index:40;display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:12px;background:var(--surface);border:1px solid var(--border)}
-  button.nav-tab{background:transparent;color:var(--sub);border:1px solid transparent;box-shadow:none;min-height:38px;padding:7px 15px;border-radius:9px;font-weight:600;font-size:13.5px;white-space:nowrap}
+  .nav-tabs{display:flex;gap:5px;overflow-x:auto;padding-top:9px;border-top:1px solid var(--line);scrollbar-width:none}
+  .nav-tabs::-webkit-scrollbar{display:none}
+  button.nav-tab{background:transparent;color:var(--sub);border:1px solid transparent;box-shadow:none;min-height:37px;padding:6px 14px;border-radius:9px;font-weight:600;font-size:13px;white-space:nowrap}
   button.nav-tab:hover:not(:disabled){background:var(--surface-2);color:var(--tx);border-color:transparent}
   button.nav-tab.active,button.nav-tab.active:hover:not(:disabled){background:var(--pri);color:#ffffff;border-color:var(--pri)}
 
@@ -141,8 +146,8 @@
   .danger-check-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:9px;background:var(--surface-2);border:1.5px solid var(--border);cursor:pointer;font-size:13px;font-weight:700;color:var(--tx);line-height:1.45;user-select:none}
   .danger-check-row.is-checked{background:var(--danger-bg);border-color:var(--danger)}
   .danger-check-row input[type="checkbox"]{accent-color:#dc2626;margin-top:2px;flex-shrink:0}
-  .step-guide-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px;margin-top:2px;border-top:1px solid var(--line)}
-  .step-guide-cell{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer}
+  .step-guide-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .step-guide-cell{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--border);cursor:pointer}
   .step-guide-cell.is-next{background:var(--pri-bg);border:1.5px solid var(--pri)}
   .step-guide-num{width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
   .step-guide-cell.is-done .step-guide-num{background:#16a34a}
@@ -254,16 +259,18 @@
   <!-- GIAO DIỆN CHÍNH TỐI GIẢN — CHIA 5 KHU RÕ RÀNG -->
   <div id="appBox" class="hide" style="display:flex;flex-direction:column;gap:12px">
 
-    <!-- Thanh trạng thái & thao tác nhanh gọn nhẹ -->
+    <!-- Thanh trạng thái, chỉ số trực & 5 phân khu điều hướng tích hợp gọn trong 1 khối đầu trang -->
     <header class="panel topbar">
-      <div class="row sp">
-        <div>
+      <div class="topbar-head">
+        <div class="topbar-brand-col">
           <div class="row">
             <span class="id-pill" id="topShortId" style="cursor:pointer" title="Mã ID gắn cố định với TV Box này (bấm để sao chép)">ID ---</span>
             <span class="sw-pill sw-bio">PM Chấm công</span>
             <h2 id="orgTitle">TV Box Chấm Công</h2>
+            <span class="badge-ver hide" id="topVerPill">v3.3.6</span>
+          </div>
+          <div class="topbar-meta-row">
             <span class="lh-chip" id="topLocalhostChip" title="Địa chỉ Localhost riêng của TV Box này (bấm để sao chép)">http://chamcong.local:8080</span>
-            <span class="badge-ver hide" id="topVerPill">v3.3.1</span>
             <span class="pill solid" id="runStatePill">Đang tải...</span>
             <span class="pill soft" id="topA11yPill" style="cursor:pointer" onclick="openPermOnTv('REMOTE_ACCESSIBILITY')" title="Trụ cột 1/2: Trạng thái cài đặt Trợ năng TV Box (bấm để mở trên TV)">Trợ năng: ...</span>
             <span class="pill soft" id="topHomeOsPill" style="cursor:pointer" onclick="openPermOnTv('AUTO_LAUNCH_ON_BOOT')" title="Trụ cột 2/2: Trạng thái đặt App làm Hệ điều hành TV Box (bấm để đặt trên TV)">Hệ điều hành TV: ...</span>
@@ -271,9 +278,9 @@
             <span class="pill soft hide" id="modePill">—</span>
             <span class="pill soft hide" id="topCentralPill" style="cursor:pointer" onclick="setSectionTab('system');setTimeout(()=>{const el=document.getElementById('cBoxName');if(el)el.focus();},80)">Mạng LAN</span>
           </div>
-          <div class="sub hide" id="heroSub" style="margin-top:3px">Khuôn mặt &amp; Vân tay</div>
+          <div class="sub hide" id="heroSub">Khuôn mặt &amp; Vân tay</div>
         </div>
-        <div class="row">
+        <div class="topbar-actions">
           <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu</button>
           <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Dò LAN</button>
           <details class="pz-drop" id="pzTopToolsDrop">
@@ -289,55 +296,6 @@
         </div>
       </div>
 
-      <div id="boxTechDetailsDrawer" class="hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"></div>
-      <div id="pzFeatureGuideDrawer" class="hide" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border)">
-        <div class="row sp" style="margin-bottom:8px">
-          <b style="font-size:13.5px;color:var(--pri-tx)">Giới thiệu &amp; Hướng dẫn chi tiết 5 phân khu trên TV Box Chấm công (:8080)</b>
-          <button type="button" class="ghost" style="min-height:30px;padding:4px 10px;font-size:12px" onclick="togglePzFeatureGuide()">Đóng hướng dẫn</button>
-        </div>
-        <div class="id-guard-grid">
-          <div class="id-guard-cell">
-            <span>1. Máy quét (LAN)</span>
-            <b>Dò tự động hoặc thêm IP máy Khuôn mặt Hikvision (80/443) và Vân tay FKAttend (5005); nối xong máy tự thu nhận 24/7.</b>
-          </div>
-          <div class="id-guard-cell">
-            <span>2. Đồng bộ nhân sự</span>
-            <b>Tải danh sách nhân sự, ảnh khuôn mặt &amp; thẻ từ máy chủ về TV Box rồi đẩy xuống các máy chấm công (tự chạy 06:00, 12:00, 20:00).</b>
-          </div>
-          <div class="id-guard-cell">
-            <span>3. Nhật ký trực 24/7</span>
-            <b>Theo dõi từng lượt chấm công thời gian thực; khi đứt Internet lượt chấm tự lưu tạm và có nút đẩy bù ngay khi có mạng.</b>
-          </div>
-          <div class="id-guard-cell">
-            <span>4. Xem màn hình TV</span>
-            <b>Quan sát trực tiếp hình ảnh trên màn TV Box và nhấp chuột vào hình để điều khiển từ xa như bấm trên Tivi.</b>
-          </div>
-          <div class="id-guard-cell">
-            <span>5. Cài đặt &amp; Toàn quyền v3.2.1</span>
-            <b>Đổi hệ thống, tài khoản đơn vị, bật Toàn quyền &amp; Trợ năng bắt buộc, cập nhật APK OTA và Khởi động lại cứng tự vào thẳng App.</b>
-          </div>
-          <div class="id-guard-cell">
-            <span>6. Bật trực tiếp trên Box (Không bỏ sót)</span>
-            <b>Cài đặt TV › Tùy chọn thiết bị › Hỗ trợ tiếp cận (Trợ năng) › BẬT App; tiếp tục bật Bỏ giới hạn Pin + Tự mở thẳng khi có điện + Tự cập nhật APK.</b>
-          </div>
-        </div>
-      </div>
-
-      <!-- CẢNH BÁO ĐỎ KHI THIẾU 1 TRONG 2 YÊU CẦU BẮT BUỘC: (1) TRỢ NĂNG TV BOX + (2) THAY THẾ GIAO DIỆN HỆ THỐNG -->
-      <div id="pzA11yRedAlertBanner" class="hide" style="margin-top:10px;padding:11px 13px;border-radius:10px;background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b">
-        <div class="row sp" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
-          <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c">CẢNH BÁO ĐỎ: TV BOX CHƯA ĐỦ 2 YÊU CẦU HỆ THỐNG BẮT BUỘC (TRỢ NĂNG &amp; GIAO DIỆN HỆ THỐNG)</b>
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
-            <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px;background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
-          </div>
-        </div>
-        <div style="font-size:12px;line-height:1.48;color:#7f1d1d">
-          <div><b>Máy TV Box chưa Root — bắt buộc dùng Remote/Chuột cài trực tiếp trên máy:</b> (1) Bật <b>Chấm công &amp; Điểm danh</b> trong <b>Trợ năng</b> › Gạt <b>BẬT (ON)</b>; (2) Chọn <b>Chấm công &amp; Điểm danh</b> làm <b>Ứng dụng Màn hình chính mặc định (Giao diện Hệ thống)</b> để khi mở lại máy sẽ vào thẳng App.</div>
-          <div id="pzOnBoxChecklistLine" style="margin-top:4px;font-weight:700"></div>
-        </div>
-      </div>
-
       <div class="metrics-strip">
         <div class="metric-group">
           <div class="metric-item"><span>Chấm hôm nay</span><b id="sToday">0</b></div>
@@ -348,141 +306,89 @@
         <span class="sub num hide" id="metaLine"></span>
       </div>
 
-      <div id="pzConsoleStepStrip" class="step-guide-strip" aria-label="Trình tự 3 bước vận hành">
-        <div id="pzStep1Cell" class="step-guide-cell" onclick="setSectionTab('devices')">
-          <div style="display:flex;align-items:center;gap:8px"><span id="pzStep1Num" class="step-guide-num">1</span><div><b style="font-size:12.5px;display:block">Bước 1: Kết nối máy quét</b><span id="pzStep1Sub" class="sub" style="font-size:11.5px">Dò máy Khuôn mặt / Vân tay</span></div></div>
-        </div>
-        <div id="pzStep2Cell" class="step-guide-cell" onclick="setSectionTab('members')">
-          <div style="display:flex;align-items:center;gap:8px"><span class="step-guide-num">2</span><div><b style="font-size:12.5px;display:block">Bước 2: Đồng bộ nhân sự</b><span class="sub" style="font-size:11.5px">Tải danh sách &amp; đẩy xuống máy</span></div></div>
-        </div>
-        <div id="pzStep3Cell" class="step-guide-cell" onclick="toggleRun()">
-          <div style="display:flex;align-items:center;gap:8px"><span id="pzStep3Num" class="step-guide-num">3</span><div><b style="font-size:12.5px;display:block">Bước 3: Chạy trực 24/7</b><span id="pzStep3Sub" class="sub" style="font-size:11.5px">Bấm Bắt đầu để tự thu nhận</span></div></div>
-        </div>
-      </div>
-
-      <div id="updBanner" class="row sp hide" style="padding-top:10px;border-top:1px solid var(--line)">
-        <div>
-          <b id="updBannerTitle" style="color:var(--pri-tx);font-size:13.5px">Có bản cập nhật OTA mới</b>
-          <div class="sub" id="updBannerSub"></div>
-        </div>
-        <button type="button" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
-      </div>
+      <!-- Thanh điều hướng 5 phân khu đánh số đúng trình tự vận hành 1 -> 5 -->
+      <nav class="nav-tabs" role="tablist" aria-label="Phân khu quản trị TV Box">
+        <button type="button" role="tab" class="nav-tab active" data-sec="devices" onclick="setSectionTab('devices')">1. Máy quét</button>
+        <button type="button" role="tab" class="nav-tab" data-sec="members" onclick="setSectionTab('members')">2. Đồng bộ nhân sự</button>
+        <button type="button" role="tab" class="nav-tab" data-sec="logs" onclick="setSectionTab('logs')">3. Nhật ký trực</button>
+        <button type="button" role="tab" class="nav-tab" data-sec="screen" onclick="setSectionTab('screen')">4. Xem màn hình TV</button>
+        <button type="button" role="tab" class="nav-tab" data-sec="system" onclick="setSectionTab('system')">5. Cài đặt</button>
+      </nav>
     </header>
 
-    <!-- Thanh điều hướng 5 phân khu đánh số đúng trình tự vận hành 1 -> 5 -->
-    <nav class="nav-tabs" role="tablist" aria-label="Phân khu quản trị TV Box">
-      <button type="button" role="tab" class="nav-tab active" data-sec="devices" onclick="setSectionTab('devices')">1. Máy quét</button>
-      <button type="button" role="tab" class="nav-tab" data-sec="members" onclick="setSectionTab('members')">2. Đồng bộ nhân sự</button>
-      <button type="button" role="tab" class="nav-tab" data-sec="logs" onclick="setSectionTab('logs')">3. Nhật ký trực</button>
-      <button type="button" role="tab" class="nav-tab" data-sec="screen" onclick="setSectionTab('screen')">4. Xem màn hình TV</button>
-      <button type="button" role="tab" class="nav-tab" data-sec="system" onclick="setSectionTab('system')">5. Cài đặt</button>
-    </nav>
-
-    <!-- KHU 1: MÀN HÌNH TV BOX & ĐIỀU KHIỂN TRỰC TIẾP (TỐI GIẢN THỰC DỤNG) -->
-    <section id="tvRemoteCard" class="panel tv-panel tab-pane" data-group="screen">
-      <div class="row sp">
-        <div>
-          <h3>Xem &amp; Bấm trực tiếp màn hình TV Box</h3>
-          <div class="sub">Chạm trực tiếp vào hình bên dưới giống như bấm chuột trên TV</div>
-        </div>
-        <span class="pill" id="tvSourcePill">Đang kết nối...</span>
+    <!-- Các dải thông báo ngữ cảnh / ngăn kéo hướng dẫn tách khỏi Header để không đẩy trôi thanh Tab -->
+    <div id="updBanner" class="panel row sp hide" style="padding:11px 16px;border-color:var(--pri)">
+      <div>
+        <b id="updBannerTitle" style="color:var(--pri-tx);font-size:13.5px">Có bản cập nhật OTA mới</b>
+        <div class="sub" id="updBannerSub"></div>
       </div>
+      <button type="button" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
+    </div>
 
-      <div id="tvPermBanner" class="row sp hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-        <div class="sub" id="tvPermText" style="color:var(--pri-tx);flex:1;min-width:200px">
-          Máy chưa Root: cần dùng Remote/Chuột bật <b>Trợ năng hệ thống</b> trực tiếp trên TV Box để điều khiển màn hình từ xa.
-        </div>
-        <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')" style="min-height:34px;padding:5px 12px">Mở trang Trợ năng trên TV</button>
-      </div>
-
-      <div class="tv-studio">
-        <div>
-          <div id="tvStage" class="tv-stage" tabindex="0" aria-label="Màn hình trực tiếp Android TV Box">
-            <img id="tvScreenImg" class="tv-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'/%3E" alt="Màn hình trực tiếp TV Box" />
-            <div id="tvOverlay" class="tv-overlay">
-              <svg id="tvGestureSvg" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none"></svg>
-              <div id="tvNodeLayer" style="position:absolute;inset:0"></div>
-              <div id="tvRippleLayer" style="position:absolute;inset:0;pointer-events:none"></div>
-            </div>
-            <div id="tvHudLine" class="tv-hud num">Đang tải khung hình TV Box...</div>
-          </div>
-
-          <div class="row" style="margin-top:10px">
-            <input id="tvTextInput" placeholder="Gõ chữ hoặc mật khẩu vào ô đang chọn trên TV..." style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTvText(false,true);}" />
-            <button type="button" onclick="sendTvText(false,true)">Gửi chữ</button>
-            <button class="ghost" type="button" onclick="sendTvKey('DEL')" title="Xoá lùi 1 ký tự">Xoá lùi</button>
-          </div>
-
-          <div id="tvQuickNodesWrap" class="hide">
-            <div class="row sp" style="margin-top:10px">
-              <span class="sub" id="tvNodesCountLine" style="font-weight:600;color:var(--pri-tx)">Các mục chọn trực tiếp trên màn hình:</span>
-              <div class="row">
-                <input id="tvNodeFilter" placeholder="Lọc nhanh tên nút..." oninput="renderTvNodes()" style="width:200px;min-height:32px;padding:4px 10px;font-size:12.5px" />
-                <button class="ghost" type="button" onclick="fetchTvNodes(true)" style="min-height:32px;padding:4px 10px;font-size:12px">Làm mới mục</button>
-              </div>
-            </div>
-            <div id="tvQuickNodeList" class="tv-chip-bar"></div>
-          </div>
-        </div>
-
-        <div class="tv-dock">
-          <b style="font-size:13.5px;color:var(--pri-tx)">Phím điều khiển TV</b>
-
-          <div class="dpad">
-            <span class="dpad-empty"></span>
-            <button class="ghost" type="button" onclick="sendTvKey('DPAD_UP')">Lên</button>
-            <span class="dpad-empty"></span>
-            <button class="ghost" type="button" onclick="sendTvKey('DPAD_LEFT')">Trái</button>
-            <button class="dp-ok" type="button" onclick="sendTvKey('DPAD_CENTER')">OK</button>
-            <button class="ghost" type="button" onclick="sendTvKey('DPAD_RIGHT')">Phải</button>
-            <span class="dpad-empty"></span>
-            <button class="ghost" type="button" onclick="sendTvKey('DPAD_DOWN')">Xuống</button>
-            <span class="dpad-empty"></span>
-          </div>
-
-          <div class="tv-keys">
-            <button class="ghost" type="button" onclick="sendTvKey('BACK')">Quay lại</button>
-            <button class="ghost" type="button" onclick="sendTvKey('HOME')">Trang chủ</button>
-            <button type="button" onclick="tvSysAction('open_app')">Về App</button>
-          </div>
-
-          <details>
-            <summary>Tùy chỉnh màn hình &amp; Phím TV nâng cao</summary>
-            <div class="row" style="margin-top:8px">
-              <select id="tvFpsSel" aria-label="Tốc độ khung hình" onchange="onTvFpsChange()" style="flex:1;min-height:32px;padding:4px 8px;font-size:12px">
-                <option value="180">Mượt (5 FPS)</option>
-                <option value="340" selected>Chuẩn (3 FPS)</option>
-                <option value="900">Tiết kiệm (1 FPS)</option>
-                <option value="0">Tạm dừng</option>
-              </select>
-              <select id="tvTapModeSel" aria-label="Chế độ chạm chuột" onchange="onTvTapModeChange()" style="flex:1;min-height:32px;padding:4px 8px;font-size:12px">
-                <option value="tap">Chạm: Chọn</option>
-                <option value="double_tap">Chạm: Nhấp đúp</option>
-                <option value="long_press">Chạm: Nhấn giữ</option>
-              </select>
-            </div>
-            <div class="tv-keys" style="margin-top:8px">
-              <button class="ghost" type="button" id="btnTvHd" onclick="toggleTvHd()">SD 960p</button>
-              <button class="soft" type="button" id="btnTvNodes" onclick="toggleTvNodes()">Khung chọn: Tắt</button>
-              <button class="ghost" type="button" id="btnTvTheater" onclick="toggleTvTheater()">Phóng to</button>
-              <button class="ghost" type="button" id="btnToggleProj" onclick="toggleTvProjection()">Chiếu HD</button>
-              <button class="soft" type="button" onclick="tvSysAction('open_wifi')">Wi-Fi TV</button>
-              <button class="soft" type="button" onclick="tvSysAction('open_network')">Mạng LAN</button>
-              <button class="ghost" type="button" onclick="tvSysAction('open_settings')">Cài đặt TV</button>
-              <button class="ghost" type="button" onclick="sendTvText(true,false)">Ghi đè chữ</button>
-              <button class="ghost" type="button" onclick="tvQuickSwipe(0.5,0.28,0.5,0.76)">Cuộn lên</button>
-              <button class="ghost" type="button" onclick="tvQuickSwipe(0.5,0.76,0.5,0.28)">Cuộn xuống</button>
-              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_DOWN')">Âm -</button>
-              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_UP')">Âm +</button>
-              <button class="ghost" type="button" onclick="downloadTvScreenshot()">Lưu ảnh</button>
-            </div>
-          </details>
+    <!-- CẢNH BÁO ĐỎ KHI THIẾU 1 TRONG 2 YÊU CẦU BẮT BUỘC: (1) TRỢ NĂNG TV BOX + (2) THAY THẾ GIAO DIỆN HỆ THỐNG -->
+    <div id="pzA11yRedAlertBanner" class="panel hide" style="padding:12px 15px;background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b">
+      <div class="row sp" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
+        <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c">CẢNH BÁO ĐỎ: TV BOX CHƯA ĐỦ 2 YÊU CẦU HỆ THỐNG BẮT BUỘC (TRỢ NĂNG &amp; GIAO DIỆN HỆ THỐNG)</b>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
+          <button type="button" class="btn-danger-solid" style="min-height:31px;padding:4px 10px;font-size:12px;background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
         </div>
       </div>
-    </section>
+      <div style="font-size:12px;line-height:1.48;color:#7f1d1d">
+        <div><b>Máy TV Box chưa Root — bắt buộc dùng Remote/Chuột cài trực tiếp trên máy:</b> (1) Bật <b>Chấm công &amp; Điểm danh</b> trong <b>Trợ năng</b> › Gạt <b>BẬT (ON)</b>; (2) Chọn <b>Chấm công &amp; Điểm danh</b> làm <b>Ứng dụng Màn hình chính mặc định (Giao diện Hệ thống)</b> để khi mở lại máy sẽ vào thẳng App.</div>
+        <div id="pzOnBoxChecklistLine" style="margin-top:4px;font-weight:700"></div>
+      </div>
+    </div>
 
-    <!-- KHU 2: MÁY CHẤM CÔNG TRONG MẠNG LAN -->
-    <section class="panel tab-pane hide" data-group="devices">
+    <div id="boxTechDetailsDrawer" class="panel hide" style="padding:12px 16px"></div>
+
+    <div id="pzFeatureGuideDrawer" class="panel hide" style="padding:14px 16px">
+      <div class="row sp" style="margin-bottom:8px">
+        <b style="font-size:13.5px;color:var(--pri-tx)">Giới thiệu &amp; Hướng dẫn chi tiết 5 phân khu trên TV Box Chấm công (:8080)</b>
+        <button type="button" class="ghost" style="min-height:30px;padding:4px 10px;font-size:12px" onclick="togglePzFeatureGuide()">Đóng hướng dẫn</button>
+      </div>
+      <div class="id-guard-grid">
+        <div class="id-guard-cell">
+          <span>1. Máy quét (LAN)</span>
+          <b>Dò tự động hoặc thêm IP máy Khuôn mặt Hikvision (80/443) và Vân tay FKAttend (5005); nối xong máy tự thu nhận 24/7.</b>
+        </div>
+        <div class="id-guard-cell">
+          <span>2. Đồng bộ nhân sự</span>
+          <b>Tải danh sách nhân sự, ảnh khuôn mặt &amp; thẻ từ máy chủ về TV Box rồi đẩy xuống các máy chấm công (tự chạy 06:00, 12:00, 20:00).</b>
+        </div>
+        <div class="id-guard-cell">
+          <span>3. Nhật ký trực 24/7</span>
+          <b>Theo dõi từng lượt chấm công thời gian thực; khi đứt Internet lượt chấm tự lưu tạm và có nút đẩy bù ngay khi có mạng.</b>
+        </div>
+        <div class="id-guard-cell">
+          <span>4. Xem màn hình TV</span>
+          <b>Quan sát trực tiếp hình ảnh trên màn TV Box và nhấp chuột vào hình để điều khiển từ xa như bấm trên Tivi.</b>
+        </div>
+        <div class="id-guard-cell">
+          <span>5. Cài đặt &amp; Toàn quyền v3.2.1</span>
+          <b>Đổi hệ thống, tài khoản đơn vị, bật Toàn quyền &amp; Trợ năng bắt buộc, cập nhật APK OTA và Khởi động lại cứng tự vào thẳng App.</b>
+        </div>
+        <div class="id-guard-cell">
+          <span>6. Bật trực tiếp trên Box (Không bỏ sót)</span>
+          <b>Cài đặt TV › Tùy chọn thiết bị › Hỗ trợ tiếp cận (Trợ năng) › BẬT App; tiếp tục bật Bỏ giới hạn Pin + Tự mở thẳng khi có điện + Tự cập nhật APK.</b>
+        </div>
+      </div>
+    </div>
+
+    <div id="pzConsoleStepStrip" class="step-guide-strip" aria-label="Trình tự 3 bước vận hành">
+      <div id="pzStep1Cell" class="step-guide-cell" onclick="setSectionTab('devices')">
+        <div style="display:flex;align-items:center;gap:8px"><span id="pzStep1Num" class="step-guide-num">1</span><div><b style="font-size:12.5px;display:block">Bước 1: Kết nối máy quét</b><span id="pzStep1Sub" class="sub" style="font-size:11.5px">Dò máy Khuôn mặt / Vân tay</span></div></div>
+      </div>
+      <div id="pzStep2Cell" class="step-guide-cell" onclick="setSectionTab('members')">
+        <div style="display:flex;align-items:center;gap:8px"><span class="step-guide-num">2</span><div><b style="font-size:12.5px;display:block">Bước 2: Đồng bộ nhân sự</b><span class="sub" style="font-size:11.5px">Tải danh sách &amp; đẩy xuống máy</span></div></div>
+      </div>
+      <div id="pzStep3Cell" class="step-guide-cell" onclick="toggleRun()">
+        <div style="display:flex;align-items:center;gap:8px"><span id="pzStep3Num" class="step-guide-num">3</span><div><b style="font-size:12.5px;display:block">Bước 3: Chạy trực 24/7</b><span id="pzStep3Sub" class="sub" style="font-size:11.5px">Bấm Bắt đầu để tự thu nhận</span></div></div>
+      </div>
+    </div>
+
+    <!-- KHU 1: MÁY CHẤM CÔNG TRONG MẠNG LAN (MẶC ĐỊNH MỞ ĐÚNG TAB 1) -->
+    <section class="panel tab-pane" data-group="devices">
       <div class="row sp">
         <div>
           <h3>Máy chấm công</h3>
@@ -725,7 +631,7 @@
       </div>
     </section>
 
-    <!-- KHU 4: NHẬT KÝ TRỰC TIẾP 24/7 -->
+    <!-- KHU 3: NHẬT KÝ TRỰC TIẾP 24/7 -->
     <section class="panel tab-pane hide" data-group="logs">
       <div class="row sp">
         <div>
@@ -738,6 +644,109 @@
         </div>
       </div>
       <div id="logList" class="log" style="margin-top:12px"></div>
+    </section>
+
+    <!-- KHU 4: MÀN HÌNH TV BOX & ĐIỀU KHIỂN TRỰC TIẾP (ĐẶT ĐÚNG THỨ TỰ TAB 4) -->
+    <section id="tvRemoteCard" class="panel tv-panel tab-pane hide" data-group="screen">
+      <div class="row sp">
+        <div>
+          <h3>Xem &amp; Bấm trực tiếp màn hình TV Box</h3>
+          <div class="sub">Chạm trực tiếp vào hình bên dưới giống như bấm chuột trên TV</div>
+        </div>
+        <span class="pill" id="tvSourcePill">Đang kết nối...</span>
+      </div>
+
+      <div id="tvPermBanner" class="row sp hide" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+        <div class="sub" id="tvPermText" style="color:var(--pri-tx);flex:1;min-width:200px">
+          Máy chưa Root: cần dùng Remote/Chuột bật <b>Trợ năng hệ thống</b> trực tiếp trên TV Box để điều khiển màn hình từ xa.
+        </div>
+        <button id="btnEnableA11y" type="button" onclick="tvSysAction('open_accessibility')" style="min-height:34px;padding:5px 12px">Mở trang Trợ năng trên TV</button>
+      </div>
+
+      <div class="tv-studio">
+        <div>
+          <div id="tvStage" class="tv-stage" tabindex="0" aria-label="Màn hình trực tiếp Android TV Box">
+            <img id="tvScreenImg" class="tv-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'/%3E" alt="Màn hình trực tiếp TV Box" />
+            <div id="tvOverlay" class="tv-overlay">
+              <svg id="tvGestureSvg" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none"></svg>
+              <div id="tvNodeLayer" style="position:absolute;inset:0"></div>
+              <div id="tvRippleLayer" style="position:absolute;inset:0;pointer-events:none"></div>
+            </div>
+            <div id="tvHudLine" class="tv-hud num">Đang tải khung hình TV Box...</div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <input id="tvTextInput" placeholder="Gõ chữ hoặc mật khẩu vào ô đang chọn trên TV..." style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTvText(false,true);}" />
+            <button type="button" onclick="sendTvText(false,true)">Gửi chữ</button>
+            <button class="ghost" type="button" onclick="sendTvKey('DEL')" title="Xoá lùi 1 ký tự">Xoá lùi</button>
+          </div>
+
+          <div id="tvQuickNodesWrap" class="hide">
+            <div class="row sp" style="margin-top:10px">
+              <span class="sub" id="tvNodesCountLine" style="font-weight:600;color:var(--pri-tx)">Các mục chọn trực tiếp trên màn hình:</span>
+              <div class="row">
+                <input id="tvNodeFilter" placeholder="Lọc nhanh tên nút..." oninput="renderTvNodes()" style="width:200px;min-height:32px;padding:4px 10px;font-size:12.5px" />
+                <button class="ghost" type="button" onclick="fetchTvNodes(true)" style="min-height:32px;padding:4px 10px;font-size:12px">Làm mới mục</button>
+              </div>
+            </div>
+            <div id="tvQuickNodeList" class="tv-chip-bar"></div>
+          </div>
+        </div>
+
+        <div class="tv-dock">
+          <b style="font-size:13.5px;color:var(--pri-tx)">Phím điều khiển TV</b>
+
+          <div class="dpad">
+            <span class="dpad-empty"></span>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_UP')">Lên</button>
+            <span class="dpad-empty"></span>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_LEFT')">Trái</button>
+            <button class="dp-ok" type="button" onclick="sendTvKey('DPAD_CENTER')">OK</button>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_RIGHT')">Phải</button>
+            <span class="dpad-empty"></span>
+            <button class="ghost" type="button" onclick="sendTvKey('DPAD_DOWN')">Xuống</button>
+            <span class="dpad-empty"></span>
+          </div>
+
+          <div class="tv-keys">
+            <button class="ghost" type="button" onclick="sendTvKey('BACK')">Quay lại</button>
+            <button class="ghost" type="button" onclick="sendTvKey('HOME')">Trang chủ</button>
+            <button type="button" onclick="tvSysAction('open_app')">Về App</button>
+          </div>
+
+          <details>
+            <summary>Tùy chỉnh màn hình &amp; Phím TV nâng cao</summary>
+            <div class="row" style="margin-top:8px">
+              <select id="tvFpsSel" aria-label="Tốc độ khung hình" onchange="onTvFpsChange()" style="flex:1;min-height:32px;padding:4px 8px;font-size:12px">
+                <option value="180">Mượt (5 FPS)</option>
+                <option value="340" selected>Chuẩn (3 FPS)</option>
+                <option value="900">Tiết kiệm (1 FPS)</option>
+                <option value="0">Tạm dừng</option>
+              </select>
+              <select id="tvTapModeSel" aria-label="Chế độ chạm chuột" onchange="onTvTapModeChange()" style="flex:1;min-height:32px;padding:4px 8px;font-size:12px">
+                <option value="tap">Chạm: Chọn</option>
+                <option value="double_tap">Chạm: Nhấp đúp</option>
+                <option value="long_press">Chạm: Nhấn giữ</option>
+              </select>
+            </div>
+            <div class="tv-keys" style="margin-top:8px">
+              <button class="ghost" type="button" id="btnTvHd" onclick="toggleTvHd()">SD 960p</button>
+              <button class="soft" type="button" id="btnTvNodes" onclick="toggleTvNodes()">Khung chọn: Tắt</button>
+              <button class="ghost" type="button" id="btnTvTheater" onclick="toggleTvTheater()">Phóng to</button>
+              <button class="ghost" type="button" id="btnToggleProj" onclick="toggleTvProjection()">Chiếu HD</button>
+              <button class="soft" type="button" onclick="tvSysAction('open_wifi')">Wi-Fi TV</button>
+              <button class="soft" type="button" onclick="tvSysAction('open_network')">Mạng LAN</button>
+              <button class="ghost" type="button" onclick="tvSysAction('open_settings')">Cài đặt TV</button>
+              <button class="ghost" type="button" onclick="sendTvText(true,false)">Ghi đè chữ</button>
+              <button class="ghost" type="button" onclick="tvQuickSwipe(0.5,0.28,0.5,0.76)">Cuộn lên</button>
+              <button class="ghost" type="button" onclick="tvQuickSwipe(0.5,0.76,0.5,0.28)">Cuộn xuống</button>
+              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_DOWN')">Âm -</button>
+              <button class="ghost" type="button" onclick="sendTvKey('VOLUME_UP')">Âm +</button>
+              <button class="ghost" type="button" onclick="downloadTvScreenshot()">Lưu ảnh</button>
+            </div>
+          </details>
+        </div>
+      </div>
     </section>
 
     <!-- KHU 5: HỆ THỐNG & TÀI KHOẢN (ĐÃ BỎ CẢNH BÁO SỰ CỐ & SAO LƯU Rườm Rà) -->

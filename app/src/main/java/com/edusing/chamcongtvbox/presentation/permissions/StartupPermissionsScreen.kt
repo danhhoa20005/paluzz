@@ -85,105 +85,185 @@ fun StartupPermissionsScreen(
         }
     }
 
+    val totalCount = snapshot.mandatoryItems.size.coerceAtLeast(1)
+
     Box(
         modifier = Modifier.fillMaxSize().padding(horizontal = ui.horizontalPadding, vertical = ui.verticalPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = if (ui.isTwoPane) 840.dp else 540.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
-        ) {
-            PermissionsHeaderBanner(
-                snapshot = snapshot,
-                isTv = ui.isTvDevice,
-                unlockBusy = unlockBusy,
-                unlockBanner = unlockBanner,
-                nextPending = nextPending,
-                primaryFocusRequester = primaryFocusRequester,
-                onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
-                onRecheckNow = onRecheckNow,
-            )
-
-            snapshot.mandatoryItems.forEachIndexed { idx, item ->
-                PermissionRequirementCard(
-                    stepNumber = idx + 1,
-                    item = item,
-                    onRequest = {
-                        if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
-                            onEnableTvHomeLauncher()
-                        } else {
-                            onRequestPermission(item.type)
-                        }
-                    },
-                )
-            }
-
-            if (snapshot.companionItems.isNotEmpty()) {
-                val doneCompanion = snapshot.companionItems.count { it.granted }
-                TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "Quyền nền 24/7 tự xin kèm theo (Pin / OTA / Thông báo)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = AppColors.Text,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TammiStatusPill(
-                            label = "Đã cấp $doneCompanion/${snapshot.companionItems.size}",
-                            tone = if (doneCompanion == snapshot.companionItems.size) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Các quyền nền này sẽ được hệ thống tự động hỏi gọn sau khi hoàn thành 2 trụ cột bắt buộc ở trên (không chặn màn hình cài đặt).",
-                        fontSize = 11.8.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AppColors.TextSecondary,
-                        lineHeight = 17.sp,
+        if (ui.isTwoPane) {
+            Row(
+                modifier = Modifier.widthIn(max = 1140.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TammiSpacing.lg),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(0.95f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
+                ) {
+                    PermissionsHeaderBanner(
+                        snapshot = snapshot,
+                        isTv = ui.isTvDevice,
+                        unlockBusy = unlockBusy,
+                        unlockBanner = unlockBanner,
+                        nextPending = nextPending,
+                        primaryFocusRequester = primaryFocusRequester,
+                        onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
+                        onRecheckNow = onRecheckNow,
+                    )
+                    CompanionAndIdentitySummarySection(
+                        snapshot = snapshot,
+                        webConsoleUrl = webConsoleUrl,
+                        shortId = shortId,
+                        pairingCode = pairingCode,
+                        rootShortLabel = rootShortLabel,
+                        showDefaultPinHint = showDefaultPinHint,
+                        compact = true,
                     )
                 }
-            }
 
-            TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
-                Text(
-                    text = "Hai yêu cầu bắt buộc để cài hoàn thành hệ thống TV Box:",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = AppColors.Text,
+                Column(
+                    modifier = Modifier.weight(1.05f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
+                ) {
+                    snapshot.mandatoryItems.forEachIndexed { idx, item ->
+                        PermissionRequirementCard(
+                            stepNumber = idx + 1,
+                            totalCount = totalCount,
+                            item = item,
+                            compactWhenGranted = true,
+                            onRequest = {
+                                if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
+                                    onEnableTvHomeLauncher()
+                                } else {
+                                    onRequestPermission(item.type)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 540.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
+            ) {
+                PermissionsHeaderBanner(
+                    snapshot = snapshot,
+                    isTv = ui.isTvDevice,
+                    unlockBusy = unlockBusy,
+                    unlockBanner = unlockBanner,
+                    nextPending = nextPending,
+                    primaryFocusRequester = primaryFocusRequester,
+                    onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
+                    onRecheckNow = onRecheckNow,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "1. Bật Trợ năng TV Box (Bắt buộc 1/2 — Báo Đỏ nếu thiếu): Bấm nút Đỏ ở trên › Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm Cho phép / OK.\n" +
-                        "2. Đặt App thay thế Giao diện Hệ thống (Bắt buộc 2/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" làm Ứng dụng Màn hình chính mặc định (Đặt làm mặc định / Luôn chọn) để mỗi khi mở lại máy hoặc mất điện có lại sẽ vào thẳng App ngay lập tức.\n" +
-                        "3. Đăng nhập Tài khoản đơn vị (PALUZZ / Điểm Danh / Đón Trả) và nối máy chấm LAN để trực 24/7.",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.TextSecondary,
-                    lineHeight = 18.sp,
-                )
-                val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
-                val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
-                val rootText = if (rootShortLabel.isNotBlank()) " • $rootShortLabel" else ""
-                val lanText = if (webConsoleUrl.isNotBlank()) " • LAN: ${webConsoleUrl.removePrefix("http://")}" else ""
-                val pinText = if (showDefaultPinHint && webConsoleUrl.isNotBlank()) " (Mã PIN: 1234)" else ""
-                Spacer(Modifier.height(TammiSpacing.xs))
-                Text(
-                    text = "$idText$pairText$rootText$lanText$pinText",
-                    fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.PrimaryText,
+
+                snapshot.mandatoryItems.forEachIndexed { idx, item ->
+                    PermissionRequirementCard(
+                        stepNumber = idx + 1,
+                        totalCount = totalCount,
+                        item = item,
+                        compactWhenGranted = true,
+                        onRequest = {
+                            if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
+                                onEnableTvHomeLauncher()
+                            } else {
+                                onRequestPermission(item.type)
+                            }
+                        },
+                    )
+                }
+
+                CompanionAndIdentitySummarySection(
+                    snapshot = snapshot,
+                    webConsoleUrl = webConsoleUrl,
+                    shortId = shortId,
+                    pairingCode = pairingCode,
+                    rootShortLabel = rootShortLabel,
+                    showDefaultPinHint = showDefaultPinHint,
+                    compact = false,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CompanionAndIdentitySummarySection(
+    snapshot: StartupPermissionsSnapshot,
+    webConsoleUrl: String,
+    shortId: String,
+    pairingCode: String,
+    rootShortLabel: String,
+    showDefaultPinHint: Boolean,
+    compact: Boolean,
+) {
+    if (snapshot.companionItems.isNotEmpty()) {
+        val doneCompanion = snapshot.companionItems.count { it.granted }
+        TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Quyền nền 24/7 tự xin kèm theo (Pin / OTA / Thông báo)",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AppColors.Text,
+                    modifier = Modifier.weight(1f),
+                )
+                TammiStatusPill(
+                    label = "Đã cấp $doneCompanion/${snapshot.companionItems.size}",
+                    tone = if (doneCompanion == snapshot.companionItems.size) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
+                )
+            }
+            if (!compact) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Các quyền nền này sẽ được hệ thống tự động hỏi gọn sau khi hoàn thành 2 trụ cột bắt buộc ở trên (không chặn màn hình cài đặt).",
+                    fontSize = 11.8.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppColors.TextSecondary,
+                    lineHeight = 17.sp,
+                )
+            }
+        }
+    }
+
+    TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
+        Text(
+            text = "Hai yêu cầu bắt buộc để cài hoàn thành hệ thống TV Box:",
+            fontSize = 12.8.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = AppColors.Text,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "1. Bật Trợ năng TV Box (Bắt buộc 1/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm OK.\n" +
+                "2. Đặt App thay thế Giao diện Hệ thống (Bắt buộc 2/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" làm Màn hình chính mặc định để mở lại máy vào thẳng App.",
+            fontSize = 11.8.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.TextSecondary,
+            lineHeight = 17.sp,
+        )
+        val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
+        val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
+        val rootText = if (rootShortLabel.isNotBlank()) " • $rootShortLabel" else ""
+        val lanText = if (webConsoleUrl.isNotBlank()) " • LAN: ${webConsoleUrl.removePrefix("http://")}" else ""
+        val pinText = if (showDefaultPinHint && webConsoleUrl.isNotBlank()) " (Mã PIN: 1234)" else ""
+        Spacer(Modifier.height(TammiSpacing.xs))
+        Text(
+            text = "$idText$pairText$rootText$lanText$pinText",
+            fontSize = 11.5.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.PrimaryText,
+        )
     }
 }
 
@@ -225,7 +305,7 @@ private fun PermissionsHeaderBanner(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     text = headerTitle,
-                    fontSize = if (isTv) 19.sp else 17.5.sp,
+                    fontSize = if (isTv) 17.5.sp else 16.5.sp,
                     fontWeight = FontWeight.Black,
                     color = if (anyMissing) AppColors.Red else AppColors.Text,
                     modifier = Modifier.weight(1f),
@@ -236,11 +316,11 @@ private fun PermissionsHeaderBanner(
                 )
             }
             Text(
-                text = "Máy TV Box chưa Root — bạn phải dùng Remote/Chuột bật trực tiếp toàn bộ $total/$total mục bên dưới ngay trên máy TV Box (Trợ năng TV Box, Đặt làm Hệ điều hành TV vào thẳng App, Bỏ giới hạn Pin 24/7, Thông báo & Tự cập nhật OTA) thì mới hiển thị trang Đăng nhập và mới cho phép đăng nhập.",
-                fontSize = if (isTv) 13.5.sp else 13.sp,
+                text = "Máy TV Box chưa Root — dùng Remote/Chuột bật trực tiếp đủ $total/$total mục bên cạnh ngay trên TV Box (Trợ năng, Hệ điều hành TV vào thẳng App, Pin 24/7, Thông báo & OTA) để mở khóa trang Đăng nhập.",
+                fontSize = if (isTv) 12.8.sp else 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,
-                lineHeight = 19.sp,
+                lineHeight = 18.sp,
             )
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
@@ -281,7 +361,9 @@ private fun PermissionsHeaderBanner(
 @Composable
 private fun PermissionRequirementCard(
     stepNumber: Int,
+    totalCount: Int,
     item: StartupPermissionItem,
+    compactWhenGranted: Boolean = true,
     onRequest: () -> Unit,
 ) {
     val isMissingRequired = !item.granted && item.required
@@ -290,12 +372,17 @@ private fun PermissionRequirementCard(
         isMissingRequired -> AppColors.Red.copy(alpha = 0.72f)
         else -> AppColors.Border
     }
-    TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.lg), borderColor = border) {
+    val cardPadding = if (item.granted && compactWhenGranted) {
+        PaddingValues(horizontal = TammiSpacing.md, vertical = 10.dp)
+    } else {
+        PaddingValues(TammiSpacing.md)
+    }
+    TammiGlassPanel(Modifier.fillMaxWidth(), cardPadding, borderColor = border) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(if (item.granted) AppColors.GreenBright else AppColors.Red))
             Text(
-                text = "Yêu cầu $stepNumber/2 · ${item.title}",
-                fontSize = 15.sp,
+                text = "Yêu cầu $stepNumber/$totalCount · ${item.title}",
+                fontSize = if (item.granted && compactWhenGranted) 13.5.sp else 14.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (isMissingRequired) AppColors.Red else AppColors.Text,
                 maxLines = 2,
@@ -303,14 +390,16 @@ private fun PermissionRequirementCard(
                 modifier = Modifier.weight(1f),
             )
             TammiStatusPill(
-                label = if (item.granted) "Đã hoàn thành" else "CHƯA BẬT · BÁO ĐỎ",
+                label = if (item.granted) "Đã bật" else "CHƯA BẬT · BÁO ĐỎ",
                 tone = if (item.granted) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
             )
         }
-        Spacer(Modifier.height(TammiSpacing.xs))
-        Text(item.description, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary, lineHeight = 18.sp)
+        if (!item.granted || !compactWhenGranted) {
+            Spacer(Modifier.height(4.dp))
+            Text(item.description, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary, lineHeight = 17.sp)
+        }
         if (!item.granted) {
-            Spacer(Modifier.height(TammiSpacing.md))
+            Spacer(Modifier.height(TammiSpacing.sm))
             TvActionButton(
                 text = item.actionLabel,
                 containerColor = AppColors.Red,
