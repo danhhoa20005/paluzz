@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.edusing.chamcongtvbox.presentation.components.SystemInstallStatusStrip
@@ -77,14 +78,18 @@ internal fun LoginFormCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Bước 3: Điền 4 thông tin bắt buộc (*)",
-                    fontSize = if (isCompact) 17.sp else 18.5.sp,
+                    fontSize = if (isCompact) 16.sp else 22.sp,
                     fontWeight = FontWeight.Black,
                     color = AppColors.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "Chỉ cài 1 lần duy nhất — TV Box tự nhớ vĩnh viễn kể cả khi mất điện",
                     fontSize = 12.sp,
                     color = AppColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -194,7 +199,7 @@ internal fun LoginFormCard(
                     ) {
                         Text(
                             text = if (showPassword) "Ẩn" else "Hiện",
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = AppColors.PrimaryText,
                         )

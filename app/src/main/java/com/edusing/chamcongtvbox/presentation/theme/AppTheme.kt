@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,7 +17,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Khoảng trống đáy tự động để nội dung cuộn trôi mượt phía sau thanh viên thuốc Liquid Glass nổi. */
 val LocalFloatingNavBottomInset = staticCompositionLocalOf { 0.dp }
@@ -32,6 +36,29 @@ object TammiSpacing {
     val xxxl = 32.dp
     val touchMin = 48.dp
 }
+
+/** Thang cỡ chữ chuẩn Google Material Design 3 sắp xếp nghiêm ngặt từ Nhỏ -> To (11 -> 12 -> 14 -> 16 -> 22 -> 28sp). */
+object TammiType {
+    val labelSmall = 11.sp
+    val labelMedium = 12.sp
+    val bodyMedium = 14.sp
+    val labelLarge = 14.sp
+    val titleMedium = 16.sp
+    val titleLarge = 22.sp
+    val headlineMedium = 28.sp
+}
+
+private fun tammiM3Typography(): Typography = Typography(
+    headlineMedium = TextStyle(fontSize = TammiType.headlineMedium, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
+    titleLarge = TextStyle(fontSize = TammiType.titleLarge, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+    titleMedium = TextStyle(fontSize = TammiType.titleMedium, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
+    bodyLarge = TextStyle(fontSize = TammiType.titleMedium, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
+    bodyMedium = TextStyle(fontSize = TammiType.bodyMedium, lineHeight = 20.sp, fontWeight = FontWeight.Normal),
+    bodySmall = TextStyle(fontSize = TammiType.labelMedium, lineHeight = 16.sp, fontWeight = FontWeight.Normal),
+    labelLarge = TextStyle(fontSize = TammiType.labelLarge, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
+    labelMedium = TextStyle(fontSize = TammiType.labelMedium, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+    labelSmall = TextStyle(fontSize = TammiType.labelSmall, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+)
 
 /** Thang bo góc chuẩn Google Material Design 3 (Extra Small 6dp, Small 8dp, Medium Card 12dp, Large 16dp). */
 object TammiRadii {
@@ -173,7 +200,7 @@ fun AppTvTheme(
         surface = palette.card, onSurface = palette.text, surfaceVariant = palette.surfaceMuted, onSurfaceVariant = palette.textSecondary, outline = palette.border,
     )
     CompositionLocalProvider(LocalLiquidPalette provides palette) {
-        MaterialTheme(colorScheme = colorScheme, content = content)
+        MaterialTheme(colorScheme = colorScheme, typography = tammiM3Typography(), content = content)
     }
 }
 

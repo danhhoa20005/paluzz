@@ -212,9 +212,11 @@ private fun CompanionAndIdentitySummarySection(
             ) {
                 Text(
                     text = "Quyền nền 24/7 tự xin kèm theo (Pin / OTA / Thông báo)",
-                    fontSize = 12.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = AppColors.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 TammiStatusPill(
@@ -226,10 +228,10 @@ private fun CompanionAndIdentitySummarySection(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Các quyền nền này sẽ được hệ thống tự động hỏi gọn sau khi hoàn thành 2 trụ cột bắt buộc ở trên (không chặn màn hình cài đặt).",
-                    fontSize = 11.8.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppColors.TextSecondary,
-                    lineHeight = 17.sp,
+                    lineHeight = 16.sp,
                 )
             }
         }
@@ -238,18 +240,20 @@ private fun CompanionAndIdentitySummarySection(
     TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
         Text(
             text = "Hai yêu cầu bắt buộc để cài hoàn thành hệ thống TV Box:",
-            fontSize = 12.8.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             color = AppColors.Text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = "1. Bật Trợ năng TV Box (Bắt buộc 1/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm OK.\n" +
                 "2. Đặt App thay thế Giao diện Hệ thống (Bắt buộc 2/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" làm Màn hình chính mặc định để mở lại máy vào thẳng App.",
-            fontSize = 11.8.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.TextSecondary,
-            lineHeight = 17.sp,
+            lineHeight = 16.sp,
         )
         val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
         val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
@@ -259,10 +263,12 @@ private fun CompanionAndIdentitySummarySection(
         Spacer(Modifier.height(TammiSpacing.xs))
         Text(
             text = "$idText$pairText$rootText$lanText$pinText",
-            fontSize = 11.5.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = AppColors.PrimaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -305,9 +311,11 @@ private fun PermissionsHeaderBanner(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     text = headerTitle,
-                    fontSize = if (isTv) 17.5.sp else 16.5.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     color = if (anyMissing) AppColors.Red else AppColors.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 TammiStatusPill(
@@ -317,10 +325,10 @@ private fun PermissionsHeaderBanner(
             }
             Text(
                 text = "Máy TV Box chưa Root — dùng Remote/Chuột bật trực tiếp đủ $total/$total mục bên cạnh ngay trên TV Box (Trợ năng, Hệ điều hành TV vào thẳng App, Pin 24/7, Thông báo & OTA) để mở khóa trang Đăng nhập.",
-                fontSize = if (isTv) 12.8.sp else 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,
-                lineHeight = 18.sp,
+                lineHeight = 16.sp,
             )
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
@@ -331,10 +339,10 @@ private fun PermissionsHeaderBanner(
             if (unlockBanner.isNotBlank()) {
                 Text(
                     text = unlockBanner,
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.PrimaryText,
-                    lineHeight = 18.sp,
+                    lineHeight = 16.sp,
                 )
             }
             if (nextPending != null) {
@@ -382,10 +390,10 @@ private fun PermissionRequirementCard(
             Box(Modifier.size(10.dp).clip(CircleShape).background(if (item.granted) AppColors.GreenBright else AppColors.Red))
             Text(
                 text = "Yêu cầu $stepNumber/$totalCount · ${item.title}",
-                fontSize = if (item.granted && compactWhenGranted) 13.5.sp else 14.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (isMissingRequired) AppColors.Red else AppColors.Text,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

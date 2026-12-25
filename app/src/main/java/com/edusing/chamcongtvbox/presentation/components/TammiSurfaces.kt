@@ -46,6 +46,7 @@ import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassTier
 import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
+import com.edusing.chamcongtvbox.presentation.theme.TammiType
 import com.edusing.chamcongtvbox.presentation.theme.liquidGlassLayer
 import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
 
@@ -108,14 +109,16 @@ fun TammiStatusPill(
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
         modifier = modifier
+            .widthIn(min = 84.dp)
             .height(28.dp)
             .clip(TammiRadii.badgeShape).background(bg).border(1.dp, fg.copy(alpha = 0.34f), TammiRadii.badgeShape)
             .padding(horizontal = 10.dp),
     ) {
         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = fg, fontSize = TammiType.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -139,9 +142,9 @@ fun TammiEmptyStateView(
                 .clip(CircleShape).background(accentColor),
         )
         Spacer(Modifier.height(TammiSpacing.md))
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, textAlign = TextAlign.Center)
+        Text(title, fontSize = TammiType.titleMedium, fontWeight = FontWeight.Bold, color = AppColors.Text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(TammiSpacing.xs))
-        Text(subtitle, fontSize = 13.sp, color = AppColors.TextSecondary, textAlign = TextAlign.Center, lineHeight = 19.sp)
+        Text(subtitle, fontSize = TammiType.bodyMedium, color = AppColors.TextSecondary, textAlign = TextAlign.Center, lineHeight = 20.sp)
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(TammiSpacing.md))
             TvActionButton(text = actionLabel, containerColor = accentColor, onClick = onAction)
@@ -158,7 +161,7 @@ fun TammiOfflineBanner(message: String, modifier: Modifier = Modifier, onRetry: 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
     ) {
         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.AmberBright))
-        Text(message, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.AmberText, modifier = Modifier.weight(1f))
+        Text(message, fontSize = TammiType.bodyMedium, fontWeight = FontWeight.SemiBold, color = AppColors.AmberText, modifier = Modifier.weight(1f))
         if (onRetry != null) TammiOutlinedButton("Thử lại", onRetry, compact = true, contentColor = AppColors.AmberText, borderColor = AppColors.Amber.copy(alpha = 0.34f))
     }
 }
@@ -169,7 +172,7 @@ fun TammiErrorStateCard(message: String, modifier: Modifier = Modifier, onRetry:
     TammiGlassPanel(modifier.fillMaxWidth(), PaddingValues(horizontal = TammiSpacing.md, vertical = TammiSpacing.sm), AppColors.RedSoft, AppColors.Red.copy(alpha = 0.34f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.RedText))
-            Text(message, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.RedText, modifier = Modifier.weight(1f))
+            Text(message, fontSize = TammiType.bodyMedium, fontWeight = FontWeight.SemiBold, color = AppColors.RedText, modifier = Modifier.weight(1f))
             if (onRetry != null) TammiOutlinedButton("Thử lại", onRetry, compact = true, contentColor = AppColors.Red, borderColor = AppColors.Red.copy(alpha = 0.34f))
         }
     }

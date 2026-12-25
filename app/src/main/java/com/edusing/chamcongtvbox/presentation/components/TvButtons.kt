@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.LiquidGlassTier
 import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
+import com.edusing.chamcongtvbox.presentation.theme.TammiType
 import com.edusing.chamcongtvbox.presentation.theme.liquidGlassLayer
 import com.edusing.chamcongtvbox.presentation.theme.stainedLiquidGlass
 import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
@@ -67,6 +69,7 @@ fun TvActionButton(
 
     Box(
         modifier = modifier
+            .widthIn(min = if (compact) 112.dp else 128.dp)
             .height(if (compact) 40.dp else TammiSpacing.touchMin)
             .alpha(if (enabled) 1f else 0.56f)
             .then(surfaceMod)
@@ -81,7 +84,7 @@ fun TvActionButton(
             text = text,
             color = if (enabled) contentColor else AppColors.Muted,
             fontWeight = FontWeight.Bold,
-            fontSize = if (compact) 13.sp else 14.sp,
+            fontSize = TammiType.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -126,6 +129,7 @@ fun TammiOutlinedButton(
 
     Box(
         modifier = modifier
+            .widthIn(min = if (compact) 112.dp else 128.dp)
             .height(if (compact) 40.dp else TammiSpacing.touchMin)
             .alpha(if (enabled) 1f else 0.56f)
             .then(glassMod)
@@ -140,7 +144,7 @@ fun TammiOutlinedButton(
             text = text,
             color = effectiveTextColor,
             fontWeight = FontWeight.Bold,
-            fontSize = if (compact) 13.sp else 14.sp,
+            fontSize = TammiType.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -174,6 +178,7 @@ fun LiquidGlassChip(
 
     Box(
         modifier = modifier
+            .widthIn(min = 96.dp)
             .height(36.dp)
             .alpha(if (enabled) 1f else 0.55f)
             .then(surfaceMod)
@@ -188,7 +193,7 @@ fun LiquidGlassChip(
             text = label,
             color = if (selected) Color.White else AppColors.readableAccent(unselectedLabelColor),
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            fontSize = 13.sp,
+            fontSize = TammiType.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

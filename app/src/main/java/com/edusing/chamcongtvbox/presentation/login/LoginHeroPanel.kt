@@ -71,9 +71,11 @@ internal fun LoginHeroPanel(
                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.Primary))
                 Text(
                     text = "Trình tự cài đặt lần đầu (Làm lần lượt 1 → 4)",
-                    fontSize = 15.5.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     color = AppColors.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -125,7 +127,7 @@ internal fun LoginHeroPanel(
             val lanPart = if (webConsoleUrl.isNotBlank()) " • LAN ${webConsoleUrl.removePrefix("http://")}" else ""
             Text(
                 text = "$idPart$pairPart$cmisPart$lanPart",
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.PrimaryText,
@@ -176,7 +178,7 @@ private fun SetupStepRow(
         ) {
             Text(
                 text = stepNumber,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Black,
                 color = badgeFg,
             )
@@ -185,7 +187,7 @@ private fun SetupStepRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 12.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (urgent) AppColors.RedText else AppColors.Text,
                 maxLines = 1,
@@ -193,7 +195,7 @@ private fun SetupStepRow(
             )
             Text(
                 text = subtitle,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = AppColors.TextSecondary,
                 maxLines = 1,

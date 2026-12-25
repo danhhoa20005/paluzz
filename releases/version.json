@@ -1,7 +1,7 @@
 {
-  "versionCode": 30307,
-  "versionName": "3.3.7",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.7/ChamCong_DiemDanh_v3.3.7.apk",
-  "sha256": "749f9f67b3c3d929621873a0383b3105c491275a939e91a3d2032bfcac6b086c",
-  "notes": "PM Chấm công v3.3.7: Chuẩn hóa kích thước đồng nhất theo Google Material Design 3 — TammiRadii 12dp/8dp/6dp, lưới 4dp/8dp, khóa chiều cao TvActionButton & TammiOutlinedButton bằng nhau (48dp/40dp), chip 28dp; cổng Web :8080 đồng bộ 100% nút/ô lọc/thanh tab 36px, chip 24px và lưới thẻ cao bằng nhau 100%; đồng bộ CMIS Web Tổng v5.7.3."
+  "versionCode": 30308,
+  "versionName": "3.3.8",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.8/ChamCong_DiemDanh_v3.3.8.apk",
+  "sha256": "f4fe9eaac71ccab24e2a6a173aa3eb6e9abc315de430414582c3b01285b13c16",
+  "notes": "PM Chấm công v3.3.8: Chuẩn hóa thang chữ Google Material Design 3 từ nhỏ tới to (TammiType 11 -> 12 -> 14 -> 16 -> 22 -> 28sp/px), cố định kích thước thẻ & nút (không co theo chữ, 1 dòng chống xuống dòng) — 3 nút Topbar cố định 116x36px sắp đúng thứ tự ưu tiên, 4 ô chỉ số 64px và 5 Tab chia đều 5 cột bằng nhau; đồng bộ CMIS Web Tổng v5.7.4."
 }

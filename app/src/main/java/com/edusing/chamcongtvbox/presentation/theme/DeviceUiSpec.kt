@@ -62,13 +62,10 @@ data class DeviceUiSpec(
     }
     val cardSpacing: Dp get() = 12.dp
     val sectionTitleSize: TextUnit get() = when {
-        isTvDevice -> 18.sp
+        isTvDevice -> 22.sp
         else -> 16.sp
     }
-    val bodyTextSize: TextUnit get() = when {
-        isTvDevice -> 14.sp
-        else -> 13.sp
-    }
+    val bodyTextSize: TextUnit get() = 14.sp
 }
 
 /** Nhận diện chính xác cả Android TV chuẩn Leanback lẫn TV Box AOSP phổ thông không màn hình cảm ứng. */

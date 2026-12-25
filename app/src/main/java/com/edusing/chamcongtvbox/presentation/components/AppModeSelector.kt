@@ -77,8 +77,8 @@ fun TammiModeSwitcherCard(
 
     TammiGlassPanel(modifier = modifier.fillMaxWidth(), padding = PaddingValues(TammiSpacing.md)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Chế độ hệ thống", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.Text)
-            Text(domainShort, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
+            Text("Chế độ hệ thống", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.Text, maxLines = 1)
+            Text(domainShort, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.PrimaryText, maxLines = 1)
         }
         Spacer(Modifier.height(TammiSpacing.sm))
 
@@ -116,7 +116,7 @@ fun TammiModeSwitcherCard(
                     ) {
                         Text(
                             text = mode.compactTabLabel(),
-                            fontSize = 12.5.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (selected) Color.White else AppColors.TextSecondary,
                             maxLines = 1,
@@ -174,9 +174,9 @@ fun AppModePickerDialog(
             tier = LiquidGlassTier.CHROME,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                Text("Chuyển chế độ", fontWeight = FontWeight.Black, fontSize = 18.sp, color = AppColors.Text)
+                Text("Chuyển chế độ", fontWeight = FontWeight.Black, fontSize = 22.sp, color = AppColors.Text)
                 if (isRunning) {
-                    Text("Phiên chấm công hiện tại sẽ tạm dừng khi đổi chế độ.", fontSize = 12.5.sp, color = AppColors.AmberText, fontWeight = FontWeight.SemiBold)
+                    Text("Phiên chấm công hiện tại sẽ tạm dừng khi đổi chế độ.", fontSize = 12.sp, color = AppColors.AmberText, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(TammiSpacing.xs))
                 AppMode.entries.forEach { mode ->

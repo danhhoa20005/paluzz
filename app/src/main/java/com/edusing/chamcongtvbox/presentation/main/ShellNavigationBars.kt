@@ -102,7 +102,7 @@ internal fun PhoneBottomNavigationBar(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.5.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isSel) Color.White else AppColors.TextSecondary,
                             maxLines = 1,
@@ -164,7 +164,7 @@ internal fun TvSideNavigationRail(
                         color = Color(0xFFF8FAFC),
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         maxLines = 1,
                     )
                 }
@@ -181,27 +181,27 @@ internal fun TvSideNavigationRail(
                         text = "PM CHẤM CÔNG",
                         color = Color(0xFF1E3A8A),
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         maxLines = 1,
                     )
                 }
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = "Phiên bản v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME}",
                 color = AppColors.Muted,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = state.orgName.uppercase().ifBlank { state.activeMode.shortLabel.uppercase() },
                 color = AppColors.Text,
                 fontWeight = FontWeight.Black,
-                fontSize = if (ui.isTvDevice) 14.5.sp else 13.5.sp,
-                lineHeight = 18.sp,
-                maxLines = 2,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(TammiSpacing.sm))
@@ -238,7 +238,7 @@ internal fun TvSideNavigationRail(
                         ) {
                             Text(
                                 text = label,
-                                fontSize = if (ui.isTvDevice) 14.5.sp else 13.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isSel) Color.White else AppColors.Text,
                                 maxLines = 1,
