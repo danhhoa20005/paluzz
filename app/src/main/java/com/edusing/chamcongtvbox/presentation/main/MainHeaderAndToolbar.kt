@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.edusing.chamcongtvbox.domain.repository.InternetStatus
+import com.edusing.chamcongtvbox.presentation.components.SystemInstallStatusStrip
 import com.edusing.chamcongtvbox.presentation.components.TammiBadgeTone
 import com.edusing.chamcongtvbox.presentation.components.TammiModeBadgeButton
 import com.edusing.chamcongtvbox.presentation.components.TammiOutlinedButton
@@ -84,14 +85,19 @@ fun MainTopAppBar(
                 TammiModeBadgeButton(activeMode = state.activeMode, onClick = onModeClick)
             }
             Spacer(Modifier.width(TammiSpacing.sm))
+            val topCtx = LocalContext.current
             val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
-            if (!a11yOn) {
-                TammiStatusPill(
-                    label = "Trợ năng: CHƯA BẬT",
-                    tone = TammiBadgeTone.DANGER,
-                )
-                Spacer(Modifier.width(TammiSpacing.xs))
+            val homeOsOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.defaultHomeLauncherFlow.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(topCtx)
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(topCtx)
             }
+            val donePillars = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
+            TammiStatusPill(
+                label = if (a11yOn && homeOsOn) "Hệ thống 2/2: ĐÃ CÀI" else "CHƯA CÀI ĐỦ ($donePillars/2)",
+                tone = if (a11yOn && homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+            )
+            Spacer(Modifier.width(TammiSpacing.xs))
             TammiStatusPill("${state.connectedCount}/${state.totalDeviceCount}", tone = if (state.connectedCount > 0) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL)
             if (!state.isRunning) {
                 Spacer(Modifier.width(TammiSpacing.sm))
@@ -190,6 +196,7 @@ internal fun GatewayHeroPanel(
                             TammiStatusPill(vis.badgeLabel, tone = vis.badgeTone)
                         }
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = if (ui.isTvDevice) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        SystemInstallStatusStrip(showSummary = true)
                     }
                     TvActionButton(ctaText, ctaBgColor, ctaAction, enabled = ctaEnabled)
                     TammiOutlinedButton("Kiosk", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
@@ -203,6 +210,7 @@ internal fun GatewayHeroPanel(
                             TammiStatusPill(vis.badgeLabel, tone = vis.badgeTone)
                         }
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        SystemInstallStatusStrip(showSummary = false)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         TvActionButton(ctaText, ctaBgColor, ctaAction, Modifier.weight(1f), enabled = ctaEnabled)

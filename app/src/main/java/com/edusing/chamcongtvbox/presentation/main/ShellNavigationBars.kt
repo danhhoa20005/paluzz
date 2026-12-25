@@ -250,22 +250,46 @@ internal fun TvSideNavigationRail(
             Column(verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                 val navContext = androidx.compose.ui.platform.LocalContext.current
                 val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsState()
-                if (!a11yOn) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable {
-                                val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(navContext)
-                                android.widget.Toast.makeText(navContext, msg, android.widget.Toast.LENGTH_LONG).show()
-                            },
-                    ) {
-                        TammiStatusPill(
-                            label = "Trợ năng: CHƯA BẬT",
-                            modifier = Modifier.fillMaxWidth(),
-                            tone = TammiBadgeTone.DANGER,
-                        )
-                    }
+                val homeOsOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.defaultHomeLauncherFlow.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(navContext)
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(navContext)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable {
+                            val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(navContext)
+                            android.widget.Toast.makeText(navContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(navContext)
+                        },
+                ) {
+                    TammiStatusPill(
+                        label = if (a11yOn) "Trợ năng: ĐÃ CÀI" else "Trợ năng: CHƯA CÀI",
+                        modifier = Modifier.fillMaxWidth(),
+                        tone = if (a11yOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable {
+                            val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                                context = navContext,
+                                enabled = true,
+                                allowInteractivePrompt = true,
+                            )
+                            android.widget.Toast.makeText(navContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(navContext)
+                        },
+                ) {
+                    TammiStatusPill(
+                        label = if (homeOsOn) "Hệ điều hành TV: ĐÃ CÀI" else "Hệ điều hành TV: CHƯA CÀI",
+                        modifier = Modifier.fillMaxWidth(),
+                        tone = if (homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                    )
                 }
                 val (netLabel, netTone) = when (state.internetStatus) {
                     InternetStatus.ONLINE -> "Mạng OK" to TammiBadgeTone.SUCCESS

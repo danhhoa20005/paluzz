@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edusing.chamcongtvbox.domain.model.EventSeverity
 import com.edusing.chamcongtvbox.domain.model.LiveEventEntry
 import com.edusing.chamcongtvbox.domain.repository.InternetStatus
@@ -114,6 +115,18 @@ fun Kiosk24x7Overlay(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val kioskCtx = androidx.compose.ui.platform.LocalContext.current
+                val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
+                val homeOsOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.defaultHomeLauncherFlow.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(kioskCtx)
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(kioskCtx)
+                }
+                val donePillars = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
+                TammiStatusPill(
+                    label = if (a11yOn && homeOsOn) "Hệ thống 2/2: Đã cài" else "Chưa cài đủ ($donePillars/2)",
+                    tone = if (a11yOn && homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                )
                 val (netLabel, netTone) = when (internetStatus) {
                     InternetStatus.ONLINE -> "Internet OK" to TammiBadgeTone.SUCCESS
                     InternetStatus.OFFLINE -> "Mất mạng" to TammiBadgeTone.DANGER

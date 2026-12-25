@@ -241,6 +241,8 @@ class MainActivity : ComponentActivity() {
     private fun refreshStartupPermissions() {
         val prevBlocked = permissionsState.value?.allMandatoryGranted == false
         com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(this)
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(this)
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(this)
         val next = StartupPermissionsHelper.evaluate(this)
         permissionsState.value = next
         if (prevBlocked && next.allMandatoryGranted) {

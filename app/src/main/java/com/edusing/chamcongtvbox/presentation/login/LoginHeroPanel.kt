@@ -48,7 +48,15 @@ internal fun LoginHeroPanel(
     webConsoleUrl: String = "",
     modifier: Modifier = Modifier,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
+    val homeOsOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.defaultHomeLauncherFlow.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context)
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(context)
+    }
+    val twoPillarsInstalled = a11yOn && homeOsOn
+    val installedCount = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
     val localShortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsStateWithLifecycle()
     val effShortId = shortId.ifBlank { localShortId }
     val allInfoComplete = missingFields.isEmpty()
@@ -71,10 +79,14 @@ internal fun LoginHeroPanel(
 
             SetupStepRow(
                 stepNumber = "1",
-                done = a11yOn,
-                urgent = !a11yOn,
-                title = if (a11yOn) "Bước 1: Trợ năng TV Box đã bật" else "Bước 1: Bật Trợ năng TV Box (Bắt buộc)",
-                subtitle = if (a11yOn) "Đã sẵn sàng tự cập nhật ngầm & điều khiển từ xa" else "Bấm nút bật 1 bước để mở khóa ngay",
+                done = twoPillarsInstalled,
+                urgent = !twoPillarsInstalled,
+                title = if (twoPillarsInstalled) {
+                    "Bước 1: ĐÃ CÀI ĐỦ 2/2 (Trợ năng & Hệ điều hành TV)"
+                } else {
+                    "Bước 1: CHƯA CÀI ĐỦ ($installedCount/2 yêu cầu hệ thống bắt buộc)"
+                },
+                subtitle = "Trợ năng: ${if (a11yOn) "Đã cài" else "CHƯA CÀI"} • Hệ điều hành TV: ${if (homeOsOn) "Đã cài" else "CHƯA CÀI"}",
             )
 
             SetupStepRow(
@@ -99,7 +111,7 @@ internal fun LoginHeroPanel(
 
             SetupStepRow(
                 stepNumber = "4",
-                done = a11yOn && allInfoComplete,
+                done = twoPillarsInstalled && allInfoComplete,
                 urgent = false,
                 title = "Bước 4: Bấm Hoàn tất để bắt đầu",
                 subtitle = "Ứng dụng sẽ tự dò máy quét trong mạng LAN & trực 24/7",

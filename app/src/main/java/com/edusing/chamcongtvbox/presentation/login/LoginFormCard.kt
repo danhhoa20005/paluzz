@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edusing.chamcongtvbox.presentation.components.SystemInstallStatusStrip
 import com.edusing.chamcongtvbox.presentation.components.TammiBadgeTone
 import com.edusing.chamcongtvbox.presentation.components.TammiErrorStateCard
 import com.edusing.chamcongtvbox.presentation.components.TammiGlassPanel
@@ -66,6 +67,11 @@ internal fun LoginFormCard(
         modifier = modifier,
         padding = PaddingValues(if (isCompact) TammiSpacing.lg else 20.dp),
     ) {
+        SystemInstallStatusStrip(
+            showSummary = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(TammiSpacing.sm))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
             Column(modifier = Modifier.weight(1f)) {

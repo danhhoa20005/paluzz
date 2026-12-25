@@ -81,6 +81,9 @@ object SystemRebootAndBootBridge {
     private val _accessibilityEnabledFlow = MutableStateFlow(false)
     val accessibilityEnabledFlow: StateFlow<Boolean> = _accessibilityEnabledFlow.asStateFlow()
 
+    private val _defaultHomeLauncherFlow = MutableStateFlow(false)
+    val defaultHomeLauncherFlow: StateFlow<Boolean> = _defaultHomeLauncherFlow.asStateFlow()
+
     private val _rootStatusFlow = MutableStateFlow(RootStatusSnapshot())
     val rootStatusFlow: StateFlow<RootStatusSnapshot> = _rootStatusFlow.asStateFlow()
 
@@ -101,6 +104,12 @@ object SystemRebootAndBootBridge {
         val enabled = TvRemoteAccessibilityService.isEnabled(context.applicationContext)
         _accessibilityEnabledFlow.value = enabled
         return enabled
+    }
+
+    fun refreshDefaultHomeLauncherState(context: Context): Boolean {
+        val isHome = TvAutoBootHelper.isDefaultHomeLauncher(context.applicationContext)
+        _defaultHomeLauncherFlow.value = isHome
+        return isHome
     }
 
     fun canResolveAccessibilitySettings(context: Context): Boolean = runCatching {
@@ -797,6 +806,7 @@ object SystemRebootAndBootBridge {
                     }
                 }
             }
+            refreshDefaultHomeLauncherState(appCtx)
             return true to (if (enabled) "Đã khóa ứng dụng làm Giao diện Hệ thống TV Box (Device Owner) — mở lại máy sẽ vào thẳng App." else "Đã trả lại Màn hình chính mặc định Android TV.")
         }
 
@@ -808,6 +818,7 @@ object SystemRebootAndBootBridge {
             }
             AndroidApkInstaller.runRootShellCommand(script, timeoutSec = 6L)
             tryEnableSelfAccessibilityViaSecureSettings(appCtx)
+            refreshDefaultHomeLauncherState(appCtx)
             return true to (if (enabled) "Đã đặt App thay thế Giao diện Hệ thống TV Box (Root) — mở lại máy sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
         }
 
@@ -823,17 +834,22 @@ object SystemRebootAndBootBridge {
                 allowInteractivePrompt = false,
             )
             if (adbOk && (!enabled || TvAutoBootHelper.isDefaultHomeLauncher(appCtx))) {
+                refreshDefaultHomeLauncherState(appCtx)
                 return true to (if (enabled) "Đã đặt App thay thế Giao diện Hệ thống TV Box qua Cầu nối ADB — mở lại máy sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
             }
         }
 
         if (enabled && TvAutoBootHelper.isDefaultHomeLauncher(appCtx)) {
+            refreshDefaultHomeLauncherState(appCtx)
             return true to "Ứng dụng đã là Giao diện Hệ thống (Màn hình chính mặc định) của TV Box!"
         }
 
         if (enabled && allowInteractivePrompt) {
-            return TvAutoBootHelper.enableTvHomeLauncherAndPrompt(appCtx)
+            val res = TvAutoBootHelper.enableTvHomeLauncherAndPrompt(appCtx)
+            refreshDefaultHomeLauncherState(appCtx)
+            return res
         }
+        refreshDefaultHomeLauncherState(appCtx)
         return true to (if (enabled) "Đã bật cờ ưu tiên Giao diện Hệ thống tự mở thẳng App ngay khi TV Box lên nguồn." else "Đã tắt chế độ Giao diện Hệ thống TV Box.")
     }
 

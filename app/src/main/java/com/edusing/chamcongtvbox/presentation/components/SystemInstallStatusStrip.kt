@@ -1,0 +1,88 @@
+package com.edusing.chamcongtvbox.presentation.components
+
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge
+
+/**
+ * Thanh hiển thị trực tiếp trạng thái **ĐÃ CÀI / CHƯA CÀI** của 2 trụ cột hệ thống bắt buộc:
+ * 1. **Trợ năng TV Box**
+ * 2. **Hệ điều hành TV (Thay thế Giao diện Hệ thống / Vào thẳng App)**
+ * Dùng đồng nhất trên cả Giao diện Đăng nhập và Bên trong Giao diện làm việc.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SystemInstallStatusStrip(
+    showSummary: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val a11yOn by SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
+    val homeOsOn by SystemRebootAndBootBridge.defaultHomeLauncherFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        SystemRebootAndBootBridge.refreshAccessibilityState(context)
+        SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(context)
+    }
+
+    val doneCount = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
+    val allInstalled = a11yOn && homeOsOn
+
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (showSummary) {
+            TammiStatusPill(
+                label = if (allInstalled) "Hệ thống: ĐÃ CÀI ĐỦ 2/2" else "Hệ thống: CHƯA CÀI ĐỦ ($doneCount/2)",
+                tone = if (allInstalled) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable {
+                    val (_, msg) = SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(context)
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    SystemRebootAndBootBridge.refreshAccessibilityState(context)
+                },
+        ) {
+            TammiStatusPill(
+                label = if (a11yOn) "Trợ năng: ĐÃ CÀI" else "Trợ năng: CHƯA CÀI",
+                tone = if (a11yOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable {
+                    val (_, msg) = SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                        context = context,
+                        enabled = true,
+                        allowInteractivePrompt = true,
+                    )
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(context)
+                },
+        ) {
+            TammiStatusPill(
+                label = if (homeOsOn) "Hệ điều hành TV: ĐÃ CÀI" else "Hệ điều hành TV: CHƯA CÀI",
+                tone = if (homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+            )
+        }
+    }
+}

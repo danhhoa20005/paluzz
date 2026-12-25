@@ -1,7 +1,7 @@
 {
-  "versionCode": 30300,
-  "versionName": "3.3.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.0/ChamCong_DiemDanh_v3.3.0.apk",
-  "sha256": "8291000d88eb9d4b60b3e6893ceb8cfee7f9ea1924d7e387826a38082fb5df5e",
-  "notes": "PM Chấm công v3.3.0: Áp dụng 2 Yêu cầu Bắt buộc để cài hoàn thành hệ thống — (1) Bật Trợ năng TV Box + (2) Đặt App thay thế Giao diện Hệ thống (Màn hình chính mặc định qua RoleManager.ROLE_HOME / Device Owner / Root / ADB) để khi mở lại máy vào thẳng App trong 0 giây; các quyền nền 24/7 tự động xin gọn kèm theo; đồng bộ telemetry Home OS về CMIS Web Tổng v5.5.0."
+  "versionCode": 30301,
+  "versionName": "3.3.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.1/ChamCong_DiemDanh_v3.3.1.apk",
+  "sha256": "6071fec9a00d33e120300c2e54e1d4cc6c7cc82e0cbd048ed76e86e6c6b679cf",
+  "notes": "PM Chấm công v3.3.1: Hiển thị trực tiếp trạng thái ĐÃ CÀI / CHƯA CÀI của 2 yêu cầu hệ thống bắt buộc (1. Trợ năng TV Box & 2. Hệ điều hành TV / Thay thế Giao diện Hệ thống vào thẳng App) ngay trên Giao diện Đăng nhập, Bên trong Giao diện làm việc (Thanh điều hướng, Bảng Trạm trực, Kiosk 24/7) và Cổng Localhost :8080; đồng bộ CMIS Web Tổng v5.5.1."
 }
