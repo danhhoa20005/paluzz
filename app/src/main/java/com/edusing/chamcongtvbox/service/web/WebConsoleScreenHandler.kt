@@ -107,11 +107,19 @@ internal class AndroidRemoteScreenGateway(
         }
         "set_system_home_on" -> {
             controller.wakeScreen()
-            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(context, enabled = true)
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                context,
+                enabled = true,
+                allowInteractivePrompt = true,
+            )
         }
         "set_system_home_off" -> {
             controller.wakeScreen()
-            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(context, enabled = false)
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                context,
+                enabled = false,
+                allowInteractivePrompt = false,
+            )
         }
         else -> false to "Lệnh hệ thống không hợp lệ"
     }

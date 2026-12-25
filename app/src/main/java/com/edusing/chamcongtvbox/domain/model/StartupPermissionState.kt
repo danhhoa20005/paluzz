@@ -36,8 +36,13 @@ data class StartupPermissionsSnapshot(
     val items: List<StartupPermissionItem>,
 ) {
     val mandatoryItems: List<StartupPermissionItem> get() = items.filter { it.required }
+    val companionItems: List<StartupPermissionItem> get() = items.filter { !it.required }
     val grantedMandatoryCount: Int get() = mandatoryItems.count { it.granted }
     val totalMandatoryCount: Int get() = mandatoryItems.size
     val nextPending: StartupPermissionItem? get() = mandatoryItems.firstOrNull { !it.granted }
     val allMandatoryGranted: Boolean get() = mandatoryItems.all { it.granted }
+    val isAccessibilityGranted: Boolean
+        get() = mandatoryItems.firstOrNull { it.type == StartupPermissionType.REMOTE_ACCESSIBILITY }?.granted != false
+    val isSystemHomeOsGranted: Boolean
+        get() = items.firstOrNull { it.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT }?.granted ?: isDefaultHomeLauncher
 }

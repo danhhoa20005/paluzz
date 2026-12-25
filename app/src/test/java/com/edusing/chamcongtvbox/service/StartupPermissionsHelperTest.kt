@@ -8,14 +8,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Kiểm thử cổng cấp quyền bắt buộc lúc mở ứng dụng theo từng đời Android (7–15) & thiết bị TV Box / Điện thoại. */
+/** Kiểm thử cổng 2 Trụ cột Hệ thống Bắt buộc v3.3.0: (1) Trợ năng TV Box + (2) Thay thế Giao diện Hệ thống (Home OS). */
 class StartupPermissionsHelperTest {
 
     @Test
-    fun android14Phone_missingAnyPermission_blocksEntryAndPrioritizesAutoLaunchFirst() {
+    fun android15TvBox_missingBothPillars_blocksAndPrioritizesAccessibilityFirst() {
         val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-            isTvDevice = false,
+            sdkInt = 35,
+            isTvDevice = true,
             canAutoBoot = false,
             isDefaultHomeLauncher = false,
             canResolveOverlay = true,
@@ -25,142 +25,25 @@ class StartupPermissionsHelperTest {
             notifGranted = false,
             installGranted = false,
             canResolveInstall = true,
-        )
-        assertFalse(snap.allMandatoryGranted)
-        assertEquals(4, snap.totalMandatoryCount)
-        assertEquals(0, snap.grantedMandatoryCount)
-        assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, snap.nextPending?.type)
-    }
-
-    @Test
-    fun android14_autoLaunchGrantedThenBatteryPending_advancesSequentially() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-            isTvDevice = true,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = true,
-            canResolveOverlay = false,
-            canResolveHome = true,
-            ignoringBattery = false,
-            canResolveBattery = true,
-            notifGranted = true,
-            installGranted = true,
-            canResolveInstall = true,
-        )
-        assertFalse(snap.allMandatoryGranted)
-        assertEquals(3, snap.grantedMandatoryCount)
-        assertEquals(4, snap.totalMandatoryCount)
-        assertEquals(StartupPermissionType.BATTERY_UNRESTRICTED, snap.nextPending?.type)
-    }
-
-    @Test
-    fun android14_allMandatoryGranted_unlocksAppImmediately() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-            isTvDevice = false,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = true,
-            ignoringBattery = true,
-            canResolveBattery = true,
-            notifGranted = true,
-            installGranted = true,
-            canResolveInstall = true,
-        )
-        assertTrue(snap.allMandatoryGranted)
-        assertNull(snap.nextPending)
-        assertEquals(4, snap.grantedMandatoryCount)
-    }
-
-    @Test
-    fun android11TvBox_noNotificationRuntimePermissionRequired() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.R,
-            isTvDevice = true,
-            canAutoBoot = false,
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = true,
-            ignoringBattery = true,
-            canResolveBattery = true,
-            notifGranted = true,
-            installGranted = true,
-            canResolveInstall = true,
-        )
-        assertFalse(snap.allMandatoryGranted)
-        assertEquals(3, snap.totalMandatoryCount)
-        assertEquals(2, snap.grantedMandatoryCount)
-        assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, snap.nextPending?.type)
-    }
-
-    @Test
-    fun android9TvBox_autoLaunchAlreadySupportedNatively_requiresBatteryAndOtaOnly() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.P,
-            isTvDevice = true,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = true,
-            ignoringBattery = false,
-            canResolveBattery = true,
-            notifGranted = true,
-            installGranted = false,
-            canResolveInstall = true,
-        )
-        assertFalse(snap.allMandatoryGranted)
-        assertEquals(2, snap.totalMandatoryCount)
-        assertEquals(StartupPermissionType.BATTERY_UNRESTRICTED, snap.nextPending?.type)
-    }
-
-    @Test
-    fun strippedTvRomWithoutBatteryOrInstallActivities_neverSoftLocksDevice() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.R,
-            isTvDevice = true,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = true,
-            canResolveOverlay = false,
-            canResolveHome = true,
-            ignoringBattery = false,
-            canResolveBattery = false,
-            notifGranted = true,
-            installGranted = false,
-            canResolveInstall = false,
-        )
-        assertTrue(snap.allMandatoryGranted)
-        assertEquals(1, snap.totalMandatoryCount)
-        assertEquals(1, snap.grantedMandatoryCount)
-    }
-
-    @Test
-    fun android12TvBox_accessibilityAndFullPermissionsAreStrictlyMandatoryFirst() {
-        val blocked = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.S,
-            isTvDevice = true,
-            canAutoBoot = false,
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = true,
-            ignoringBattery = false,
-            canResolveBattery = true,
-            notifGranted = true,
-            installGranted = false,
-            canResolveInstall = true,
             a11yGranted = false,
             canResolveA11y = true,
         )
-        assertFalse(blocked.allMandatoryGranted)
-        assertEquals(4, blocked.totalMandatoryCount)
-        assertEquals(0, blocked.grantedMandatoryCount)
-        assertEquals(StartupPermissionType.REMOTE_ACCESSIBILITY, blocked.nextPending?.type)
+        assertFalse(snap.allMandatoryGranted)
+        assertEquals(2, snap.totalMandatoryCount)
+        assertEquals(3, snap.companionItems.size)
+        assertEquals(0, snap.grantedMandatoryCount)
+        assertFalse(snap.isAccessibilityGranted)
+        assertFalse(snap.isSystemHomeOsGranted)
+        assertEquals(StartupPermissionType.REMOTE_ACCESSIBILITY, snap.nextPending?.type)
+    }
 
-        val unlocked = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.S,
+    @Test
+    fun android15TvBox_overlayGrantedButNotDefaultHomeOs_stillBlocksAtSystemHomePillar() {
+        val snap = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = 35,
             isTvDevice = true,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = true,
+            canAutoBoot = true, // Overlay đã cấp nhưng CHƯA đặt làm Giao diện Hệ thống (Màn hình chính mặc định)
+            isDefaultHomeLauncher = false,
             canResolveOverlay = true,
             canResolveHome = true,
             ignoringBattery = true,
@@ -171,8 +54,100 @@ class StartupPermissionsHelperTest {
             a11yGranted = true,
             canResolveA11y = true,
         )
-        assertTrue(unlocked.allMandatoryGranted)
-        assertNull(unlocked.nextPending)
-        assertEquals(4, unlocked.grantedMandatoryCount)
+        assertFalse(snap.allMandatoryGranted)
+        assertEquals(2, snap.totalMandatoryCount)
+        assertEquals(1, snap.grantedMandatoryCount)
+        assertTrue(snap.isAccessibilityGranted)
+        assertFalse(snap.isSystemHomeOsGranted)
+        assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, snap.nextPending?.type)
+    }
+
+    @Test
+    fun android15TvBox_bothPillarsGranted_unlocksImmediatelyWhileCompanionPermissionsRemainNonBlocking() {
+        val snap = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = 35,
+            isTvDevice = true,
+            canAutoBoot = true,
+            isDefaultHomeLauncher = true,
+            canResolveOverlay = true,
+            canResolveHome = true,
+            ignoringBattery = false,
+            canResolveBattery = true,
+            notifGranted = false,
+            installGranted = false,
+            canResolveInstall = true,
+            a11yGranted = true,
+            canResolveA11y = true,
+        )
+        assertTrue(snap.allMandatoryGranted)
+        assertNull(snap.nextPending)
+        assertEquals(2, snap.totalMandatoryCount)
+        assertEquals(2, snap.grantedMandatoryCount)
+        assertTrue(snap.isAccessibilityGranted)
+        assertTrue(snap.isSystemHomeOsGranted)
+        assertEquals(3, snap.companionItems.size)
+        assertTrue(snap.companionItems.none { it.required })
+    }
+
+    @Test
+    fun lockedLauncherTvRomWithoutHomeSettings_fallsBackSafelyToAutoBootOverlay() {
+        val blockedOverlay = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            isTvDevice = true,
+            canAutoBoot = false,
+            isDefaultHomeLauncher = false,
+            canResolveOverlay = true,
+            canResolveHome = false,
+            ignoringBattery = false,
+            canResolveBattery = false,
+            notifGranted = true,
+            installGranted = false,
+            canResolveInstall = false,
+            a11yGranted = true,
+            canResolveA11y = true,
+        )
+        assertFalse(blockedOverlay.allMandatoryGranted)
+        assertEquals(2, blockedOverlay.totalMandatoryCount)
+        assertEquals(1, blockedOverlay.grantedMandatoryCount)
+        assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, blockedOverlay.nextPending?.type)
+
+        val unlockedOverlay = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            isTvDevice = true,
+            canAutoBoot = true,
+            isDefaultHomeLauncher = false,
+            canResolveOverlay = true,
+            canResolveHome = false,
+            ignoringBattery = false,
+            canResolveBattery = false,
+            notifGranted = true,
+            installGranted = false,
+            canResolveInstall = false,
+            a11yGranted = true,
+            canResolveA11y = true,
+        )
+        assertTrue(unlockedOverlay.allMandatoryGranted)
+        assertNull(unlockedOverlay.nextPending)
+    }
+
+    @Test
+    fun strippedTvRomWithoutAnySettingsActivities_neverSoftLocksDevice() {
+        val snap = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = Build.VERSION_CODES.R,
+            isTvDevice = true,
+            canAutoBoot = false,
+            isDefaultHomeLauncher = false,
+            canResolveOverlay = false,
+            canResolveHome = false,
+            ignoringBattery = false,
+            canResolveBattery = false,
+            notifGranted = true,
+            installGranted = false,
+            canResolveInstall = false,
+            a11yGranted = false,
+            canResolveA11y = false,
+        )
+        assertTrue(snap.allMandatoryGranted)
+        assertEquals(0, snap.totalMandatoryCount)
     }
 }

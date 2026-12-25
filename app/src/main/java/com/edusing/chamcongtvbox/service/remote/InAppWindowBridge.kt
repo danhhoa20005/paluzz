@@ -44,6 +44,9 @@ object InAppWindowBridge {
     private val pendingProjectionPrompt = AtomicBoolean(false)
     private val _projectionPromptTick = MutableStateFlow(0L)
     val projectionPromptTick: StateFlow<Long> = _projectionPromptTick
+    private val pendingHomeRolePrompt = AtomicBoolean(false)
+    private val _homeRolePromptTick = MutableStateFlow(0L)
+    val homeRolePromptTick: StateFlow<Long> = _homeRolePromptTick
     @Volatile
     var lastInteractedNormPoint: Pair<Float, Float>? = null
         private set
@@ -52,6 +55,8 @@ object InAppWindowBridge {
     fun detachActivity(activity: ComponentActivity) { if (activityRef?.get() === activity) activityRef = null }
     fun requestMediaProjectionPrompt() { pendingProjectionPrompt.set(true); _projectionPromptTick.value = SystemClock.uptimeMillis() }
     fun consumePendingProjectionPrompt(): Boolean = pendingProjectionPrompt.getAndSet(false)
+    fun requestHomeRolePrompt() { pendingHomeRolePrompt.set(true); _homeRolePromptTick.value = SystemClock.uptimeMillis() }
+    fun consumePendingHomeRolePrompt(): Boolean = pendingHomeRolePrompt.getAndSet(false)
     fun activeActivity(): ComponentActivity? = activityRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
     fun recordInteractionPoint(nx: Float, ny: Float) { lastInteractedNormPoint = nx to ny }
 

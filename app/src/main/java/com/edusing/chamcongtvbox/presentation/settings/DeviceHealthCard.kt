@@ -89,21 +89,22 @@ internal fun DeviceHealthCard(
     }
 
     val permSnap = remember(health, liveAccEnabled, fullUnlocked) { StartupPermissionsHelper.evaluate(context) }
-    val allReady = permSnap.allMandatoryGranted && health.ignoringBatteryOptimizations && health.canAutoOpenUiOnBoot && fullUnlocked && liveAccEnabled
+    val homeOsActive = permSnap.isDefaultHomeLauncher || health.isDefaultHomeLauncher
+    val allReady = permSnap.allMandatoryGranted && liveAccEnabled && homeOsActive
     var showSystemDetails by remember { mutableStateOf(false) }
     var confirmHardwareReboot by remember { mutableStateOf(false) }
 
     TammiGlassPanel(
         modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(TammiSpacing.lg),
-        borderColor = if (!liveAccEnabled) AppColors.Red.copy(alpha = 0.72f) else null,
+        borderColor = if (!liveAccEnabled || !homeOsActive) AppColors.Red.copy(alpha = 0.72f) else null,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Toàn quyền hệ thống, Trợ năng & 24/7", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
+                    Text("2 Trụ cột Hệ thống (Trợ năng & Giao diện Hệ thống)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.Text)
                     Text(
-                        text = "Đã cấp ${permSnap.grantedMandatoryCount}/${permSnap.totalMandatoryCount} quyền bắt buộc • ${health.networkLabel} • ${health.localIp}" + if (webConsoleUrl.isNotBlank()) " • LAN ${webConsoleUrl.removePrefix("http://")}" else "",
+                        text = "Đã đạt ${permSnap.grantedMandatoryCount}/${permSnap.totalMandatoryCount} yêu cầu bắt buộc • ${health.networkLabel} • ${health.localIp}" + if (webConsoleUrl.isNotBlank()) " • LAN ${webConsoleUrl.removePrefix("http://")}" else "",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         color = AppColors.TextSecondary,
@@ -112,7 +113,7 @@ internal fun DeviceHealthCard(
                     )
                 }
                 TammiStatusPill(
-                    label = if (allReady) "Đủ toàn quyền" else "Thiếu quyền",
+                    label = if (allReady) "Đủ 2/2 trụ cột" else "Thiếu yêu cầu",
                     tone = if (allReady) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
                 )
             }
@@ -162,21 +163,59 @@ internal fun DeviceHealthCard(
                 )
             }
 
-            if (!health.ignoringBatteryOptimizations) {
+            HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("2. Giao diện Hệ thống TV Box (Bắt buộc 2/2)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = AppColors.Text)
+                    Text(
+                        text = if (homeOsActive) {
+                            "Đang làm Hệ điều hành giao diện — Mở lại máy vào thẳng App (0s)"
+                        } else {
+                            "CHƯA ĐẶT — Bắt buộc đặt làm Màn hình chính mặc định để mở lại máy vào thẳng App"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (homeOsActive) AppColors.GreenText else AppColors.Red,
+                    )
+                }
+                TammiStatusPill(
+                    label = if (homeOsActive) "Đã đặt" else "CHƯA ĐẶT",
+                    tone = if (homeOsActive) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                )
+            }
+            if (!homeOsActive) {
                 TvActionButton(
-                    text = "Bỏ giới hạn pin để chạy nền 24/7",
-                    containerColor = AppColors.Primary,
+                    text = "CẢNH BÁO ĐỎ · Đặt làm Giao diện Hệ thống TV ngay (1 bước)",
+                    containerColor = AppColors.Red,
                     compact = true,
-                    onClick = { StartupPermissionsHelper.openBatteryOptimizationSettings(context) },
+                    enabled = !unlockBusy,
+                    onClick = {
+                        val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                            context = context,
+                            enabled = true,
+                            allowInteractivePrompt = true,
+                        )
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                        health = readDeviceHealthInfo(context)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                TammiOutlinedButton(
+                    text = "Mở Cài đặt Hệ thống Android (Wi-Fi / Mạng)",
+                    contentColor = AppColors.Primary,
+                    compact = true,
+                    onClick = { TvAutoBootHelper.openSystemSettings(context) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (!health.canAutoOpenUiOnBoot) {
+
+            if (!health.ignoringBatteryOptimizations) {
                 TammiOutlinedButton(
-                    text = "Cấp quyền tự mở màn hình khi có điện",
+                    text = "Quyền nền 24/7: Bỏ giới hạn pin",
                     contentColor = AppColors.Primary,
                     compact = true,
-                    onClick = { TvAutoBootHelper.openOverlayPermissionSettings(context) },
+                    onClick = { StartupPermissionsHelper.openBatteryOptimizationSettings(context) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

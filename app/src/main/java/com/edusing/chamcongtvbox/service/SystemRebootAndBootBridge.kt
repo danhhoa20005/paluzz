@@ -772,6 +772,8 @@ object SystemRebootAndBootBridge {
         val homeComp = ComponentName(pkg, TV_HOME_ALIAS_CLASS)
         val adminComp = ComponentName(pkg, TvDeviceAdminReceiver::class.java.name)
 
+        TvAutoBootHelper.setAdminExplicitlyDisabledHomeOs(appCtx, disabled = !enabled)
+
         runCatching {
             val state = if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             appCtx.packageManager.setComponentEnabledSetting(homeComp, state, PackageManager.DONT_KILL_APP)
@@ -795,7 +797,7 @@ object SystemRebootAndBootBridge {
                     }
                 }
             }
-            return true to (if (enabled) "Đã khóa ứng dụng làm Màn hình chính hệ thống (Device Owner) — bật nguồn sẽ vào thẳng App." else "Đã trả lại Màn hình chính mặc định Android TV.")
+            return true to (if (enabled) "Đã khóa ứng dụng làm Giao diện Hệ thống TV Box (Device Owner) — mở lại máy sẽ vào thẳng App." else "Đã trả lại Màn hình chính mặc định Android TV.")
         }
 
         if (hasRootSu(allowInteractiveGrant = false)) {
@@ -806,14 +808,33 @@ object SystemRebootAndBootBridge {
             }
             AndroidApkInstaller.runRootShellCommand(script, timeoutSec = 6L)
             tryEnableSelfAccessibilityViaSecureSettings(appCtx)
-            return true to (if (enabled) "Đã đặt App làm Màn hình chính hệ thống TV Box & tắt khóa màn hình — bật nguồn sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
+            return true to (if (enabled) "Đã đặt App thay thế Giao diện Hệ thống TV Box (Root) — mở lại máy sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
+        }
+
+        if (LocalAdbRebootHelper.isPortOpen(timeoutMs = 120)) {
+            val adbCmd = if (enabled) {
+                "pm enable $pkg/$TV_HOME_ALIAS_CLASS >/dev/null 2>&1; (cmd package set-home-activity $pkg/$TV_HOME_ALIAS_CLASS || pm set-home-activity $pkg/$TV_HOME_ALIAS_CLASS) >/dev/null 2>&1"
+            } else {
+                "pm disable $pkg/$TV_HOME_ALIAS_CLASS >/dev/null 2>&1"
+            }
+            val (adbOk, _) = LocalAdbRebootHelper.tryRunShellCommand(
+                context = appCtx,
+                shellCommand = adbCmd,
+                allowInteractivePrompt = false,
+            )
+            if (adbOk && (!enabled || TvAutoBootHelper.isDefaultHomeLauncher(appCtx))) {
+                return true to (if (enabled) "Đã đặt App thay thế Giao diện Hệ thống TV Box qua Cầu nối ADB — mở lại máy sẽ vào thẳng App." else "Đã trả lại Màn hình chính gốc của TV Box.")
+            }
+        }
+
+        if (enabled && TvAutoBootHelper.isDefaultHomeLauncher(appCtx)) {
+            return true to "Ứng dụng đã là Giao diện Hệ thống (Màn hình chính mặc định) của TV Box!"
         }
 
         if (enabled && allowInteractivePrompt) {
-            TvAutoBootHelper.enableTvHomeLauncherAndPrompt(appCtx)
-            return true to "Đã bật Màn hình chính TV Box và mở bảng chọn trên TV."
+            return TvAutoBootHelper.enableTvHomeLauncherAndPrompt(appCtx)
         }
-        return true to (if (enabled) "Đã bật cờ ưu tiên tự mở thẳng App ngay khi TV Box lên nguồn." else "Đã tắt chế độ Màn hình chính TV Box.")
+        return true to (if (enabled) "Đã bật cờ ưu tiên Giao diện Hệ thống tự mở thẳng App ngay khi TV Box lên nguồn." else "Đã tắt chế độ Giao diện Hệ thống TV Box.")
     }
 
     fun prepareSystemBootStraightIntoApp(context: Context, lockSystemHome: Boolean = true) {

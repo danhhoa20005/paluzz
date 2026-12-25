@@ -3,6 +3,7 @@ package com.edusing.chamcongtvbox.service
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,38 +17,44 @@ import com.edusing.chamcongtvbox.domain.model.StartupPermissionItem
 import com.edusing.chamcongtvbox.domain.model.StartupPermissionType
 import com.edusing.chamcongtvbox.domain.model.StartupPermissionsSnapshot
 import com.edusing.chamcongtvbox.presentation.theme.detectIsTvDevice
-import com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService
 import java.util.Locale
 
 /**
- * Bộ kiểm tra & mở trực tiếp từng trang cấp quyền bắt buộc ngay lúc mới vào ứng dụng:
- * 1. Tự động bật ứng dụng khi có điện / khởi động máy (`SYSTEM_ALERT_WINDOW` trên Android 10+ hoặc Màn hình chính TV Box).
- * 2. Bỏ giới hạn pin để dịch vụ chấm công chạy nền 24/7 (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
- * 3. Quyền thông báo chạy nền (`POST_NOTIFICATIONS`, Android 13+ — tự mở Cài đặt nếu đã từng từ chối vĩnh viễn).
- * 4. Quyền cài đặt bản cập nhật tự động OTA (`REQUEST_INSTALL_PACKAGES`, Android 8+).
+ * Cổng kiểm tra **2 Trụ cột Bắt buộc để Cài hoàn thành Hệ thống TV Box (v3.3.0)**:
+ * 1. **Trụ cột 1 (`REMOTE_ACCESSIBILITY`):** Bật Trợ năng TV Box (Điều khiển từ xa, Khởi động lại nguồn & Tự cập nhật OTA).
+ * 2. **Trụ cột 2 (`AUTO_LAUNCH_ON_BOOT` / System Home OS):** Đặt App thay thế Giao diện Hệ thống (Màn hình chính mặc định)
+ *    để khi mở lại máy / mất điện có lại sẽ vào thẳng App ngay lập tức (0 giây).
+ * - Các quyền nền 24/7 (Bỏ giới hạn Pin, Thông báo 24/7, Tự cập nhật OTA) được đánh dấu `required = false` và tự động xin gọn kèm theo.
  */
 object StartupPermissionsHelper {
+
+    private const val COMPANION_PREFS = "paluzz_companion_perms_v330"
+    private const val KEY_AUTO_REQ_NOTIF_DONE = "auto_req_notif_done"
+    private const val KEY_AUTO_REQ_BATTERY_DONE = "auto_req_battery_done"
 
     fun evaluate(context: Context): StartupPermissionsSnapshot {
         val sdk = Build.VERSION.SDK_INT
         val isTv = detectIsTvDevice(context, context.resources.configuration)
-        val isHome = TvAutoBootHelper.isDefaultHomeLauncher(context)
+
+        TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(context)
+
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+        val isDo = runCatching { dpm?.isDeviceOwnerApp(context.packageName) == true }.getOrDefault(false)
+        val isHome = TvAutoBootHelper.isDefaultHomeLauncher(context) || isDo
         val hasOverlay = TvAutoBootHelper.hasOverlayPermission(context)
         val canAutoBoot = TvAutoBootHelper.canAutoLaunchUiOnBootForSdk(sdk, hasOverlay, isHome)
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val ignoringBattery = if (sdk >= Build.VERSION_CODES.M) {
-            runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+            isDo || runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
         } else true
         val notifGranted = if (sdk >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            isDo || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } else true
         val installGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+            isDo || runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
         } else true
         val a11yGranted = SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(context)
         val canResolveA11y = canResolve(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
-        val isDo = runCatching { dpm?.isDeviceOwnerApp(context.packageName) == true }.getOrDefault(false)
         val hasSilentRootOrDo = isDo || SystemRebootAndBootBridge.rootStatusFlow.value.isRooted
 
         return evaluateForCapabilities(
@@ -85,66 +92,71 @@ object StartupPermissionsHelper {
         hasSilentRootOrDeviceOwner: Boolean = true,
     ): StartupPermissionsSnapshot {
         val items = mutableListOf<StartupPermissionItem>()
-        // 0. Trợ năng điều khiển màn hình, khởi động lại nguồn & tự xác nhận cập nhật OTA (ưu tiên số 1 trên TV Box)
+
+        // Trụ cột 1/2: Trợ năng điều khiển màn hình, khởi động lại nguồn & tự xác nhận cập nhật OTA
         if (canResolveA11y) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.REMOTE_ACCESSIBILITY,
                 title = "Trợ năng TV Box (Điều khiển, Nguồn & Tự cập nhật)",
-                description = "Bắt buộc bật 1 bước để điều khiển từ xa, khởi động lại nguồn từ xa và tự xác nhận cập nhật phần mềm 24/7.",
-                actionLabel = "Bật Trợ năng (1 bước)",
+                description = "Yêu cầu bắt buộc 1/2: Bật 1 bước để điều khiển từ xa, khởi động lại nguồn cứng từ xa và tự xác nhận cập nhật phần mềm 24/7.",
+                actionLabel = "Bật Trợ năng TV Box (1 bước)",
                 granted = a11yGranted,
                 required = true,
             )
         }
 
-        // 1. Quyền tự động bật thẳng vào App khi mất điện có lại / khởi động lại máy
-        val autoLaunchRequired = (sdkInt >= Build.VERSION_CODES.Q) && (canResolveOverlay || canResolveHome)
-        items += StartupPermissionItem(
-            type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
-            title = "Tự động vào thẳng App khi khởi động lại",
-            description = if (sdkInt >= Build.VERSION_CODES.Q) {
-                "Bắt buộc bật \"Hiển thị trên ứng dụng khác\" (hoặc đặt làm Màn hình chính TV) để khởi động lại là tự mở thẳng vào App."
-            } else {
-                "Thiết bị Android ${sdkInt} hỗ trợ tự khởi chạy sẵn; có thể đặt thêm làm Màn hình chính TV Box bên dưới."
-            },
-            actionLabel = if (canResolveOverlay) "Cấp quyền tự vào thẳng App" else "Đặt Màn hình chính",
-            granted = canAutoBoot,
-            required = autoLaunchRequired,
-        )
-
-        // 2. Bỏ giới hạn pin để không bị tắt ngầm sau vài phút
-        if (sdkInt >= Build.VERSION_CODES.M) {
+        // Trụ cột 2/2: Thay thế Giao diện Hệ thống (Màn hình chính mặc định TV Box) để mở lại máy vào thẳng App
+        if (canResolveHome) {
             items += StartupPermissionItem(
-                type = StartupPermissionType.BATTERY_UNRESTRICTED,
-                title = "Chạy nền 24/7 (Bỏ giới hạn pin)",
-                description = "Bắt buộc cấp để ngăn Android tự đóng ngầm dịch vụ chấm công khi chạy liên tục cả ngày đêm.",
-                actionLabel = "Bỏ giới hạn pin",
-                granted = ignoringBattery,
-                required = canResolveBattery,
+                type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
+                title = "Thay thế Giao diện Hệ thống (Mở lại máy vào thẳng App)",
+                description = "Yêu cầu bắt buộc 2/2: Chọn \"Chấm công & Điểm danh\" làm Ứng dụng Màn hình chính mặc định (Đặt làm mặc định / Luôn chọn) để khi bật lại nguồn hoặc bấm Home trên điều khiển, TV Box vào thẳng App như Hệ điều hành.",
+                actionLabel = "Đặt làm Giao diện Hệ thống TV (1 bước)",
+                granted = isDefaultHomeLauncher,
+                required = true,
             )
-        }
-
-        // 3. Thông báo trạng thái 24/7 trên Android 13+
-        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+        } else if (sdkInt >= Build.VERSION_CODES.Q && canResolveOverlay) {
             items += StartupPermissionItem(
-                type = StartupPermissionType.NOTIFICATIONS,
-                title = "Thông báo trạng thái trực 24/7",
-                description = "Hiển thị thanh trạng thái dịch vụ đang trực và cảnh báo ngay khi mất mạng / mất máy.",
-                actionLabel = "Cho phép thông báo",
-                granted = notifGranted,
+                type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
+                title = "Tự động vào thẳng App khi khởi động lại",
+                description = "ROM này khóa đổi Launcher: Bật \"Hiển thị trên ứng dụng khác\" để khi khởi động lại máy tự mở thẳng vào App.",
+                actionLabel = "Cấp quyền tự vào thẳng App",
+                granted = canAutoBoot,
                 required = true,
             )
         }
 
-        // 4. Cho phép cài bản cập nhật tự động OTA trên Android 8+
-        if (sdkInt >= Build.VERSION_CODES.O) {
+        // Các quyền nền 24/7 đi kèm (required = false — không chặn cổng, tự động xin gọn 1 lần sau khi đạt 2 trụ cột)
+        if (sdkInt >= Build.VERSION_CODES.M && canResolveBattery) {
+            items += StartupPermissionItem(
+                type = StartupPermissionType.BATTERY_UNRESTRICTED,
+                title = "Chạy nền 24/7 (Bỏ giới hạn pin)",
+                description = "Quyền nền 24/7 tự xin kèm theo: Ngăn Android tự đóng ngầm dịch vụ chấm công khi chạy liên tục cả ngày đêm.",
+                actionLabel = "Bỏ giới hạn pin",
+                granted = ignoringBattery,
+                required = false,
+            )
+        }
+
+        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+            items += StartupPermissionItem(
+                type = StartupPermissionType.NOTIFICATIONS,
+                title = "Thông báo trạng thái trực 24/7",
+                description = "Quyền nền 24/7 tự xin kèm theo: Hiển thị thanh trạng thái dịch vụ đang trực và cảnh báo khi mất mạng.",
+                actionLabel = "Cho phép thông báo",
+                granted = notifGranted,
+                required = false,
+            )
+        }
+
+        if (sdkInt >= Build.VERSION_CODES.O && canResolveInstall) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.INSTALL_UPDATES,
                 title = "Cho phép tự cập nhật phần mềm (OTA)",
-                description = "Bắt buộc bật để tự động nâng cấp phiên bản mới từ hệ thống mà không bị gián đoạn vận hành.",
+                description = "Quyền nền 24/7 tự xin kèm theo: Cho phép tự động nâng cấp phiên bản mới từ hệ thống.",
                 actionLabel = "Cho phép cài đặt OTA",
                 granted = installGranted,
-                required = canResolveInstall,
+                required = false,
             )
         }
 
@@ -156,8 +168,46 @@ object StartupPermissionsHelper {
         )
     }
 
-    /** Cổng Toàn quyền & Trợ năng luôn bắt buộc 100% (không cho phép lách/bỏ qua). */
+    /** Cổng 2 trụ cột hệ thống luôn bắt buộc 100% (không cho phép lách/bỏ qua). */
     fun isSetupBypassed(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = false
+
+    /**
+     * Tự động xin gọn 1 chạm các quyền nền 24/7 đi kèm (Thông báo Android 13+ & Bỏ giới hạn Pin) đúng 1 lần
+     * ngay sau khi hoàn thành 2 trụ cột bắt buộc (không chặn màn hình vận hành).
+     */
+    @SuppressLint("BatteryLife")
+    fun autoRequestCompanionPermissionsOnce(
+        activity: Activity,
+        launchNotificationPermission: () -> Unit,
+    ) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val prefs = activity.applicationContext.getSharedPreferences(COMPANION_PREFS, Context.MODE_PRIVATE)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val notifGranted = ContextCompat.checkSelfPermission(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!notifGranted && !prefs.getBoolean(KEY_AUTO_REQ_NOTIF_DONE, false)) {
+                prefs.edit().putBoolean(KEY_AUTO_REQ_NOTIF_DONE, true).apply()
+                launchNotificationPermission()
+                return
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val ignoringBattery = runCatching { pm?.isIgnoringBatteryOptimizations(activity.packageName) == true }.getOrDefault(false)
+            val directBatteryIntent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:${activity.packageName}"),
+            )
+            if (!ignoringBattery && !prefs.getBoolean(KEY_AUTO_REQ_BATTERY_DONE, false) && canResolve(activity, directBatteryIntent)) {
+                prefs.edit().putBoolean(KEY_AUTO_REQ_BATTERY_DONE, true).apply()
+                runCatching { activity.startActivity(directBatteryIntent) }
+            }
+        }
+    }
 
     /**
      * Tự động cấp trọn bộ quyền vận hành 24/7 không chạm (Zero-Touch Setup) ngay khi mở máy
@@ -199,12 +249,17 @@ object StartupPermissionsHelper {
         startSafe(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
     }
 
-    /** Mở trực tiếp trang cấp quyền tự bật app (Overlay; tự fallback Màn hình chính nếu ROM không có Overlay). */
-    fun openAutoLaunchSettings(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && canResolveOverlaySettings(context)) {
-            TvAutoBootHelper.openOverlayPermissionSettings(context)
+    /** Kích hoạt Trụ cột 2/2: Đặt App thay thế Giao diện Hệ thống (dự phòng Overlay nếu ROM khóa cứng đổi Launcher). */
+    fun openAutoLaunchSettings(context: Context): Pair<Boolean, String> {
+        return if (canResolveHomeSettings(context)) {
+            SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                context = context,
+                enabled = true,
+                allowInteractivePrompt = true,
+            )
         } else {
-            TvAutoBootHelper.enableTvHomeLauncherAndPrompt(context)
+            TvAutoBootHelper.openOverlayPermissionSettings(context)
+            true to "Đã mở trang cấp quyền Tự mở thẳng App khi khởi động lại — hãy gạt BẬT rồi bấm Back quay lại."
         }
     }
 
@@ -240,9 +295,26 @@ object StartupPermissionsHelper {
                 canResolve(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
             )
 
-    private fun canResolveHomeSettings(context: Context): Boolean =
-        canResolve(context, Intent(Settings.ACTION_HOME_SETTINGS)) ||
-            canResolve(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+    fun canResolveHomeSettings(context: Context): Boolean {
+        if (TvAutoBootHelper.isDefaultHomeLauncher(context)) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleAvailable = runCatching {
+                val rm = context.getSystemService(RoleManager::class.java)
+                rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)
+            }.getOrDefault(false)
+            if (roleAvailable) return true
+        }
+        if (canResolve(context, Intent(Settings.ACTION_HOME_SETTINGS))) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            canResolve(context, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        ) {
+            return true
+        }
+        return runCatching {
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            context.packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY).size >= 2
+        }.getOrDefault(false)
+    }
 
     @SuppressLint("BatteryLife")
     private fun canResolveBatterySettings(context: Context): Boolean =

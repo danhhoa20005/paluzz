@@ -2,11 +2,13 @@ package com.edusing.chamcongtvbox.presentation
 
 import android.Manifest
 import android.app.Activity
+import android.app.role.RoleManager
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -102,8 +104,24 @@ class MainActivity : ComponentActivity() {
 
     private val permissionsState = MutableStateFlow<StartupPermissionsSnapshot?>(null)
     private var notificationRequestedOnce = false
+    private var roleHomeRequestStartedElapsedMs = 0L
 
-    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshStartupPermissions() }
+    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refreshStartupPermissions()
+        val snap = permissionsState.value
+        if (snap?.allMandatoryGranted == true) {
+            triggerCompanionPermissionsAutoRequest()
+        }
+    }
+    private val roleHomeLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val elapsedMs = SystemClock.elapsedRealtime() - roleHomeRequestStartedElapsedMs
+        refreshStartupPermissions()
+        val nowHome = TvAutoBootHelper.isDefaultHomeLauncher(this)
+        if (!nowHome && res.resultCode != Activity.RESULT_OK && elapsedMs in 0L..650L) {
+            val (_, fbMsg) = TvAutoBootHelper.launchHomeSettingsOrChooserFallback(this)
+            android.widget.Toast.makeText(this, fbMsg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     private val mediaProjectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK && res.data != null) TvScreenMirrorService.start(this, res.resultCode, res.data!!)
     }
@@ -114,6 +132,7 @@ class MainActivity : ComponentActivity() {
         overridePendingTransition(0, 0)
         InAppWindowBridge.attachActivity(this)
         observeMediaProjectionRequests()
+        observeHomeRoleRequests()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -155,7 +174,8 @@ class MainActivity : ComponentActivity() {
                                 showDefaultPinHint = !cfgNow.isLoggedIn,
                                 onRequestPermission = ::requestMandatoryPermission,
                                 onEnableTvHomeLauncher = {
-                                    TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this@MainActivity)
+                                    val (_, msg) = TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this@MainActivity)
+                                    android.widget.Toast.makeText(this@MainActivity, msg, android.widget.Toast.LENGTH_LONG).show()
                                     refreshStartupPermissions()
                                 },
                                 onAutoUnlockAllOneClick = {
@@ -192,6 +212,10 @@ class MainActivity : ComponentActivity() {
         TvAutoBootHelper.setAppInForeground(true)
         refreshStartupPermissions()
         launchMediaProjectionIfRequested()
+        launchHomeRoleIfRequested()
+        if (permissionsState.value?.allMandatoryGranted == true) {
+            triggerCompanionPermissionsAutoRequest()
+        }
         val c = (application as AttendanceTvApp).container
         c.attendanceEngine.onAppResumed()
         c.appUpdateCoordinator.triggerBackgroundCheckIfDue()
@@ -215,13 +239,31 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) refreshStartupPermissions() }
     override fun onPause() { TvAutoBootHelper.setAppInForeground(false); super.onPause() }
     private fun refreshStartupPermissions() {
+        val prevBlocked = permissionsState.value?.allMandatoryGranted == false
         com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(this)
-        permissionsState.value = StartupPermissionsHelper.evaluate(this)
+        val next = StartupPermissionsHelper.evaluate(this)
+        permissionsState.value = next
+        if (prevBlocked && next.allMandatoryGranted) {
+            triggerCompanionPermissionsAutoRequest()
+        }
+    }
+
+    private fun triggerCompanionPermissionsAutoRequest() {
+        StartupPermissionsHelper.autoRequestCompanionPermissionsOnce(this) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationRequestedOnce = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     private fun requestMandatoryPermission(type: StartupPermissionType) {
         when (type) {
-            StartupPermissionType.AUTO_LAUNCH_ON_BOOT -> StartupPermissionsHelper.openAutoLaunchSettings(this)
+            StartupPermissionType.AUTO_LAUNCH_ON_BOOT -> {
+                val (_, msg) = StartupPermissionsHelper.openAutoLaunchSettings(this)
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                refreshStartupPermissions()
+            }
             StartupPermissionType.BATTERY_UNRESTRICTED -> StartupPermissionsHelper.openBatteryOptimizationSettings(this)
             StartupPermissionType.INSTALL_UPDATES -> StartupPermissionsHelper.openInstallUnknownAppsSettings(this)
             StartupPermissionType.REMOTE_ACCESSIBILITY -> {
@@ -273,6 +315,35 @@ class MainActivity : ComponentActivity() {
         if (!TvAutoBootHelper.isAppInForeground() || !InAppWindowBridge.consumePendingProjectionPrompt()) return
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager ?: return
         runCatching { mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent()) }
+    }
+
+    private fun observeHomeRoleRequests() {
+        lifecycleScope.launch {
+            InAppWindowBridge.homeRolePromptTick.collect { if (it > 0L) launchHomeRoleIfRequested() }
+        }
+    }
+
+    private fun launchHomeRoleIfRequested() {
+        if (!TvAutoBootHelper.isAppInForeground() || !InAppWindowBridge.consumePendingHomeRolePrompt()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val launched = runCatching {
+                val rm = getSystemService(RoleManager::class.java)
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                    roleHomeRequestStartedElapsedMs = SystemClock.elapsedRealtime()
+                    roleHomeLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                    true
+                } else {
+                    false
+                }
+            }.getOrDefault(false)
+            if (!launched && !TvAutoBootHelper.isDefaultHomeLauncher(this)) {
+                val (_, fbMsg) = TvAutoBootHelper.launchHomeSettingsOrChooserFallback(this)
+                android.widget.Toast.makeText(this, fbMsg, android.widget.Toast.LENGTH_LONG).show()
+            }
+        } else {
+            val (_, fbMsg) = TvAutoBootHelper.launchHomeSettingsOrChooserFallback(this)
+            android.widget.Toast.makeText(this, fbMsg, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 }
 

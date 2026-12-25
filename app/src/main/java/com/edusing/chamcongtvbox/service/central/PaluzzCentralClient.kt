@@ -254,8 +254,11 @@ internal class PaluzzCentralClient(
                 val evSig = if (topEv != null) "${topEv.timeText}:${topEv.cardId}:${topEv.message.hashCode()}" else ""
                 val updCode = resolveNormalizedUpdateStatus(upd)
                 val permGrantedSig = appContext?.let { ctx ->
-                    runCatching { com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(ctx).grantedMandatoryCount }.getOrDefault(-1)
-                } ?: -1
+                    runCatching {
+                        val ps = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(ctx)
+                        "${ps.grantedMandatoryCount}/${ps.totalMandatoryCount}:${ps.isDefaultHomeLauncher}"
+                    }.getOrDefault("-1")
+                } ?: "-1"
                 val criticalSig = "${snap.isRunning}|${snap.connectedCount}|${snap.totalDeviceCount}|${snap.isInternetOnline}|${snap.isDiscovering}|${cfg.mode.code}|${cfg.isLoggedIn}|${cfg.orgName}|$updCode|$a11yOn|$permGrantedSig"
                 val highFreqSig = "${snap.totalCheckInsToday}|${snap.pendingCheckInCount}|$evSig"
                 criticalSig to highFreqSig
@@ -836,7 +839,9 @@ internal class PaluzzCentralClient(
         } ?: false
         val a11yNow = appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(it) }
             ?: com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.value
-        val allPermsNow = permSnap?.allMandatoryGranted ?: a11yNow
+        val homeOsNow = permSnap?.isDefaultHomeLauncher ?: isDeviceOwnerNow
+        val homeAliasNow = appContext?.let { com.edusing.chamcongtvbox.service.TvAutoBootHelper.isTvHomeAliasEnabled(it) } ?: false
+        val allPermsNow = permSnap?.allMandatoryGranted ?: (a11yNow && homeOsNow)
         val grantedPermsNow = permSnap?.grantedMandatoryCount ?: 0
         val totalPermsNow = permSnap?.totalMandatoryCount ?: 0
 
@@ -885,6 +890,9 @@ internal class PaluzzCentralClient(
             )
             .put("isDeviceOwner", isDeviceOwnerNow)
             .put("accessibilityEnabled", a11yNow)
+            .put("isDefaultHomeLauncher", homeOsNow)
+            .put("systemHomeOsEnabled", homeOsNow)
+            .put("tvHomeAliasEnabled", homeAliasNow)
             .put("allMandatoryPermissionsGranted", allPermsNow)
             .put("grantedMandatoryPermissions", grantedPermsNow)
             .put("totalMandatoryPermissions", totalPermsNow)
@@ -939,6 +947,9 @@ internal class PaluzzCentralClient(
                     .put("rootChecked", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.checked)
                     .put("rootStatusText", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.rootStatusFlow.value.shortLabel)
                     .put("accessibilityEnabled", a11yNow)
+                    .put("isDefaultHomeLauncher", homeOsNow)
+                    .put("systemHomeOsEnabled", homeOsNow)
+                    .put("tvHomeAliasEnabled", homeAliasNow)
                     .put("allMandatoryPermissionsGranted", allPermsNow)
                     .put("grantedMandatoryPermissions", grantedPermsNow)
                     .put("totalMandatoryPermissions", totalPermsNow)
@@ -1517,11 +1528,16 @@ internal class PaluzzCentralClient(
 
             "set_system_home" -> {
                 val enable = inner.optBoolean("enabled", true)
+                val interactive = inner.optBoolean("interactive", true)
                 val gateway = runCatching { screenGatewayProvider() }.getOrNull()
                 val res = when {
+                    appContext != null -> com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(
+                        appContext,
+                        enabled = enable,
+                        allowInteractivePrompt = interactive,
+                    )
                     gateway != null -> gateway.handleSystemAction(if (enable) "set_system_home_on" else "set_system_home_off")
-                    appContext != null -> com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setSystemHomeKioskMode(appContext, enabled = enable)
-                    else -> true to (if (enable) "Đã khóa App làm Màn hình chính hệ thống TV Box." else "Đã mở khóa Màn hình chính hệ thống TV Box.")
+                    else -> true to (if (enable) "Đã khóa App làm Giao diện Hệ thống TV Box." else "Đã mở khóa Giao diện Hệ thống TV Box.")
                 }
                 pushImmediateStatusIfConnected()
                 res
