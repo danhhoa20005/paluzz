@@ -105,6 +105,12 @@
   .mismatch-alert{padding:9px 12px;border-radius:9px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger);font-size:12.5px;font-weight:700;line-height:1.45}
   html.is-central-embed body{padding:10px}
   html.is-central-embed .wrap{max-width:100%}
+  details.pz-drop{position:relative;display:inline-flex}
+  details.pz-drop>summary{list-style:none;cursor:pointer;user-select:none;white-space:nowrap;border:1px solid var(--border);border-radius:9px;padding:7px 12px;min-height:36px;font-weight:600;font-size:13px;background:var(--surface);color:var(--tx);display:inline-flex;align-items:center}
+  details.pz-drop>summary::-webkit-details-marker{display:none}
+  details.pz-drop[open]>summary{border-color:var(--pri);color:var(--pri-tx);background:var(--pri-bg)}
+  .pz-drop-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:80;min-width:205px;padding:6px;border-radius:11px;background:var(--surface);border:1px solid var(--border-strong);box-shadow:0 12px 28px rgba(15,23,42,.18);display:flex;flex-direction:column;gap:4px}
+  .pz-drop-menu button{width:100%;text-align:left;min-height:34px;padding:6px 10px}
   .sw-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;border:1px solid transparent;white-space:nowrap}
   .sw-bio{background:#dbeafe;color:#1e3a8a;border-color:#93c5fd}
   html[data-theme="dark"] .sw-bio{background:rgba(30,64,175,.28);color:#bfdbfe;border-color:rgba(147,197,253,.42)}
@@ -270,11 +276,16 @@
         <div class="row">
           <button id="btnStartStop" type="button" onclick="toggleRun()">Bắt đầu</button>
           <button id="btnDiscoverLan" class="soft" type="button" onclick="postAction('/api/devices/discover')">Dò LAN</button>
-          <button class="ghost" type="button" onclick="confirmAutoPushRun()">Đồng bộ</button>
-          <button id="btnToggleBoxDetails" class="ghost" type="button" onclick="toggleBoxDetails()">Xem chi tiết</button>
-          <button id="btnTogglePzGuide" class="ghost" type="button" onclick="togglePzFeatureGuide()">Hướng dẫn</button>
-          <button class="ghost" type="button" onclick="refresh()">Làm mới</button>
-          <button id="btnConsoleTheme" class="ghost" type="button" onclick="toggleConsoleTheme()">Nền tối</button>
+          <details class="pz-drop" id="pzTopToolsDrop">
+            <summary>Tiện ích ▾</summary>
+            <div class="pz-drop-menu" onclick="setTimeout(()=>{const d=document.getElementById('pzTopToolsDrop');if(d)d.open=false;},0)">
+              <button class="ghost" type="button" onclick="confirmAutoPushRun()">Đồng bộ nhân sự</button>
+              <button id="btnToggleBoxDetails" class="ghost" type="button" onclick="toggleBoxDetails()">Xem chi tiết kỹ thuật</button>
+              <button id="btnTogglePzGuide" class="ghost" type="button" onclick="togglePzFeatureGuide()">Hướng dẫn 5 phân khu</button>
+              <button class="ghost" type="button" onclick="refresh()">Làm mới trạng thái</button>
+              <button id="btnConsoleTheme" class="ghost" type="button" onclick="toggleConsoleTheme()">Nền tối</button>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -2888,6 +2899,16 @@ window.addEventListener('storage', (ev) => {
     }
   }, 2500);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && token) refresh(); });
+  document.addEventListener('click', (ev)=>{
+    const d = document.getElementById('pzTopToolsDrop');
+    if (d && d.open && !d.contains(ev.target)) d.open = false;
+  });
+  document.addEventListener('keydown', (ev)=>{
+    if (ev && ev.key === 'Escape') {
+      const d = document.getElementById('pzTopToolsDrop');
+      if (d && d.open) d.open = false;
+    }
+  });
 })();
 </script>
 </body>
