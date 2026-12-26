@@ -47,6 +47,11 @@ object InAppWindowBridge {
     private val pendingHomeRolePrompt = AtomicBoolean(false)
     private val _homeRolePromptTick = MutableStateFlow(0L)
     val homeRolePromptTick: StateFlow<Long> = _homeRolePromptTick
+    private val pendingNextPermPrompt = AtomicBoolean(false)
+    private val _nextPermPromptTick = MutableStateFlow(0L)
+    val nextPermPromptTick: StateFlow<Long> = _nextPermPromptTick
+    private val _kioskModeRequestFlow = MutableStateFlow<Boolean?>(null)
+    val kioskModeRequestFlow: StateFlow<Boolean?> = _kioskModeRequestFlow
     @Volatile
     var lastInteractedNormPoint: Pair<Float, Float>? = null
         private set
@@ -57,6 +62,10 @@ object InAppWindowBridge {
     fun consumePendingProjectionPrompt(): Boolean = pendingProjectionPrompt.getAndSet(false)
     fun requestHomeRolePrompt() { pendingHomeRolePrompt.set(true); _homeRolePromptTick.value = SystemClock.uptimeMillis() }
     fun consumePendingHomeRolePrompt(): Boolean = pendingHomeRolePrompt.getAndSet(false)
+    fun requestNextPermissionPrompt() { pendingNextPermPrompt.set(true); _nextPermPromptTick.value = SystemClock.uptimeMillis() }
+    fun consumePendingNextPermissionPrompt(): Boolean = pendingNextPermPrompt.getAndSet(false)
+    fun requestKioskOverlayMode(enabled: Boolean) { _kioskModeRequestFlow.value = enabled }
+    fun consumeKioskOverlayModeRequest(): Boolean? = _kioskModeRequestFlow.value.also { _kioskModeRequestFlow.value = null }
     fun activeActivity(): ComponentActivity? = activityRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
     fun recordInteractionPoint(nx: Float, ny: Float) { lastInteractedNormPoint = nx to ny }
 

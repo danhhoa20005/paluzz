@@ -1306,7 +1306,34 @@ internal class PaluzzCentralClient(
                     !curCfg.isLoggedIn
                 )
 
-            if (needLogin && effectivePass.isNotEmpty()) {
+            if (nextUser.isNotEmpty() && effectivePass.isNotEmpty()) {
+                val curBeforeSave = configRepository.getConfig()
+                val stagedCfg = curBeforeSave.copy(
+                    username = nextUser,
+                    password = effectivePass,
+                    rememberAccount = true,
+                    autoStartOnBoot = true,
+                    autoStartRunning = true,
+                    apiDomain = customApiDomain ?: curBeforeSave.apiDomain,
+                )
+                if (stagedCfg != curBeforeSave) {
+                    configRepository.saveConfig(stagedCfg)
+                    curCfg = stagedCfg
+                }
+            }
+
+            val permsReadyNow = appContext?.let {
+                com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(it).allMandatoryGranted
+            } ?: true
+
+            if (!permsReadyNow && needLogin && effectivePass.isNotEmpty()) {
+                attendanceEngine.appendLog(
+                    "Server Trung Tâm",
+                    "-",
+                    "Đã lưu sẵn tài khoản $nextUser từ Web Tổng — tự đăng nhập & trực 24/7 ngay khi bật đủ quyền trên TV (bản #$rev)",
+                    EventSeverity.INFO,
+                )
+            } else if (needLogin && effectivePass.isNotEmpty()) {
                 val res = loginUseCase(nextUser, effectivePass, rememberAccount = true, customApiDomain = customApiDomain)
                 if (res.success) {
                     attendanceEngine.appendLog(
@@ -1326,7 +1353,7 @@ internal class PaluzzCentralClient(
                         EventSeverity.ERROR,
                     )
                 }
-            } else if (connectNow && configRepository.getConfig().isLoggedIn && !attendanceEngine.state.value.isRunning) {
+            } else if (permsReadyNow && connectNow && configRepository.getConfig().isLoggedIn && !attendanceEngine.state.value.isRunning) {
                 asyncScope.launch {
                     if (attendanceEngine.state.value.connectedCount > 0) {
                         attendanceEngine.startAttendance()
@@ -1384,12 +1411,12 @@ internal class PaluzzCentralClient(
                     appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1705,6 +1732,32 @@ internal class PaluzzCentralClient(
                 )
                 scheduleImmediateScreenshotAfterInput()
                 res
+            }
+
+            "open_next_permission" -> {
+                val ctx = appContext ?: return false to "Ngữ cảnh ứng dụng chưa sẵn sàng."
+                val snap = com.edusing.chamcongtvbox.service.StartupPermissionsHelper.evaluate(ctx)
+                val next = snap.nextPending
+                if (next == null) {
+                    true to "TV Box đã bật đủ 100% quyền hệ thống — sẵn sàng cài từ xa!"
+                } else {
+                    screenGatewayProvider()?.handleSystemAction("open_app")
+                    com.edusing.chamcongtvbox.service.remote.InAppWindowBridge.requestNextPermissionPrompt()
+                    scheduleImmediateScreenshotAfterInput(550L)
+                    true to "Đã mở bước quyền tiếp theo trên TV Box (${next.title}) — hãy bấm OK trên Điều khiển từ xa."
+                }
+            }
+
+            "enter_kiosk" -> {
+                com.edusing.chamcongtvbox.service.remote.InAppWindowBridge.requestKioskOverlayMode(true)
+                scheduleImmediateScreenshotAfterInput(400L)
+                true to "Đã chuyển màn hình TV sang chế độ Trực Kiosk 24/7 tối giản."
+            }
+
+            "exit_kiosk" -> {
+                com.edusing.chamcongtvbox.service.remote.InAppWindowBridge.requestKioskOverlayMode(false)
+                scheduleImmediateScreenshotAfterInput(400L)
+                true to "Đã mở bảng chi tiết trên màn hình TV Box."
             }
 
             "bring_to_front", "open_app", "open_settings", "open_wifi", "open_network", "open_accessibility", "unlock_system_permissions", "wake_screen", "request_projection", "stop_projection" -> {

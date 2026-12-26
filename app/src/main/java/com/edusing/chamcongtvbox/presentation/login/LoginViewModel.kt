@@ -101,6 +101,12 @@ class LoginViewModel internal constructor(
                         serverTestResult = if (modeChanged) null else s.serverTestResult,
                     )
                 }
+                val fbSaved = cfg.savedAccounts.firstOrNull()
+                val effUser = cfg.username.ifBlank { fbSaved?.username.orEmpty() }
+                val effPass = cfg.password.ifBlank { fbSaved?.password.orEmpty() }
+                if (!cfg.isLoggedIn && effUser.isNotBlank() && effPass.isNotBlank() && areAllMandatoryPermissionsGranted()) {
+                    startAutoLoginIfSaved()
+                }
             }
         }
         if (centralClient != null) {
@@ -232,6 +238,11 @@ class LoginViewModel internal constructor(
 
     fun deleteSavedAccount(username: String) {
         viewModelScope.launch { configRepository.removeSavedAccount(username) }
+    }
+
+    fun triggerCentralSyncNow() {
+        centralClient?.notifyConfigOrNetworkChanged()
+        startAutoLoginIfSaved()
     }
 
     fun testServerConnection() {

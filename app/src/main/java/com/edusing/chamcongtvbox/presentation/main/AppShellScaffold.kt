@@ -62,7 +62,25 @@ fun AppShellScaffold(
     val ui = rememberDeviceUiSpec()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var isKioskMode by rememberSaveable { mutableStateOf(false) }
+    var userExitedKioskManually by rememberSaveable { mutableStateOf(false) }
     var hikControlTarget by remember { mutableStateOf<com.edusing.chamcongtvbox.domain.model.DeviceConfig?>(null) }
+    val remoteKioskReq by com.edusing.chamcongtvbox.service.remote.InAppWindowBridge.kioskModeRequestFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(remoteKioskReq) {
+        val req = com.edusing.chamcongtvbox.service.remote.InAppWindowBridge.consumeKioskOverlayModeRequest()
+        if (req != null) {
+            isKioskMode = req
+            userExitedKioskManually = !req
+        }
+    }
+
+    // Trên TV Box: khi đã kết nối máy chấm công và đang trực 24/7 ổn định, tự chuyển sang màn Trực Kiosk 24/7 tối giản sau 20s
+    LaunchedEffect(ui.isTvDevice, mainState.isRunning, mainState.connectedCount, selectedTab, userExitedKioskManually) {
+        if (ui.isTvDevice && mainState.isRunning && mainState.connectedCount > 0 && selectedTab == 0 && !isKioskMode && !userExitedKioskManually) {
+            kotlinx.coroutines.delay(20_000L)
+            isKioskMode = true
+        }
+    }
 
     if (isKioskMode) {
         Kiosk24x7Overlay(
@@ -75,7 +93,10 @@ fun AppShellScaffold(
             totalToday = mainState.totalCheckInsToday,
             pendingCount = mainState.pendingCheckInCount,
             recentEvents = mainState.events,
-            onExitKiosk = { isKioskMode = false },
+            onExitKiosk = {
+                userExitedKioskManually = true
+                isKioskMode = false
+            },
         )
         return
     }

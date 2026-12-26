@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
         InAppWindowBridge.attachActivity(this)
         observeMediaProjectionRequests()
         observeHomeRoleRequests()
+        observeNextPermissionRequests()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -206,6 +207,7 @@ class MainActivity : ComponentActivity() {
         refreshStartupPermissions()
         launchMediaProjectionIfRequested()
         launchHomeRoleIfRequested()
+        launchNextPermissionIfRequested()
         if (permissionsState.value?.allMandatoryGranted == true) {
             triggerCompanionPermissionsAutoRequest()
         }
@@ -310,6 +312,26 @@ class MainActivity : ComponentActivity() {
     private fun observeHomeRoleRequests() {
         lifecycleScope.launch {
             InAppWindowBridge.homeRolePromptTick.collect { if (it > 0L) launchHomeRoleIfRequested() }
+        }
+    }
+
+    private fun observeNextPermissionRequests() {
+        lifecycleScope.launch {
+            InAppWindowBridge.nextPermPromptTick.collect { if (it > 0L) launchNextPermissionIfRequested() }
+        }
+    }
+
+    private fun launchNextPermissionIfRequested() {
+        if (!TvAutoBootHelper.isAppInForeground() || !InAppWindowBridge.consumePendingNextPermissionPrompt()) return
+        refreshStartupPermissions()
+        val snap = permissionsState.value ?: StartupPermissionsHelper.evaluate(this)
+        val next = snap.nextPending ?: return
+        if (next.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snap.canSetHomeLauncher) {
+            val (_, msg) = TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this)
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+            refreshStartupPermissions()
+        } else {
+            requestMandatoryPermission(next.type)
         }
     }
 

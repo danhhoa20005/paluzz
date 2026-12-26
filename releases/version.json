@@ -1,7 +1,7 @@
 {
-  "versionCode": 30403,
-  "versionName": "3.4.3",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.3/ChamCong_DiemDanh_v3.4.3.apk",
-  "sha256": "d0297c80208a46020dc2c037b1036b05c035739e0b7e70209374e17c2ba7cb9d",
-  "notes": "PM Chấm công v3.4.3: Lớp bảo vệ chống mất dữ liệu điểm danh ngoại tuyến khi mất điện reset đồng hồ về 1970 / hết hạn phiên 401 / quá tải giờ cao điểm 429, đồng tồn tại an toàn với PM Quẹt thẻ trên cùng 1 TV Box và đồng bộ chẩn đoán đồng hồ & bộ nhớ ROM với CMIS Web Tổng v5.8.5."
+  "versionCode": 30404,
+  "versionName": "3.4.4",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.4/ChamCong_DiemDanh_v3.4.4.apk",
+  "sha256": "3c112884b8e106d7f568d7755df51ca34dd365b9d047b65e078259bc4d3cba8f",
+  "notes": "PM Chấm công v3.4.4: Tối giản tuyệt đối thao tác trên TV Box — mặc định chế độ Chờ cài từ xa qua cmis.io.vn (0 cần gõ chữ trên TV), lưu sẵn tài khoản từ xa tự đăng nhập & dò LAN ngay khi bật xong quyền, tự vào màn Trực Kiosk 24/7 tối giản."
 }

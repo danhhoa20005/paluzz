@@ -235,10 +235,14 @@ private fun PermissionsHeaderBanner(
                 )
             }
             Text(
-                text = "Máy chưa Root — bấm OK bật lần lượt từng mục bên phải.",
+                text = if (a11yGranted && anyMissing) {
+                    "Trợ năng đã BẬT — có thể hoàn tất nốt từ xa trên cmis.io.vn hoặc bấm OK trên TV."
+                } else {
+                    "Chỉ bật Trợ năng trên TV — phần còn lại có thể làm từ xa qua cmis.io.vn."
+                },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = AppColors.TextSecondary,
+                color = if (a11yGranted && anyMissing) AppColors.Green else AppColors.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
