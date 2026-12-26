@@ -1,7 +1,7 @@
 {
-  "versionCode": 30308,
-  "versionName": "3.3.8",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.8/ChamCong_DiemDanh_v3.3.8.apk",
-  "sha256": "f4fe9eaac71ccab24e2a6a173aa3eb6e9abc315de430414582c3b01285b13c16",
-  "notes": "PM Chấm công v3.3.8: Chuẩn hóa thang chữ Google Material Design 3 từ nhỏ tới to (TammiType 11 -> 12 -> 14 -> 16 -> 22 -> 28sp/px), cố định kích thước thẻ & nút (không co theo chữ, 1 dòng chống xuống dòng) — 3 nút Topbar cố định 116x36px sắp đúng thứ tự ưu tiên, 4 ô chỉ số 64px và 5 Tab chia đều 5 cột bằng nhau; đồng bộ CMIS Web Tổng v5.7.4."
+  "versionCode": 30309,
+  "versionName": "3.3.9",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.9/ChamCong_DiemDanh_v3.3.9.apk",
+  "sha256": "e5141a6b7da1bf9930dc737f03f19eda515823811cac4479ca2cafdff7fbaa57",
+  "notes": "PM Chấm công v3.3.9: Nâng cấp hệ thống Google Material Design 3 Expressive Motion & Tương tác đầy đủ trên Web Console :8080 (chuyển cảnh 5 tab mượt mà, thanh tiến trình trên đỉnh, xếp tầng thẻ cascade, đếm số lượt chấm mượt mà, sóng chạm Material Ripple, popup menu/modal đàn hồi, vòng sóng radar chạm/giữ trực tiếp trên màn hình TV và hỗ trợ prefers-reduced-motion) — bảo toàn 100% kích thước thẻ/nút cố định & thang chữ M3; đồng bộ CMIS Web Tổng v5.8.0."
 }
