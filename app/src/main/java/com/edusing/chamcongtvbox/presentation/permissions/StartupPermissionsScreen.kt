@@ -238,32 +238,14 @@ private fun CompanionAndIdentitySummarySection(
     }
 
     TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
-        Text(
-            text = "Hai yêu cầu bắt buộc để cài hoàn thành hệ thống TV Box:",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = AppColors.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "1. Bật Trợ năng TV Box (Bắt buộc 1/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm OK.\n" +
-                "2. Đặt App thay thế Giao diện Hệ thống (Bắt buộc 2/2 — Báo Đỏ nếu thiếu): Chọn \"Chấm công & Điểm danh\" làm Màn hình chính mặc định để mở lại máy vào thẳng App.",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = AppColors.TextSecondary,
-            lineHeight = 16.sp,
-        )
         val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
         val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
         val rootText = if (rootShortLabel.isNotBlank()) " • $rootShortLabel" else ""
         val lanText = if (webConsoleUrl.isNotBlank()) " • LAN: ${webConsoleUrl.removePrefix("http://")}" else ""
         val pinText = if (showDefaultPinHint && webConsoleUrl.isNotBlank()) " (Mã PIN: 1234)" else ""
-        Spacer(Modifier.height(TammiSpacing.xs))
         Text(
             text = "$idText$pairText$rootText$lanText$pinText",
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = AppColors.PrimaryText,
@@ -324,7 +306,7 @@ private fun PermissionsHeaderBanner(
                 )
             }
             Text(
-                text = "Máy TV Box chưa Root — dùng Remote/Chuột bật trực tiếp đủ $total/$total mục bên cạnh ngay trên TV Box (Trợ năng, Hệ điều hành TV vào thẳng App, Pin 24/7, Thông báo & OTA) để mở khóa trang Đăng nhập.",
+                text = "Máy TV Box chưa Root — dùng Remote bật trực tiếp các mục báo đỏ bên cạnh để mở trang Đăng nhập.",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,
@@ -398,7 +380,7 @@ private fun PermissionRequirementCard(
                 modifier = Modifier.weight(1f),
             )
             TammiStatusPill(
-                label = if (item.granted) "Đã bật" else "CHƯA BẬT · BÁO ĐỎ",
+                label = if (item.granted) "Đã xong" else "CHƯA BẬT · ĐỎ",
                 tone = if (item.granted) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
             )
         }

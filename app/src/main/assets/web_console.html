@@ -412,52 +412,64 @@
       <button type="button" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
     </div>
 
-    <!-- CẢNH BÁO ĐỎ KHI THIẾU 1 TRONG 2 YÊU CẦU BẮT BUỘC: (1) TRỢ NĂNG TV BOX + (2) THAY THẾ GIAO DIỆN HỆ THỐNG -->
-    <div id="pzA11yRedAlertBanner" class="panel hide" style="padding:12px 15px;background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b">
-      <div class="row sp" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
-        <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c">CẢNH BÁO ĐỎ: TV BOX CHƯA ĐỦ 2 YÊU CẦU HỆ THỐNG BẮT BUỘC (TRỢ NĂNG &amp; GIAO DIỆN HỆ THỐNG)</b>
+    <!-- CẢNH BÁO ĐỎ TỐI GIẢN KHI THIẾU 1 TRONG 2 TRỤ CỘT (MỤC NÀO ĐÃ BẬT HIỆN XANH, MỤC THIẾU HIỆN NÚT ĐỎ) -->
+    <div id="pzA11yRedAlertBanner" class="panel hide" style="padding:10px 14px;background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b">
+      <div class="row sp" style="gap:8px;flex-wrap:wrap">
+        <div style="min-width:0;flex:1">
+          <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c;display:block">CẢNH BÁO ĐỎ: CHƯA ĐỦ 2 YÊU CẦU TRÊN TV BOX (MÁY CHƯA ROOT)</b>
+          <div id="pzOnBoxChecklistLine" style="margin-top:2px;font-size:11.5px;font-weight:700;color:#7f1d1d"></div>
+        </div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn-danger-solid" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
-          <button type="button" class="btn-danger-solid" style="background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
+          <span id="pzBannerA11yDonePill" class="pill solid hide">1. Trợ năng: Đã bật</span>
+          <button id="btnPzBannerOpenA11y" type="button" class="btn-danger-solid" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
+          <span id="pzBannerHomeDonePill" class="pill solid hide">2. Hệ điều hành TV: Đã đặt</span>
+          <button id="btnPzBannerSetHomeOs" type="button" class="btn-danger-solid" style="background:#991b1b" onclick="tvSysAction('set_system_home_on')">2. Mở chọn Hệ điều hành trên TV</button>
         </div>
       </div>
-      <div style="font-size:12px;line-height:1.48;color:#7f1d1d">
-        <div><b>Máy TV Box chưa Root — bắt buộc dùng Remote/Chuột cài trực tiếp trên máy:</b> (1) Bật <b>Chấm công &amp; Điểm danh</b> trong <b>Trợ năng</b> › Gạt <b>BẬT (ON)</b>; (2) Chọn <b>Chấm công &amp; Điểm danh</b> làm <b>Ứng dụng Màn hình chính mặc định (Giao diện Hệ thống)</b> để khi mở lại máy sẽ vào thẳng App.</div>
-        <div id="pzOnBoxChecklistLine" style="margin-top:4px;font-weight:700"></div>
+    </div>
+
+    <!-- Dải Xanh lá 1 dòng gọn gàng khi TV Box đã cài đủ 100% và đang trực 24/7 -->
+    <div id="pzAllGreenReadyStrip" class="panel hide" style="padding:8px 14px;background:#ecfdf5;border:1px solid #86efac;color:#15803d">
+      <div class="row sp" style="gap:8px;flex-wrap:wrap">
+        <div class="row" style="gap:8px">
+          <span class="pill solid">ĐÃ CÀI ĐỦ 100%</span>
+          <b id="pzAllGreenReadyText" style="font-size:13px;color:#15803d">Đã đủ quyền hệ thống, thông tin đơn vị &amp; đang trực chấm công 24/7.</b>
+        </div>
+        <button type="button" class="ghost" onclick="setSectionTab('system')">Xem / Sửa cài đặt</button>
       </div>
     </div>
 
     <div id="boxTechDetailsDrawer" class="panel hide" style="padding:12px 16px"></div>
 
-    <div id="pzFeatureGuideDrawer" class="panel hide" style="padding:14px 16px">
+    <div id="pzFeatureGuideDrawer" class="panel hide" style="padding:12px 14px">
       <div class="row sp" style="margin-bottom:8px">
-        <b style="font-size:13.5px;color:var(--pri-tx)">Giới thiệu &amp; Hướng dẫn chi tiết 5 phân khu trên TV Box Chấm công (:8080)</b>
-        <button type="button" class="ghost" onclick="togglePzFeatureGuide()">Đóng hướng dẫn</button>
+        <b style="font-size:13.5px;color:var(--pri-tx)">Tóm tắt nhanh 5 phân khu (:8080)</b>
+        <button type="button" class="ghost" onclick="togglePzFeatureGuide()">Đóng</button>
       </div>
       <div class="id-guard-grid">
         <div class="id-guard-cell">
-          <span>1. Máy quét (LAN)</span>
-          <b>Dò tự động hoặc thêm IP máy Khuôn mặt Hikvision (80/443) và Vân tay FKAttend (5005); nối xong máy tự thu nhận 24/7.</b>
+          <span>1. Máy quét LAN</span>
+          <b>Dò hoặc thêm IP máy Khuôn mặt Hikvision &amp; Vân tay FKAttend.</b>
         </div>
         <div class="id-guard-cell">
           <span>2. Đồng bộ nhân sự</span>
-          <b>Tải danh sách nhân sự, ảnh khuôn mặt &amp; thẻ từ máy chủ về TV Box rồi đẩy xuống các máy chấm công (tự chạy 06:00, 12:00, 20:00).</b>
+          <b>Tải danh sách &amp; ảnh khuôn mặt đẩy xuống các máy quét.</b>
         </div>
         <div class="id-guard-cell">
-          <span>3. Nhật ký trực 24/7</span>
-          <b>Theo dõi từng lượt chấm công thời gian thực; khi đứt Internet lượt chấm tự lưu tạm và có nút đẩy bù ngay khi có mạng.</b>
+          <span>3. Nhật ký trực</span>
+          <b>Xem lượt chấm thời gian thực &amp; đẩy bù lượt lưu tạm Offline.</b>
         </div>
         <div class="id-guard-cell">
           <span>4. Xem màn hình TV</span>
-          <b>Quan sát trực tiếp hình ảnh trên màn TV Box và nhấp chuột vào hình để điều khiển từ xa như bấm trên Tivi.</b>
+          <b>Xem và chạm chuột điều khiển trực tiếp màn hình TV Box.</b>
         </div>
         <div class="id-guard-cell">
-          <span>5. Cài đặt &amp; Toàn quyền v3.2.1</span>
-          <b>Đổi hệ thống, tài khoản đơn vị, bật Toàn quyền &amp; Trợ năng bắt buộc, cập nhật APK OTA và Khởi động lại cứng tự vào thẳng App.</b>
+          <span>5. Setup đủ thông tin</span>
+          <b>Điền đủ Chế độ, Trường/Đơn vị, Vị trí Box, Tài khoản &amp; Mật khẩu.</b>
         </div>
         <div class="id-guard-cell">
-          <span>6. Bật trực tiếp trên Box (Không bỏ sót)</span>
-          <b>Cài đặt TV › Tùy chọn thiết bị › Hỗ trợ tiếp cận (Trợ năng) › BẬT App; tiếp tục bật Bỏ giới hạn Pin + Tự mở thẳng khi có điện + Tự cập nhật APK.</b>
+          <span>6. Hai quyền trên TV</span>
+          <b>Dùng Remote bật Trợ năng &amp; đặt App làm Màn hình chính mặc định.</b>
         </div>
       </div>
     </div>
@@ -838,38 +850,64 @@
 
     <!-- KHU 5: HỆ THỐNG & TÀI KHOẢN (ĐÃ BỎ CẢNH BÁO SỰ CỐ & SAO LƯU Rườm Rà) -->
     <section class="panel tab-pane hide" data-group="system">
-      <!-- Phần A: Tài khoản & Chế độ phần mềm -->
+      <!-- Phần A: Setup trọn gói đủ 5 thông tin bắt buộc (Chế độ, Trường/Đơn vị, Vị trí Box, Tài khoản, Mật khẩu) -->
       <div>
         <div class="row sp">
           <div>
-            <h3>Tài khoản Web tổng &amp; Chế độ hoạt động</h3>
-            <div class="sub">Đăng nhập tài khoản đơn vị hoặc chuyển chế độ phần mềm</div>
+            <h3>Setup đầy đủ Định danh, Đơn vị &amp; Tài khoản (*)</h3>
+            <div class="sub">Điền đủ 5 mục bắt buộc — mục nào hoàn tất sẽ tự chuyển sang nhãn Xanh</div>
           </div>
-          <button class="err" type="button" onclick="remoteLogout()">Đăng xuất</button>
+          <div class="row">
+            <span class="pill soft" id="centralStatePill">Tự dò LAN</span>
+            <button class="err" type="button" onclick="remoteLogout()">Đăng xuất</button>
+          </div>
         </div>
 
-        <div id="accPermLockGate" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger)">
-          <b id="accPermLockGateTitle" style="display:block;font-size:13px;margin-bottom:4px">ĐÃ KHÓA ĐĂNG NHẬP TÀI KHOẢN — CHƯA BẬT HẾT QUYỀN TRÊN TV BOX</b>
-          <div class="sub" style="color:var(--tx)">Máy TV Box chưa Root — phải dùng Remote/Chuột bật trực tiếp toàn bộ quyền bắt buộc ngay trên máy TV Box thì ô Đăng nhập tài khoản mới hiển thị và mới cho phép đăng nhập.</div>
+        <div id="pzSetupCompletenessBar" class="row" style="margin-top:10px;gap:6px"></div>
+
+        <div id="accPermLockGate" style="margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--danger-bg);border:1.5px solid var(--danger-line);color:var(--danger)">
+          <b id="accPermLockGateTitle" style="display:block;font-size:13px;margin-bottom:3px">ĐÃ KHÓA ĐĂNG NHẬP TÀI KHOẢN — CHƯA BẬT HẾT QUYỀN TRÊN TV BOX</b>
+          <div class="sub" style="color:var(--tx)">Máy TV Box chưa Root — dùng Remote bật đủ quyền bắt buộc trên Tivi để mở biểu mẫu Setup.</div>
         </div>
 
         <div id="accLoginFormWrap" class="hide">
-          <div class="row" style="margin-top:10px">
-            <select id="modeSel" style="width:260px">
-              <option value="DIEMDANH">Điểm danh HS (diemdanhhs.com)</option>
-              <option value="PALUZZ">PALUZZ Cơ quan (paluzz.com)</option>
-              <option value="DONTRA">Đón trả HS (dontrahs.com)</option>
-            </select>
-            <button class="soft" type="button" onclick="switchMode()">Đổi chế độ</button>
+          <input id="cSrvUrl" type="hidden" />
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <label class="field" style="flex:1;min-width:190px">
+              <span>1. Chế độ hệ thống <b style="color:var(--danger)">*</b></span>
+              <select id="modeSel">
+                <option value="DIEMDANH">Điểm danh HS (diemdanhhs.com)</option>
+                <option value="PALUZZ">PALUZZ Cơ quan (paluzz.com)</option>
+                <option value="DONTRA">Đón trả HS (dontrahs.com)</option>
+              </select>
+            </label>
+            <label class="field" style="flex:1.2;min-width:190px">
+              <span>2. Trường / Đơn vị &amp; Phân hiệu <b style="color:var(--danger)">*</b></span>
+              <input id="cGroupName" placeholder="VD: THPT Cầu Giấy - Cơ sở 1" />
+            </label>
+            <label class="field" style="flex:1;min-width:170px">
+              <span>3. Tên vị trí cổng TV Box <b style="color:var(--danger)">*</b></span>
+              <input id="cBoxName" placeholder="VD: Cổng Khuôn Mặt 1" />
+            </label>
+            <button class="soft" type="button" onclick="saveCentralCfg()">Lưu tên &amp; Đơn vị</button>
           </div>
 
-          <div class="row" style="margin-top:10px">
-            <input id="accUser" placeholder="Tài khoản" style="flex:1;min-width:145px" />
-            <input id="accPass" type="password" placeholder="Mật khẩu" style="flex:1;min-width:145px" />
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <label class="field" style="flex:1;min-width:165px">
+              <span>4. Tài khoản đơn vị <b style="color:var(--danger)">*</b></span>
+              <input id="accUser" placeholder="Nhập tài khoản trường..." />
+            </label>
+            <label class="field" style="flex:1;min-width:165px">
+              <span>5. Mật khẩu <b id="pzPassReqStar" style="color:var(--danger)">*</b></span>
+              <input id="accPass" type="password" placeholder="Nhập mật khẩu..." />
+            </label>
             <button class="ghost" type="button" onclick="togglePwVis('accPass',this)">Hiện</button>
             <input id="accDomain" class="hide" placeholder="Địa chỉ API" />
-            <button type="button" onclick="remoteLogin()">Đăng nhập</button>
+            <button class="soft" type="button" onclick="switchMode()">Đổi chế độ</button>
+            <button type="button" onclick="remoteLogin()">Lưu đầy đủ &amp; Đăng nhập</button>
           </div>
+
+          <div id="pzSetupValidationBox" class="mismatch-alert hide" style="margin-top:10px"></div>
 
           <div id="savedAccWrap" class="drawer hide">
             <b style="font-size:13px;color:var(--pri-tx);display:block;margin-bottom:6px">Tài khoản đã ghi nhớ trên TV Box:</b>
@@ -878,28 +916,19 @@
         </div>
       </div>
 
-      <!-- Phần B: Tên TV Box & Cập nhật phần mềm (dùng thường xuyên) -->
+      <!-- Phần B: Cập nhật phần mềm OTA -->
       <div class="divider">
         <div class="row sp">
           <div>
-            <h3>Tên TV Box &amp; Cập nhật phần mềm</h3>
+            <h3>Cập nhật phần mềm (OTA)</h3>
             <div class="sub" id="centralMetaLine">Tự động đồng bộ Web Tổng &amp; cập nhật bản mới</div>
           </div>
-          <span class="pill soft" id="centralStatePill">Tự dò LAN</span>
-        </div>
-        <div class="row" style="margin-top:10px;align-items:flex-end">
-          <input id="cSrvUrl" type="hidden" />
-          <label class="field" style="flex:1;min-width:160px"><span>Tên TV Box</span><input id="cBoxName" placeholder="VD: Cổng 1" /></label>
-          <label class="field" style="flex:1;min-width:140px"><span>Trường / Đơn vị</span><input id="cGroupName" placeholder="VD: TH Đông Hưng" /></label>
-          <button type="button" onclick="saveCentralCfg()">Lưu tên</button>
-        </div>
-        <div class="row sp" style="margin-top:12px">
-          <div class="sub num" id="updStatusLine">Tự động cập nhật không hộp thoại</div>
           <div class="row">
             <button class="soft" type="button" onclick="postAction('/api/update/check')">Kiểm tra bản mới</button>
             <button type="button" onclick="postAction('/api/update/install')">Cập nhật ngay</button>
           </div>
         </div>
+        <div class="sub num" id="updStatusLine" style="margin-top:6px">Tự động cập nhật không hộp thoại</div>
         <div id="diagResult" class="sub" style="margin-top:4px"></div>
         <div id="crashLine" class="sub" style="color:var(--pri-tx);margin-top:4px"></div>
       </div>
@@ -2048,12 +2077,33 @@ function saveStartupCfg(){
     autoUpdateEnabled:document.getElementById('stAutoUpd').checked
   });
 }
+function isGenericPzBoxName(v){
+  const n = String(v||'').trim().toLowerCase();
+  return !n || n === 'tv box' || n === 'tv box chấm công' || n === 'paluzz box';
+}
+function showPzSetupError(msg, focusId){
+  const vb = document.getElementById('pzSetupValidationBox');
+  if (vb) {
+    vb.textContent = msg || '';
+    vb.classList.toggle('hide', !msg);
+  }
+  if (msg) toast(msg);
+  if (focusId) {
+    const el = document.getElementById(focusId);
+    if (el && typeof el.focus === 'function') el.focus();
+  }
+}
 function saveCentralCfg(){
+  const boxName = document.getElementById('cBoxName').value.trim();
+  const groupName = document.getElementById('cGroupName').value.trim();
+  if (!groupName) { showPzSetupError('Vui lòng nhập Tên Trường / Đơn vị & Phân hiệu (Mục 2).', 'cGroupName'); return; }
+  if (isGenericPzBoxName(boxName)) { showPzSetupError('Vui lòng đặt Tên vị trí cổng lắp đặt TV Box cụ thể (Mục 3, VD: Cổng Chính 1).', 'cBoxName'); return; }
+  showPzSetupError('', '');
   centralDirty=false;
   postAction('/api/central/config',{
     serverUrl:document.getElementById('cSrvUrl').value.trim(),
-    boxName:document.getElementById('cBoxName').value.trim(),
-    groupName:document.getElementById('cGroupName').value.trim()
+    boxName,
+    groupName
   });
 }
 async function toggleTvHome(){
@@ -2187,10 +2237,44 @@ async function importEncryptedBackupFile(inp){
   rd.readAsText(f,'utf-8');
 }
 function switchMode(){postAction('/api/mode',{mode:document.getElementById('modeSel').value});}
-function remoteLogin(){
-  const username=document.getElementById('accUser').value.trim(), password=document.getElementById('accPass').value, apiDomain=document.getElementById('accDomain').value.trim();
-  if(!username||!password){toast('Nhập đủ tài khoản và mật khẩu');return;}
-  postAction('/api/auth/login',{username,password,apiDomain});document.getElementById('accPass').value='';
+async function remoteLogin(){
+  const modeVal = document.getElementById('modeSel').value;
+  const groupName = document.getElementById('cGroupName').value.trim();
+  const boxName = document.getElementById('cBoxName').value.trim();
+  const username = document.getElementById('accUser').value.trim();
+  const password = document.getElementById('accPass').value;
+  const apiDomain = document.getElementById('accDomain').value.trim();
+  const alreadyAuthed = !!(lastStatus && (lastStatus.isLoggedIn || lastStatus.username));
+
+  const missing = [];
+  let firstId = '';
+  const addMiss = (lbl, id) => { missing.push(lbl); if (!firstId && id) firstId = id; };
+  if (!modeVal) addMiss('1. Chế độ hệ thống', 'modeSel');
+  if (!groupName) addMiss('2. Trường / Đơn vị', 'cGroupName');
+  if (isGenericPzBoxName(boxName)) addMiss('3. Tên vị trí cổng TV Box', 'cBoxName');
+  if (!username) addMiss('4. Tài khoản đơn vị', 'accUser');
+  if (!password.trim() && !alreadyAuthed) addMiss('5. Mật khẩu', 'accPass');
+  if (missing.length > 0) {
+    showPzSetupError('Vui lòng nhập đầy đủ thông tin bắt buộc còn thiếu: ' + missing.join(', ') + '.', firstId);
+    return;
+  }
+  showPzSetupError('', '');
+  centralDirty = false;
+  await api('/api/central/config', 'POST', {
+    serverUrl: document.getElementById('cSrvUrl').value.trim(),
+    boxName,
+    groupName
+  }).catch(()=>{});
+  if (lastStatus && lastStatus.mode && lastStatus.mode !== modeVal) {
+    await api('/api/mode', 'POST', { mode: modeVal }).catch(()=>{});
+  }
+  if (password.trim()) {
+    await postAction('/api/auth/login', { username, password, apiDomain });
+    document.getElementById('accPass').value = '';
+  } else {
+    toast('Đã lưu đầy đủ Đơn vị, Vị trí Box & Chế độ hệ thống.');
+    refresh();
+  }
 }
 async function loginSavedAcc(username){
   toast('Đang chuyển sang tài khoản '+username+'...');
@@ -2294,20 +2378,25 @@ function applyStatusSnapshot(s){
       const alertTitle = document.getElementById('pzA11yRedAlertTitle');
       if (alertTitle) {
         if (!a11yOn && !homeOsOn) {
-          alertTitle.textContent = 'CẢNH BÁO ĐỎ: TV BOX THIẾU CẢ 2 YÊU CẦU BẮT BUỘC — (1) CHƯA BẬT TRỢ NĂNG & (2) CHƯA ĐẶT LÀM GIAO DIỆN HỆ THỐNG';
+          alertTitle.textContent = 'CẢNH BÁO ĐỎ: THIẾU 2 YÊU CẦU TRÊN TV BOX (MÁY CHƯA ROOT) — BẬT TRỰC TIẾP TRÊN TIVI';
         } else if (!a11yOn) {
-          alertTitle.textContent = 'CẢNH BÁO ĐỎ (1/2): TV BOX CHƯA BẬT TRỢ NĂNG — BẮT BUỘC BẬT ĐỂ ĐIỀU KHIỂN & KHỞI ĐỘNG LẠI TỪ XA';
+          alertTitle.textContent = 'CẢNH BÁO ĐỎ (1/2): CHƯA BẬT TRỢ NĂNG TV BOX — DÙNG REMOTE BẬT TRÊN TIVI';
         } else if (!homeOsOn) {
-          alertTitle.textContent = 'CẢNH BÁO ĐỎ (2/2): TV BOX CHƯA ĐẶT APP LÀM GIAO DIỆN HỆ THỐNG — BẮT BUỘC ĐẶT ĐỂ MỞ LẠI MÁY VÀO THẲNG APP';
+          alertTitle.textContent = 'CẢNH BÁO ĐỎ (2/2): CHƯA ĐẶT APP LÀM MÀN HÌNH CHÍNH TV BOX';
         }
       }
+      const bOpenA11y = document.getElementById('btnPzBannerOpenA11y'), pDoneA11y = document.getElementById('pzBannerA11yDonePill');
+      const bSetHome = document.getElementById('btnPzBannerSetHomeOs'), pDoneHome = document.getElementById('pzBannerHomeDonePill');
+      if (bOpenA11y) bOpenA11y.classList.toggle('hide', a11yOn);
+      if (pDoneA11y) pDoneA11y.classList.toggle('hide', !a11yOn);
+      if (bSetHome) bSetHome.classList.toggle('hide', homeOsOn);
+      if (pDoneHome) pDoneHome.classList.toggle('hide', !homeOsOn);
       const chkLine = document.getElementById('pzOnBoxChecklistLine');
       if (chkLine && missingTwoPillars) {
-        const p1 = a11yOn ? '[ĐÃ BẬT] 1. Trợ năng TV Box' : '[CHƯA BẬT - ĐỎ] 1. Trợ năng TV Box';
-        const p2 = homeOsOn ? '[ĐÃ ĐẶT] 2. Giao diện Hệ thống (Vào thẳng App)' : '[CHƯA ĐẶT - ĐỎ] 2. Giao diện Hệ thống (Vào thẳng App)';
-        const p3 = s.isLoggedIn ? '[ĐÃ NẠP] 3. Tài khoản đơn vị' : '[CHƯA NẠP] 3. Tài khoản đơn vị';
-        const p4 = (s.connectedCount > 0) ? ('[ĐÃ NỐI ' + s.connectedCount + '] 4. Máy chấm LAN') : '[CHƯA NỐI] 4. Máy chấm LAN';
-        chkLine.textContent = 'Checklist hoàn thành hệ thống: ' + [p1, p2, p3, p4].join(' · ');
+        const pend = [];
+        if (!a11yOn) pend.push('1. Bật Trợ năng TV');
+        if (!homeOsOn) pend.push('2. Đặt Màn hình chính mặc định');
+        chkLine.textContent = 'Cần bật trên máy: ' + pend.join(' · ');
       }
     }
     document.getElementById('modePill').textContent = s.modeLabel || s.mode || '—';
@@ -2351,20 +2440,61 @@ function applyStatusSnapshot(s){
     document.getElementById('sDev').textContent = (s.connectedCount ?? 0) + '/' + (s.totalDeviceCount ?? 0);
     document.getElementById('sPending').textContent = s.pendingCheckInCount ?? 0;
     document.getElementById('sNextPush').textContent = s.nextAutoPushText || '—';
-    const cCnt = s.connectedCount ?? 0;
+    const cCnt = s.connectedCount ?? (Array.isArray(s.devices) ? s.devices.filter(d => d.connected).length : 0);
+    const csRef = s.centralServer || s.central || {};
+    const effGroup = (csRef.groupName || s.groupName || s.orgName || '').trim();
+    const effBox = (csRef.boxName || s.boxName || '').trim();
+    const effUser = (s.username || '').trim();
+    const hasFullPzSetup = !!(effGroup && !isGenericPzBoxName(effBox) && (s.isLoggedIn || effUser));
+    const a11yOkStep = s.accessibilityEnabled === true;
+    const homeOkStep = (s.isDefaultHomeLauncher !== undefined || s.systemHomeOsEnabled !== undefined)
+      ? !!(s.isDefaultHomeLauncher || s.systemHomeOsEnabled || s.isDeviceOwner)
+      : true;
+    const allPzGreen = a11yOkStep && homeOkStep && hasFullPzSetup && cCnt > 0 && !!s.isRunning;
     const stepStrip = document.getElementById('pzConsoleStepStrip');
-    if (stepStrip) stepStrip.classList.toggle('hide', cCnt > 0 && !!s.isRunning);
+    if (stepStrip) {
+      stepStrip.classList.toggle('hide', cCnt > 0 && !!s.isRunning);
+      if (!allPzGreen) stepStrip.classList.remove('hide');
+    }
+    const greenStrip = document.getElementById('pzAllGreenReadyStrip');
+    if (greenStrip) {
+      greenStrip.classList.toggle('hide', !allPzGreen);
+      const gTxt = document.getElementById('pzAllGreenReadyText');
+      if (gTxt && allPzGreen) {
+        gTxt.textContent = effBox + ' · ' + effGroup + ' · ' + cCnt + ' máy quét đang trực 24/7.';
+      }
+    }
+    const compBar = document.getElementById('pzSetupCompletenessBar');
+    if (compBar) {
+      const items5 = [
+        ['1. Chế độ', !!(s.mode || document.getElementById('modeSel').value)],
+        ['2. Trường/Đơn vị', !!effGroup],
+        ['3. Vị trí Box', !isGenericPzBoxName(effBox)],
+        ['4. Tài khoản', !!(s.isLoggedIn || effUser)],
+        ['5. Quyền TV', a11yOkStep && homeOkStep]
+      ];
+      const cnt5 = items5.filter(x => x[1]).length;
+      compBar.innerHTML =
+        `<span class="pill ${cnt5 === 5 ? 'solid' : 'err'}">${cnt5 === 5 ? 'Đã đủ 5/5 mục' : ('Đã điền ' + cnt5 + '/5 mục')}</span>` +
+        items5.map(it => `<span class="pill ${it[1] ? 'solid' : 'soft'}">${it[0]}: ${it[1] ? 'Đã xong' : 'Thiếu'}</span>`).join('');
+    }
+    const reqStar = document.getElementById('pzPassReqStar');
+    if (reqStar) reqStar.classList.toggle('hide', !!(s.isLoggedIn || effUser));
     const s1Cell = document.getElementById('pzStep1Cell'), s1Num = document.getElementById('pzStep1Num'), s1Sub = document.getElementById('pzStep1Sub');
+    const s2Cell = document.getElementById('pzStep2Cell');
     const s3Cell = document.getElementById('pzStep3Cell'), s3Num = document.getElementById('pzStep3Num'), s3Sub = document.getElementById('pzStep3Sub');
     if (s1Cell && s1Num && s1Sub) {
       s1Cell.className = 'step-guide-cell' + (cCnt > 0 ? ' is-done' : ' is-next');
       s1Num.textContent = '1';
-      s1Sub.textContent = cCnt > 0 ? ('Đã nối ' + cCnt + ' máy quét') : 'Bấm vào đây để dò máy LAN';
+      s1Sub.textContent = cCnt > 0 ? ('Đã xong · ' + cCnt + ' máy quét') : 'Bấm để dò máy LAN';
+    }
+    if (s2Cell) {
+      s2Cell.className = 'step-guide-cell' + (hasFullPzSetup ? ' is-done' : (cCnt > 0 ? ' is-next' : ''));
     }
     if (s3Cell && s3Num && s3Sub) {
-      s3Cell.className = 'step-guide-cell' + (s.isRunning ? ' is-done' : (cCnt > 0 ? ' is-next' : ''));
+      s3Cell.className = 'step-guide-cell' + ((s.isRunning && hasFullPzSetup) ? ' is-done' : (cCnt > 0 ? ' is-next' : ''));
       s3Num.textContent = '3';
-      s3Sub.textContent = s.isRunning ? 'Đang trực tự động 24/7' : (cCnt > 0 ? 'Bấm Bắt đầu để chạy trực' : 'Chờ nối xong Bước 1');
+      s3Sub.textContent = (s.isRunning && hasFullPzSetup) ? 'Đã xong · Đang trực 24/7' : (!hasFullPzSetup ? 'Điền đủ thông tin ở mục 5' : 'Bấm Bắt đầu để trực');
     }
     const upMin = Math.floor((s.uptimeSec||0)/60);
     document.getElementById('metaLine').textContent = (consoleWsConnected ? 'WS • ' : '')+(s.lanIp||'')+' • v'+(s.appVersion||'')+' • '+upMin+'p';
@@ -2385,11 +2515,11 @@ function applyStatusSnapshot(s){
       document.getElementById('tHb').value=s.heartbeatIntervalSec||60; document.getElementById('tTo').value=s.connectTimeoutMs||8000;
       document.getElementById('tNameB').value=s.maxDeviceNameBytes||24;
     }
-    const cs=s.centralServer||{};
+    const cs=s.centralServer||s.central||{};
     if(!centralDirty){
       document.getElementById('cSrvUrl').value=cs.serverUrl||'';
-      document.getElementById('cBoxName').value=cs.boxName||'';
-      document.getElementById('cGroupName').value=cs.groupName||'';
+      document.getElementById('cBoxName').value=cs.boxName||s.boxName||'';
+      document.getElementById('cGroupName').value=cs.groupName||s.groupName||s.orgName||'';
     }
     const csPill=document.getElementById('centralStatePill');
     const topCsPill=document.getElementById('topCentralPill');
@@ -2472,10 +2602,18 @@ function applyStatusSnapshot(s){
       tvBtn.textContent=st.isTvHomeAliasEnabled?'Tắt Màn hình chính TV':'Đặt làm Màn hình chính TV';
       tvBtn.className=st.isTvHomeAliasEnabled?'ghost':'';
     }
-    document.getElementById('startupPermList').innerHTML=(st.items||[]).map(it=>
-      `<div class="item-row"><div><b>${esc(it.title)}</b> <span class="pill ${it.granted?'':(it.required?'err':'soft')}">${it.granted?'Đã cấp':(it.required?'Bắt buộc':'Tuỳ chọn')}</span></div>
-      <div class="row">${it.granted?'':`<button class="soft" type="button" onclick="openPermOnTv('${esc(it.type)}')">Mở trên TV</button>`}</div></div>`
-    ).join('');
+    const permItems = st.items || [];
+    if (st.allMandatoryGranted && permItems.every(it => it.granted)) {
+      document.getElementById('startupPermList').innerHTML =
+        `<div class="item-row" style="padding:8px 10px;background:#ecfdf5;border:1px solid #86efac;border-radius:8px">` +
+        `<b style="color:#15803d;font-size:13px">Đã bật đầy đủ 100% quyền hệ thống trên TV Box</b>` +
+        `<span class="pill solid">Đã xong</span></div>`;
+    } else {
+      document.getElementById('startupPermList').innerHTML = permItems.map(it =>
+        `<div class="item-row"><div><b>${esc(it.title)}</b> <span class="pill ${it.granted?'solid':(it.required?'err':'soft')}">${it.granted?'Đã xong':(it.required?'Cần bật':'Tuỳ chọn')}</span></div>` +
+        `<div class="row">${it.granted?'':`<button class="soft" type="button" onclick="openPermOnTv('${esc(it.type)}')">Mở trên TV</button>`}</div></div>`
+      ).join('');
+    }
 
     const uBan=document.getElementById('updBanner');
     uBan.classList.toggle('hide', !s.updateAvailableVersion);

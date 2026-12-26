@@ -1,7 +1,7 @@
 {
-  "versionCode": 30309,
-  "versionName": "3.3.9",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.3.9/ChamCong_DiemDanh_v3.3.9.apk",
-  "sha256": "e5141a6b7da1bf9930dc737f03f19eda515823811cac4479ca2cafdff7fbaa57",
-  "notes": "PM Chấm công v3.3.9: Nâng cấp hệ thống Google Material Design 3 Expressive Motion & Tương tác đầy đủ trên Web Console :8080 (chuyển cảnh 5 tab mượt mà, thanh tiến trình trên đỉnh, xếp tầng thẻ cascade, đếm số lượt chấm mượt mà, sóng chạm Material Ripple, popup menu/modal đàn hồi, vòng sóng radar chạm/giữ trực tiếp trên màn hình TV và hỗ trợ prefers-reduced-motion) — bảo toàn 100% kích thước thẻ/nút cố định & thang chữ M3; đồng bộ CMIS Web Tổng v5.8.0."
+  "versionCode": 30400,
+  "versionName": "3.4.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.0/ChamCong_DiemDanh_v3.4.0.apk",
+  "sha256": "1eb7a3b27ef3cd69fa76df983defc34ec01d60b9acb2cecd7882d9a19a76b9e0",
+  "notes": "PM Chấm công v3.4.0: Chuẩn hóa Setup hợp nhất bắt buộc đủ 5/5 thông tin (Chế độ, Trường/Đơn vị, Vị trí cổng Box, Tài khoản, Mật khẩu — không bỏ sót mục nào) & thu gọn hướng dẫn tối giản tự báo Xanh trên cả Web :8080 và màn hình TV (dải Xanh 1 dòng khi hoàn tất); đồng bộ CMIS Web Tổng v5.8.1."
 }
