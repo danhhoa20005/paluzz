@@ -88,6 +88,13 @@
   .topbar-meta-row::-webkit-scrollbar{display:none}
   .topbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;flex-shrink:0}
   .topbar-actions > button,.topbar-actions > details.pz-drop > summary{width:116px!important;min-width:116px!important;max-width:116px!important}
+  .panel,.tv-studio > *,.metric-group > *,.id-guard-grid > *,.step-guide-strip > *{min-width:0;max-width:100%;box-sizing:border-box}
+  button,.pill,.sw-pill,.id-pill,.lh-chip,.seg-bar{max-width:100%}
+  @media(max-width:460px){
+    .topbar-actions{flex-wrap:wrap;width:100%}
+    .topbar-actions > button,.topbar-actions > details.pz-drop,.topbar-actions > details.pz-drop > summary{flex:1 1 100px;width:auto!important;min-width:96px!important;max-width:100%!important}
+    .seg-bar{width:100%;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  }
   .metrics-strip{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
   .metric-group{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}
   @media(max-width:720px){.metric-group{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -405,7 +412,7 @@
 
     <!-- Các dải thông báo ngữ cảnh / ngăn kéo hướng dẫn tách khỏi Header để không đẩy trôi thanh Tab -->
     <div id="updBanner" class="panel row sp hide" style="padding:11px 16px;border-color:var(--pri)">
-      <div>
+      <div style="flex:1 1 240px;min-width:min(100%,220px);overflow:hidden">
         <b id="updBannerTitle" style="color:var(--pri-tx);font-size:13.5px">Có bản cập nhật OTA mới</b>
         <div class="sub" id="updBannerSub"></div>
       </div>
@@ -415,11 +422,11 @@
     <!-- CẢNH BÁO ĐỎ TỐI GIẢN KHI THIẾU 1 TRONG 2 TRỤ CỘT (MỤC NÀO ĐÃ BẬT HIỆN XANH, MỤC THIẾU HIỆN NÚT ĐỎ) -->
     <div id="pzA11yRedAlertBanner" class="panel hide" style="padding:10px 14px;background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b">
       <div class="row sp" style="gap:8px;flex-wrap:wrap">
-        <div style="min-width:0;flex:1">
+        <div style="flex:1 1 260px;min-width:min(100%,240px);overflow:hidden">
           <b id="pzA11yRedAlertTitle" style="font-size:13px;color:#b91c1c;display:block">CẢNH BÁO ĐỎ: CHƯA ĐỦ 2 YÊU CẦU TRÊN TV BOX (MÁY CHƯA ROOT)</b>
           <div id="pzOnBoxChecklistLine" style="margin-top:2px;font-size:11.5px;font-weight:700;color:#7f1d1d"></div>
         </div>
-        <div class="row" style="gap:6px;flex-wrap:wrap">
+        <div class="row" style="gap:6px;flex-wrap:wrap;max-width:100%">
           <span id="pzBannerA11yDonePill" class="pill solid hide">1. Trợ năng: Đã bật</span>
           <button id="btnPzBannerOpenA11y" type="button" class="btn-danger-solid" onclick="tvSysAction('open_accessibility')">1. Mở trang Trợ năng trên TV</button>
           <span id="pzBannerHomeDonePill" class="pill solid hide">2. Hệ điều hành TV: Đã đặt</span>
@@ -431,7 +438,7 @@
     <!-- Dải Xanh lá 1 dòng gọn gàng khi TV Box đã cài đủ 100% và đang trực 24/7 -->
     <div id="pzAllGreenReadyStrip" class="panel hide" style="padding:8px 14px;background:#ecfdf5;border:1px solid #86efac;color:#15803d">
       <div class="row sp" style="gap:8px;flex-wrap:wrap">
-        <div class="row" style="gap:8px">
+        <div class="row" style="gap:8px;flex:1 1 240px;min-width:min(100%,220px)">
           <span class="pill solid">ĐÃ CÀI ĐỦ 100%</span>
           <b id="pzAllGreenReadyText" style="font-size:13px;color:#15803d">Đã đủ quyền hệ thống, thông tin đơn vị &amp; đang trực chấm công 24/7.</b>
         </div>

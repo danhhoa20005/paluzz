@@ -1,7 +1,7 @@
 {
-  "versionCode": 30401,
-  "versionName": "3.4.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.1/ChamCong_DiemDanh_v3.4.1.apk",
-  "sha256": "cad961d0e1fd904f2a7b5818789dbf543521eceabbfc7adf16683601e6582d93",
-  "notes": "PM Chấm công v3.4.1: Khắc phục triệt để lỗi Reset/Reboot rơi về Android Home & lỗi crash Direct Boot trước USER_UNLOCKED (mở thẳng vào App qua cửa sổ ưu tiên TYPE_ACCESSIBILITY_OVERLAY vượt chặn BAL Android 10–15, bỏ exitProcess(0) giữ kết nối Trợ năng 24/7, tự chặn OEM TV Launcher), khóa giữ vĩnh viễn Trợ năng & Hệ điều hành TV qua OTA/Reboot (TvHomeLauncherAlias enabled=true, stopWithTask=false), và tối giản giao diện Android TV gọn sạch chỉ giữ thông tin thiết yếu; đồng bộ CMIS Web Tổng v5.8.2."
+  "versionCode": 30402,
+  "versionName": "3.4.2",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.2/ChamCong_DiemDanh_v3.4.2.apk",
+  "sha256": "c20f4c5a3f52d2a117481231f2f589cb05230b13342117456e684211ecfd602f",
+  "notes": "PM Chấm công v3.4.2: Lớp khiên bố cục co giãn thông minh chống ép cột chữ dọc 1 từ/dòng, chống nút đè huy hiệu và chống tràn thanh công cụ / lưới trên cổng Web :8080 ở mọi kích cỡ màn hình; đồng bộ CMIS Web Tổng v5.8.3."
 }
