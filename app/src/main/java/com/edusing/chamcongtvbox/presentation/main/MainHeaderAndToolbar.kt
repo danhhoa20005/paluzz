@@ -196,7 +196,7 @@ internal fun GatewayHeroPanel(
                             TammiStatusPill(vis.badgeLabel, tone = vis.badgeTone)
                         }
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = if (ui.isTvDevice) 14.sp else 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        SystemInstallStatusStrip(showSummary = true)
+                        SystemInstallStatusStrip(showSummary = false, compactWhenAllGranted = true)
                     }
                     TvActionButton(ctaText, ctaBgColor, ctaAction, enabled = ctaEnabled)
                     TammiOutlinedButton("Kiosk", onOpenKiosk, contentColor = AppColors.Primary, borderColor = AppColors.Primary.copy(alpha = 0.42f))
@@ -210,7 +210,7 @@ internal fun GatewayHeroPanel(
                             TammiStatusPill(vis.badgeLabel, tone = vis.badgeTone)
                         }
                         Text(state.statusHint.ifBlank { statsLine }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        SystemInstallStatusStrip(showSummary = false)
+                        SystemInstallStatusStrip(showSummary = false, compactWhenAllGranted = true)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         TvActionButton(ctaText, ctaBgColor, ctaAction, Modifier.weight(1f), enabled = ctaEnabled)

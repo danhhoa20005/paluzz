@@ -30,17 +30,23 @@ class BootReceiver : BroadcastReceiver() {
         if (!TvAutoBootHelper.isUserUnlocked(appCtx)) return
 
         val app = appCtx as? AttendanceTvApp ?: return
+        app.ensureInitializedAfterUnlock()
+        TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
+        SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(appCtx)
+        SystemRebootAndBootBridge.armPostResetForegroundGuard(90_000L)
+
         val cfg = app.container.configRepository.getConfig()
         val isPackageReplaced = action == Intent.ACTION_MY_PACKAGE_REPLACED
         if (isPackageReplaced) {
             SelfOtaAutoConfirmer.disarm()
         }
         AndroidApkInstaller.autoProvisionZeroTouchPermissionsAsync(appCtx)
-        // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn; nếu có lệnh Reset/Reboot vào thẳng App thì mở bung ngay giao diện Trạm trực!
-        val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced || forcedDirectOpen
+        // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn; nếu có lệnh Reset/Reboot hoặc chế độ tự chạy khi có điện -> mở thẳng giao diện App!
+        val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced || forcedDirectOpen || TvAutoBootHelper.isDefaultHomeLauncher(appCtx)
         AttendanceForegroundService.start(appCtx, fromBoot = shouldAutoOpenAndPoll)
         if (shouldAutoOpenAndPoll) {
             TvAutoBootHelper.launchMainActivitySafe(appCtx)
+            com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.instance?.scheduleForegroundLaunchWaves()
         }
     }
 

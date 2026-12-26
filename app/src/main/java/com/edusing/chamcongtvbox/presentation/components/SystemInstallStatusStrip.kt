@@ -27,6 +27,7 @@ import com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge
 @Composable
 fun SystemInstallStatusStrip(
     showSummary: Boolean = true,
+    compactWhenAllGranted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -40,6 +41,15 @@ fun SystemInstallStatusStrip(
 
     val doneCount = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
     val allInstalled = a11yOn && homeOsOn
+
+    if (compactWhenAllGranted && allInstalled) {
+        TammiStatusPill(
+            label = "Hệ thống 2/2: ĐÃ CÀI",
+            tone = TammiBadgeTone.SUCCESS,
+            modifier = modifier,
+        )
+        return
+    }
 
     FlowRow(
         modifier = modifier,

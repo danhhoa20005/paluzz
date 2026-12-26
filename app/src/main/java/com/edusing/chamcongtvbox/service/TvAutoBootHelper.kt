@@ -98,8 +98,10 @@ object TvAutoBootHelper {
 
     fun isTvHomeAliasEnabled(context: Context): Boolean = runCatching {
         val comp = ComponentName(context.packageName, TV_HOME_ALIAS_CLASS)
-        context.packageManager.getComponentEnabledSetting(comp) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-    }.getOrDefault(false)
+        val state = context.packageManager.getComponentEnabledSetting(comp)
+        state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+            state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+    }.getOrDefault(true)
 
     @Suppress("DEPRECATION")
     fun isDefaultHomeLauncher(context: Context): Boolean {
@@ -128,6 +130,7 @@ object TvAutoBootHelper {
     /** Bật alias Màn hình chính TV Box và kích hoạt hộp thoại `RoleManager.ROLE_HOME` hoặc bảng chọn Home mặc định (1 chạm). */
     fun enableTvHomeLauncherAndPrompt(context: Context): Pair<Boolean, String> {
         val appCtx = context.applicationContext
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         setAdminExplicitlyDisabledHomeOs(appCtx, disabled = false)
         setTvHomeAliasEnabled(appCtx, enabled = true)
 
@@ -154,6 +157,7 @@ object TvAutoBootHelper {
 
     /** Chuỗi dự phòng khi ROM TV Box ẩn `RoleManager` hoặc tự hủy nhanh `RequestRoleActivity`. */
     fun launchHomeSettingsOrChooserFallback(context: Context): Pair<Boolean, String> {
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         val appCtx = context.applicationContext
         val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         if (runCatching { homeSettings.resolveActivity(appCtx.packageManager) != null }.getOrDefault(false) &&
@@ -194,6 +198,7 @@ object TvAutoBootHelper {
 
     /** Mở màn hình cấp quyền "Hiển thị trên ứng dụng khác" (dự phòng trên ROM khóa cứng đổi Launcher). */
     fun openOverlayPermissionSettings(context: Context) {
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             runCatching {
                 val intent = Intent(
@@ -219,23 +224,35 @@ object TvAutoBootHelper {
 
     /** Mở Cài đặt hệ thống của TV Box (lối thoát nhanh khi đang làm Giao diện Hệ thống). */
     fun openSystemSettings(context: Context) {
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         runCatching {
             context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
-    /** Mở thẳng [MainActivity] lên tiền cảnh an toàn sau khi TV Box vừa có điện lại. */
+    /** Mở thẳng [MainActivity] lên tiền cảnh an toàn sau khi TV Box vừa có điện lại hoặc Reset (ưu tiên cửa sổ Trợ năng vượt BAL Android 10–15). */
     fun launchMainActivitySafe(context: Context): Boolean = runCatching {
-        val launch = Intent(context.applicationContext, MainActivity::class.java).apply {
+        val appCtx = context.applicationContext
+        val launch = Intent(appCtx, MainActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
             )
             putExtra(EXTRA_FROM_BOOT, true)
         }
-        context.applicationContext.startActivity(launch)
+        val a11y = (context as? com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService)
+            ?: com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.instance
+        if (a11y != null && a11y.launchActivityFromAccessibility(launch)) {
+            return@runCatching true
+        }
+        val activeAct = InAppWindowBridge.activeActivity()?.takeIf { !it.isFinishing }
+        if (activeAct != null && runCatching { activeAct.startActivity(launch); true }.getOrDefault(false)) {
+            return@runCatching true
+        }
+        appCtx.startActivity(launch)
         true
     }.getOrDefault(false)
 

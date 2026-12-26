@@ -44,8 +44,17 @@ object CrashRecoveryHandler {
         }
     }
 
+    private fun protectedPrefsContext(context: Context): Context {
+        val appCtx = context.applicationContext
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            runCatching { appCtx.createDeviceProtectedStorageContext() }.getOrNull() ?: appCtx
+        } else {
+            appCtx
+        }
+    }
+
     fun readLastCrashSummary(context: Context): String = runCatching {
-        context.applicationContext
+        protectedPrefsContext(context)
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_LAST_ERROR, "")
             .orEmpty()
@@ -56,7 +65,7 @@ object CrashRecoveryHandler {
         val summary = "${throwable.javaClass.simpleName}: ${throwable.message.orEmpty().take(160)}"
         runCatching { Log.e(TAG, "Phát hiện crash bất ngờ — chuẩn bị tự hồi sinh: $summary", throwable) }
 
-        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = protectedPrefsContext(appCtx).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val existing = prefs.getString(KEY_TIMESTAMPS, "")
             .orEmpty()
             .split(',')
@@ -70,7 +79,7 @@ object CrashRecoveryHandler {
         if (!decision.allowRestart) return
 
         val app = appCtx as? AttendanceTvApp
-        val cfg = runCatching { app?.container?.configRepository?.getConfig() }.getOrNull()
+        val cfg = runCatching { app?.containerOrNullIfUnlocked()?.configRepository?.getConfig() }.getOrNull()
         if (cfg != null && !cfg.autoStartOnBoot) return
 
         scheduleServiceResurrection(appCtx)

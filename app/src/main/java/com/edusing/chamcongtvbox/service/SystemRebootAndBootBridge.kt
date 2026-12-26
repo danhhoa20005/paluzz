@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
-import kotlin.system.exitProcess
 
 /**
  * Cầu nối can thiệp hệ thống Android TV Box toàn diện (tích hợp sẵn trọn bộ "Cách 2: Mở khóa vĩnh viễn 1 chạm" ngay trong App):
@@ -89,6 +88,30 @@ object SystemRebootAndBootBridge {
 
     @Volatile
     private var pendingAutoReturnAfterA11yEnableUntilMs: Long = 0L
+
+    @Volatile
+    private var postResetGuardUntilElapsedMs: Long = 0L
+
+    @Volatile
+    var systemFlowPauseUntilElapsedMs: Long = 0L
+        private set
+
+    fun armPostResetForegroundGuard(durationMs: Long = 60_000L) {
+        val nextUntil = SystemClock.elapsedRealtime() + durationMs.coerceIn(5_000L, 180_000L)
+        if (nextUntil > postResetGuardUntilElapsedMs) {
+            postResetGuardUntilElapsedMs = nextUntil
+        }
+    }
+
+    fun isInPostResetGuardWindow(): Boolean =
+        SystemClock.elapsedRealtime() < postResetGuardUntilElapsedMs
+
+    fun pauseKioskWatchdogForSystemFlow(durationMs: Long = 240_000L) {
+        systemFlowPauseUntilElapsedMs = SystemClock.elapsedRealtime() + durationMs.coerceIn(5_000L, 600_000L)
+    }
+
+    fun isSystemFlowPaused(): Boolean =
+        SystemClock.elapsedRealtime() < systemFlowPauseUntilElapsedMs
 
     fun consumePendingReturnOnAccessibilityConnected(): Boolean {
         val until = pendingAutoReturnAfterA11yEnableUntilMs
@@ -744,6 +767,7 @@ object SystemRebootAndBootBridge {
         if (trySilentEnableAccessibilityFast(appCtx)) {
             return true to "Trợ năng TV Box đã BẬT sẵn sàng!"
         }
+        pauseKioskWatchdogForSystemFlow(240_000L)
         pendingAutoReturnAfterA11yEnableUntilMs = SystemClock.elapsedRealtime() + 300_000L
         val opened = TvRemoteAccessibilityService.openSettings(appCtx)
         return if (opened) {
@@ -982,67 +1006,58 @@ object SystemRebootAndBootBridge {
             }
         }
 
-        // Tầng 7 (Dự phòng cuối cùng nếu sau tất cả các tầng phần cứng máy vẫn chưa sập nguồn do Box khoá kín chưa bấm mở khoá):
-        // Tự tắt sạch tiến trình App và khởi động lạnh lại thẳng vào màn hình Chấm công để giải phóng treo đơ 100%!
-        scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 300L)
+        // Tầng 7: Dự phòng cuối cùng nếu sau tất cả các tầng phần cứng máy vẫn chưa sập nguồn — làm mới sạch và mở thẳng vào màn hình App (tuyệt đối không exitProcess làm văng về Home hay rớt Trợ năng)!
+        performCleanResetStraightToForegroundNow(appCtx)
     }
 
     /**
-     * Chỉ mở lại nhanh tiến trình phần mềm (khi người dùng bấm nút phụ "Chỉ mở lại phần mềm").
+     * Làm mới sạch tiến trình phần mềm và đưa thẳng màn hình ứng dụng lên tiền cảnh (giữ nguyên kết nối Trợ năng & Hệ điều hành TV).
      */
-    fun requestColdAppRestart(context: Context, delayMs: Long = 650L): Pair<Boolean, String> {
+    fun requestColdAppRestart(context: Context, delayMs: Long = 350L): Pair<Boolean, String> {
         val appCtx = context.applicationContext
-        markPendingBootStraightIntoApp(appCtx, lockSystemHome = false)
+        markPendingBootStraightIntoApp(appCtx, lockSystemHome = true)
+        armPostResetForegroundGuard(60_000L)
+        TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
+        trySilentEnableAccessibilityFast(appCtx)
         Thread {
-            runCatching { Thread.sleep(delayMs.coerceIn(200L, 3_000L)) }
-            scheduleExactColdRestartNow(appCtx, waitBeforeKillMs = 250L)
+            runCatching { Thread.sleep(delayMs.coerceIn(120L, 2_000L)) }
+            performCleanResetStraightToForegroundNow(appCtx)
         }.apply {
-            name = "Paluzz-Cold-Restart"
+            name = "Paluzz-Clean-Reset"
             isDaemon = true
             start()
         }
-        return true to "Đang tắt và mở lại nhanh phần mềm Chấm công (sau 2 giây)..."
+        return true to "Đang làm mới & mở thẳng lại màn hình Chấm công (giữ nguyên Trợ năng & Hệ điều hành TV)..."
     }
 
-    private fun scheduleExactColdRestartNow(appCtx: Context, waitBeforeKillMs: Long) {
-        runCatching {
-            val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-
-            val wakeIntent = Intent(appCtx, BootReceiver::class.java).apply {
-                setPackage(appCtx.packageName)
-                action = ACTION_FORCE_BOOT_INTO_APP
-            }
-            val broadcastPi = PendingIntent.getBroadcast(appCtx, 30901, wakeIntent, flags)
-            val triggerBroadcastAt = SystemClock.elapsedRealtime() + 850L
-
-            val actIntent = Intent(appCtx, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-            val activityPi = PendingIntent.getActivity(appCtx, 30902, actIntent, flags)
-            val triggerActivityAt = SystemClock.elapsedRealtime() + 1_150L
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am?.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerBroadcastAt, broadcastPi)
-                am?.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerActivityAt, activityPi)
-            } else {
-                am?.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerBroadcastAt, broadcastPi)
-                am?.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerActivityAt, activityPi)
+    internal fun performCleanResetStraightToForegroundNow(appCtx: Context) {
+        armPostResetForegroundGuard(60_000L)
+        systemFlowPauseUntilElapsedMs = 0L
+        TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
+        trySilentEnableAccessibilityFast(appCtx)
+        (appCtx as? com.edusing.chamcongtvbox.AttendanceTvApp)?.ensureInitializedAfterUnlock()
+        AttendanceForegroundService.start(appCtx, fromBoot = true)
+        mainHandler?.post {
+            runCatching {
+                TvAutoBootHelper.launchMainActivitySafe(appCtx)
             }
         }
-        TvAutoBootHelper.launchMainActivitySafe(appCtx)
-        runCatching { Thread.sleep(waitBeforeKillMs) }
-        exitProcess(0)
+        TvRemoteAccessibilityService.instance
+            ?.scheduleForegroundLaunchWaves(longArrayOf(350L, 1_100L, 2_400L, 4_500L, 7_500L))
     }
 
     fun runPostBootForegroundBurst(context: Context, scope: CoroutineScope) {
         val appCtx = context.applicationContext
         val pkg = appCtx.packageName
+        armPostResetForegroundGuard(75_000L)
         scope.launch(Dispatchers.IO) {
-            val checkpointsMs = longArrayOf(0L, 1_500L, 2_500L, 3_500L, 5_000L, 7_000L, 10_000L, 14_000L)
+            val checkpointsMs = longArrayOf(0L, 900L, 1_800L, 3_000L, 4_500L, 6_500L, 9_500L, 14_000L, 20_000L, 30_000L)
             val hasRoot = hasRootSu(allowInteractiveGrant = false)
             for (waitMs in checkpointsMs) {
                 if (waitMs > 0L) delay(waitMs)
+                if (isSystemFlowPaused()) continue
+                TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
+                trySilentEnableAccessibilityFast(appCtx)
                 if (!TvAutoBootHelper.isAppInForeground()) {
                     TvAutoBootHelper.launchMainActivitySafe(appCtx)
                     if (hasRoot) {

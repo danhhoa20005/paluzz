@@ -97,9 +97,9 @@ object StartupPermissionsHelper {
         if (canResolveA11y) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.REMOTE_ACCESSIBILITY,
-                title = "Trợ năng TV Box (Điều khiển, Nguồn & Tự cập nhật)",
-                description = "Yêu cầu bắt buộc 1/2: Bật 1 bước để điều khiển từ xa, khởi động lại nguồn cứng từ xa và tự xác nhận cập nhật phần mềm 24/7.",
-                actionLabel = "Bật Trợ năng TV Box (1 bước)",
+                title = "Trợ năng TV Box",
+                description = "Bấm OK → Chọn Chấm Công TV Box → Gạt BẬT (ON) để điều khiển & tự cập nhật 24/7.",
+                actionLabel = "Bật Trợ năng TV Box",
                 granted = a11yGranted,
                 required = true,
             )
@@ -109,18 +109,18 @@ object StartupPermissionsHelper {
         if (canResolveHome) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
-                title = "Thay thế Giao diện Hệ thống (Mở lại máy vào thẳng App)",
-                description = "Yêu cầu bắt buộc 2/2: Chọn \"Chấm công & Điểm danh\" làm Ứng dụng Màn hình chính mặc định (Đặt làm mặc định / Luôn chọn) để khi bật lại nguồn hoặc bấm Home trên điều khiển, TV Box vào thẳng App như Hệ điều hành.",
-                actionLabel = "Đặt làm Giao diện Hệ thống TV (1 bước)",
+                title = "Hệ điều hành TV (Vào thẳng App)",
+                description = "Bấm OK → Chọn \"Chấm công & Điểm danh\" → Luôn chọn (Đặt làm mặc định).",
+                actionLabel = "Đặt làm Hệ điều hành TV",
                 granted = isDefaultHomeLauncher,
                 required = true,
             )
         } else if (sdkInt >= Build.VERSION_CODES.Q && canResolveOverlay) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
-                title = "Tự động vào thẳng App khi khởi động lại",
-                description = "ROM này khóa đổi Launcher: Bật \"Hiển thị trên ứng dụng khác\" để khi khởi động lại máy tự mở thẳng vào App.",
-                actionLabel = "Cấp quyền tự vào thẳng App",
+                title = "Tự mở thẳng vào App khi bật máy",
+                description = "Bấm OK → Gạt BẬT \"Hiển thị trên ứng dụng khác\" rồi bấm Back quay lại.",
+                actionLabel = "Bật tự mở vào App",
                 granted = canAutoBoot,
                 required = true,
             )
@@ -130,9 +130,9 @@ object StartupPermissionsHelper {
         if (sdkInt >= Build.VERSION_CODES.M && canResolveBattery) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.BATTERY_UNRESTRICTED,
-                title = "Chạy nền 24/7 (Bỏ giới hạn pin)",
-                description = "Bắt buộc bật: Ngăn Android tự đóng ngầm dịch vụ chấm công khi chạy liên tục cả ngày đêm.",
-                actionLabel = "Bỏ giới hạn pin",
+                title = "Chạy nền 24/7 (Bỏ giới hạn Pin)",
+                description = "Bấm OK → Chọn \"Cho phép / Không hạn chế\" để chạy liên tục 24/7.",
+                actionLabel = "Bỏ giới hạn Pin",
                 granted = ignoringBattery,
                 required = true,
             )
@@ -141,8 +141,8 @@ object StartupPermissionsHelper {
         if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.NOTIFICATIONS,
-                title = "Thông báo trạng thái trực 24/7",
-                description = "Bắt buộc bật: Hiển thị thanh trạng thái dịch vụ đang trực và giữ tiến trình hoạt động 24/7.",
+                title = "Thông báo trạng thái 24/7",
+                description = "Bấm OK → Chọn \"Cho phép\" thông báo.",
                 actionLabel = "Cho phép thông báo",
                 granted = notifGranted,
                 required = true,
@@ -152,9 +152,9 @@ object StartupPermissionsHelper {
         if (sdkInt >= Build.VERSION_CODES.O && canResolveInstall) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.INSTALL_UPDATES,
-                title = "Cho phép tự cập nhật phần mềm (OTA)",
-                description = "Bắt buộc bật: Cho phép tự động nâng cấp phiên bản mới từ hệ thống không gián đoạn.",
-                actionLabel = "Cho phép cài đặt OTA",
+                title = "Tự cập nhật phần mềm (OTA)",
+                description = "Bấm OK → Gạt BẬT \"Cho phép từ nguồn này\" rồi bấm Back quay lại.",
+                actionLabel = "Cho phép cập nhật OTA",
                 granted = installGranted,
                 required = true,
             )
@@ -236,6 +236,7 @@ object StartupPermissionsHelper {
     /** Mở màn hình bỏ giới hạn pin (hỗ trợ Oppo/Realme/OnePlus và mọi máy Android 6–15). */
     @SuppressLint("BatteryLife")
     fun openBatteryOptimizationSettings(context: Context) {
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         val mfg = Build.MANUFACTURER.orEmpty().lowercase(Locale.ROOT)
         if (mfg.contains("oppo") || mfg.contains("realme") || mfg.contains("oneplus")) {
             val opened = startSafe(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
@@ -265,6 +266,7 @@ object StartupPermissionsHelper {
 
     /** Mở trang Cài đặt thông báo ứng dụng (dùng khi hộp thoại hệ thống bị từ chối vĩnh viễn). */
     fun openNotificationSettings(context: Context) {
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startSafe(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         } else false
@@ -275,6 +277,7 @@ object StartupPermissionsHelper {
 
     /** Mở trang cho phép cài đặt bản cập nhật APK (Nguồn không xác định, Android 8+). */
     fun openInstallUnknownAppsSettings(context: Context) {
+        SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val direct = startSafe(context, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
             if (direct) return

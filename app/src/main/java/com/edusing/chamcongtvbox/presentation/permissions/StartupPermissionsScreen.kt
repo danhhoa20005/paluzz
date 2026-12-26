@@ -98,39 +98,35 @@ fun StartupPermissionsScreen(
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
+                    modifier = Modifier.weight(0.95f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
                 ) {
                     PermissionsHeaderBanner(
                         snapshot = snapshot,
-                        isTv = ui.isTvDevice,
                         unlockBusy = unlockBusy,
                         unlockBanner = unlockBanner,
                         nextPending = nextPending,
-                        primaryFocusRequester = primaryFocusRequester,
-                        onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
-                        onRecheckNow = onRecheckNow,
-                    )
-                    CompanionAndIdentitySummarySection(
-                        snapshot = snapshot,
                         webConsoleUrl = webConsoleUrl,
                         shortId = shortId,
                         pairingCode = pairingCode,
                         rootShortLabel = rootShortLabel,
                         showDefaultPinHint = showDefaultPinHint,
-                        compact = true,
+                        primaryFocusRequester = primaryFocusRequester,
+                        onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
+                        onRecheckNow = onRecheckNow,
                     )
                 }
 
                 Column(
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
+                    modifier = Modifier.weight(1.05f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
                 ) {
                     snapshot.mandatoryItems.forEachIndexed { idx, item ->
                         PermissionRequirementCard(
                             stepNumber = idx + 1,
                             totalCount = totalCount,
                             item = item,
+                            isNextPending = nextPending?.type == item.type,
                             compactWhenGranted = true,
                             onRequest = {
                                 if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
@@ -149,14 +145,18 @@ fun StartupPermissionsScreen(
                     .widthIn(max = 540.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(TammiSpacing.sm),
             ) {
                 PermissionsHeaderBanner(
                     snapshot = snapshot,
-                    isTv = ui.isTvDevice,
                     unlockBusy = unlockBusy,
                     unlockBanner = unlockBanner,
                     nextPending = nextPending,
+                    webConsoleUrl = webConsoleUrl,
+                    shortId = shortId,
+                    pairingCode = pairingCode,
+                    rootShortLabel = rootShortLabel,
+                    showDefaultPinHint = showDefaultPinHint,
                     primaryFocusRequester = primaryFocusRequester,
                     onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
                     onRecheckNow = onRecheckNow,
@@ -167,6 +167,7 @@ fun StartupPermissionsScreen(
                         stepNumber = idx + 1,
                         totalCount = totalCount,
                         item = item,
+                        isNextPending = nextPending?.type == item.type,
                         compactWhenGranted = true,
                         onRequest = {
                             if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
@@ -177,91 +178,22 @@ fun StartupPermissionsScreen(
                         },
                     )
                 }
-
-                CompanionAndIdentitySummarySection(
-                    snapshot = snapshot,
-                    webConsoleUrl = webConsoleUrl,
-                    shortId = shortId,
-                    pairingCode = pairingCode,
-                    rootShortLabel = rootShortLabel,
-                    showDefaultPinHint = showDefaultPinHint,
-                    compact = false,
-                )
             }
         }
-    }
-}
-
-@Composable
-private fun CompanionAndIdentitySummarySection(
-    snapshot: StartupPermissionsSnapshot,
-    webConsoleUrl: String,
-    shortId: String,
-    pairingCode: String,
-    rootShortLabel: String,
-    showDefaultPinHint: Boolean,
-    compact: Boolean,
-) {
-    if (snapshot.companionItems.isNotEmpty()) {
-        val doneCompanion = snapshot.companionItems.count { it.granted }
-        TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Quyền nền 24/7 tự xin kèm theo (Pin / OTA / Thông báo)",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = AppColors.Text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                TammiStatusPill(
-                    label = "Đã cấp $doneCompanion/${snapshot.companionItems.size}",
-                    tone = if (doneCompanion == snapshot.companionItems.size) TammiBadgeTone.SUCCESS else TammiBadgeTone.NEUTRAL,
-                )
-            }
-            if (!compact) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Các quyền nền này sẽ được hệ thống tự động hỏi gọn sau khi hoàn thành 2 trụ cột bắt buộc ở trên (không chặn màn hình cài đặt).",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.TextSecondary,
-                    lineHeight = 16.sp,
-                )
-            }
-        }
-    }
-
-    TammiGlassPanel(Modifier.fillMaxWidth(), PaddingValues(TammiSpacing.md), tier = LiquidGlassTier.CHROME) {
-        val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
-        val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
-        val rootText = if (rootShortLabel.isNotBlank()) " • $rootShortLabel" else ""
-        val lanText = if (webConsoleUrl.isNotBlank()) " • LAN: ${webConsoleUrl.removePrefix("http://")}" else ""
-        val pinText = if (showDefaultPinHint && webConsoleUrl.isNotBlank()) " (Mã PIN: 1234)" else ""
-        Text(
-            text = "$idText$pairText$rootText$lanText$pinText",
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            color = AppColors.PrimaryText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
 @Composable
 private fun PermissionsHeaderBanner(
     snapshot: StartupPermissionsSnapshot,
-    isTv: Boolean,
     unlockBusy: Boolean,
     unlockBanner: String,
     nextPending: StartupPermissionItem?,
+    webConsoleUrl: String,
+    shortId: String,
+    pairingCode: String,
+    rootShortLabel: String,
+    showDefaultPinHint: Boolean,
     primaryFocusRequester: FocusRequester,
     onRequestNext: () -> Unit,
     onRecheckNow: () -> Unit,
@@ -273,10 +205,7 @@ private fun PermissionsHeaderBanner(
     val homeOsGranted = snapshot.isSystemHomeOsGranted
     val anyMissing = !a11yGranted || !homeOsGranted || done < total
 
-    val headerTitle = when {
-        anyMissing -> "KHÓA ĐĂNG NHẬP · CHƯA BẬT HẾT YÊU CẦU HỆ THỐNG ($done/$total)"
-        else -> "ĐÃ BẬT HẾT $done/$total YÊU CẦU HỆ THỐNG · MỞ TRANG ĐĂNG NHẬP"
-    }
+    val headerTitle = if (anyMissing) "Cần bật đủ quyền hệ thống ($done/$total)" else "Đã sẵn sàng ($done/$total)"
 
     Column(
         modifier = Modifier
@@ -301,16 +230,17 @@ private fun PermissionsHeaderBanner(
                     modifier = Modifier.weight(1f),
                 )
                 TammiStatusPill(
-                    label = if (anyMissing) "BẮT BUỘC BẬT HẾT $done/$total" else "ĐÃ BẬT HẾT $done/$total",
+                    label = if (anyMissing) "Đạt $done/$total" else "Đủ $done/$total",
                     tone = if (done >= total) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
                 )
             }
             Text(
-                text = "Máy TV Box chưa Root — dùng Remote bật trực tiếp các mục báo đỏ bên cạnh để mở trang Đăng nhập.",
+                text = "Máy chưa Root — bấm OK bật lần lượt từng mục bên phải.",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextSecondary,
-                lineHeight = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
@@ -329,7 +259,7 @@ private fun PermissionsHeaderBanner(
             }
             if (nextPending != null) {
                 TvActionButton(
-                    text = "Bấm OK mở cài trên máy (${done + 1}/$total): ${nextPending.actionLabel}",
+                    text = "Bấm OK (${done + 1}/$total): ${nextPending.actionLabel}",
                     containerColor = AppColors.Red,
                     enabled = !unlockBusy,
                     onClick = onRequestNext,
@@ -337,12 +267,26 @@ private fun PermissionsHeaderBanner(
                 )
             }
             TammiOutlinedButton(
-                text = "Đã bật trên máy → Kiểm tra lại",
+                text = "Kiểm tra lại",
                 onClick = onRecheckNow,
                 enabled = !unlockBusy,
                 contentColor = AppColors.Primary,
                 compact = true,
                 modifier = Modifier.fillMaxWidth(),
+            )
+            val idText = if (shortId.isNotBlank()) "ID $shortId" else "ID ---"
+            val pairText = if (pairingCode.isNotBlank()) " • Ghép: $pairingCode" else ""
+            val rootText = if (rootShortLabel.isNotBlank()) " • $rootShortLabel" else ""
+            val lanText = if (webConsoleUrl.isNotBlank()) " • LAN ${webConsoleUrl.removePrefix("http://")}" else ""
+            val pinText = if (showDefaultPinHint && webConsoleUrl.isNotBlank()) " (PIN: 1234)" else ""
+            Text(
+                text = "$idText$pairText$rootText$lanText$pinText",
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.PrimaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -353,17 +297,20 @@ private fun PermissionRequirementCard(
     stepNumber: Int,
     totalCount: Int,
     item: StartupPermissionItem,
+    isNextPending: Boolean = false,
     compactWhenGranted: Boolean = true,
     onRequest: () -> Unit,
 ) {
     val isMissingRequired = !item.granted && item.required
     val border = when {
         item.granted -> AppColors.Green.copy(alpha = 0.38f)
-        isMissingRequired -> AppColors.Red.copy(alpha = 0.72f)
+        isNextPending -> AppColors.Red.copy(alpha = 0.78f)
+        isMissingRequired -> AppColors.Red.copy(alpha = 0.32f)
         else -> AppColors.Border
     }
-    val cardPadding = if (item.granted && compactWhenGranted) {
-        PaddingValues(horizontal = TammiSpacing.md, vertical = 10.dp)
+    val isExpandedCard = !item.granted && (isNextPending || !compactWhenGranted)
+    val cardPadding = if (!isExpandedCard) {
+        PaddingValues(horizontal = TammiSpacing.md, vertical = 9.dp)
     } else {
         PaddingValues(TammiSpacing.md)
     }
@@ -380,15 +327,17 @@ private fun PermissionRequirementCard(
                 modifier = Modifier.weight(1f),
             )
             TammiStatusPill(
-                label = if (item.granted) "Đã xong" else "CHƯA BẬT · ĐỎ",
+                label = when {
+                    item.granted -> "Đã xong"
+                    isNextPending -> "CẦN BẬT"
+                    else -> "Chờ bật"
+                },
                 tone = if (item.granted) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
             )
         }
-        if (!item.granted || !compactWhenGranted) {
+        if (isExpandedCard) {
             Spacer(Modifier.height(4.dp))
-            Text(item.description, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary, lineHeight = 17.sp)
-        }
-        if (!item.granted) {
+            Text(item.description, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.TextSecondary, lineHeight = 16.sp)
             Spacer(Modifier.height(TammiSpacing.sm))
             TvActionButton(
                 text = item.actionLabel,

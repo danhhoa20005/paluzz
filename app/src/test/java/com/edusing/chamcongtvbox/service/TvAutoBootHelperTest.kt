@@ -49,6 +49,7 @@ class TvAutoBootHelperTest {
     fun bootReceiver_acceptsAllTvBoxBootActionsAndRejectsUnrelated() {
         assertTrue(BootReceiver.isBootAction(Intent.ACTION_BOOT_COMPLETED))
         assertTrue(BootReceiver.isBootAction(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertTrue(BootReceiver.isBootAction(Intent.ACTION_USER_UNLOCKED))
         assertTrue(BootReceiver.isBootAction(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertTrue(BootReceiver.isBootAction(Intent.ACTION_REBOOT))
         assertTrue(BootReceiver.isBootAction("android.intent.action.QUICKBOOT_POWERON"))
@@ -56,6 +57,45 @@ class TvAutoBootHelperTest {
         assertTrue(BootReceiver.isBootAction("com.intent.action.BOOT"))
         assertTrue(BootReceiver.isBootAction(SystemRebootAndBootBridge.ACTION_FORCE_BOOT_INTO_APP))
         assertFalse(BootReceiver.isBootAction(Intent.ACTION_AIRPLANE_MODE_CHANGED))
+    }
+
+    @Test
+    fun accessibilityPersistenceAndExternalLauncherIntercept_detectsLaunchersAndNeverBlocksSettings() {
+        val pkg = "com.edusing.chamcongtvbox"
+        val svcCls = "com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService"
+        assertTrue(
+            com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.matchesAccessibilityComponentList(
+                packageName = pkg,
+                serviceClassName = svcCls,
+                enabledServicesRaw = "com.other/com.other.Svc:$pkg/.service.remote.TvRemoteAccessibilityService",
+                accessibilityEnabledInt = 1,
+            )
+        )
+        assertTrue(
+            com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.matchesAccessibilityComponentList(
+                packageName = pkg,
+                serviceClassName = svcCls,
+                enabledServicesRaw = "$pkg/$svcCls",
+                accessibilityEnabledInt = 1,
+            )
+        )
+        assertFalse(
+            com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.matchesAccessibilityComponentList(
+                packageName = pkg,
+                serviceClassName = svcCls,
+                enabledServicesRaw = "$pkg/$svcCls",
+                accessibilityEnabledInt = 0,
+            )
+        )
+
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.google.android.tvlauncher"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.google.android.apps.tv.launcherx"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.droidlogic.mboxlauncher"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.softwinner.TvdLauncher"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.android.tv.settings"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.google.android.permissioncontroller"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.android.packageinstaller"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isLikelyExternalHomeLauncherPackage("com.example.cardreader"))
     }
 
     @Test

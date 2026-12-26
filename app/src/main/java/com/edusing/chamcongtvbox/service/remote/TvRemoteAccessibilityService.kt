@@ -2,17 +2,26 @@ package com.edusing.chamcongtvbox.service.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Display
+import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
+import java.util.Locale
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,44 +47,260 @@ class TvRemoteAccessibilityService : AccessibilityService() {
     var lastActivePackage: String = ""
         private set
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        instance = this
-        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(true)
-        if (com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.consumePendingReturnOnAccessibilityConnected()) {
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                runCatching {
-                    com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(applicationContext)
-                }
-            }, 350L)
-            return
-        }
-        // Kích hoạt sớm ngay khi SystemUI vừa khởi chạy sau khi bật nguồn TV Box (nhanh hơn BOOT_COMPLETED 15–25s)
-        if (android.os.SystemClock.elapsedRealtime() < 180_000L ||
-            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)
-        ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var unlockReceiverRegistered = false
+    private var lastLauncherInterceptElapsedMs = 0L
+    private val postBootWaveOffsetsMs = longArrayOf(0L, 800L, 2_200L, 4_500L, 8_000L, 14_000L, 22_000L, 35_000L, 50_000L)
+
+    private val userUnlockWaitRunnable = object : Runnable {
+        override fun run() {
             runCatching {
-                val cfg = (application as? com.edusing.chamcongtvbox.AttendanceTvApp)?.container?.configRepository?.getConfig()
-                val shouldOpen = cfg?.autoStartOnBoot != false ||
-                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext)
-                com.edusing.chamcongtvbox.service.AttendanceForegroundService.start(applicationContext, fromBoot = shouldOpen)
-                if (shouldOpen) {
-                    com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(applicationContext)
+                if (com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+                    unregisterUnlockReceiverSafely()
+                    triggerPostUnlockBootSequence()
+                } else {
+                    mainHandler.postDelayed(this, 900L)
                 }
             }
         }
     }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val pkg = event?.packageName?.toString().orEmpty()
-        if (pkg.isNotBlank()) lastActivePackage = pkg
-        SelfOtaAutoConfirmer.tryAutoConfirmIfArmed(this, pkg)
-        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.tryAutoClickPowerMenuRebootIfArmed(this)
+
+    private val accessibilityKeepAliveRunnable = object : Runnable {
+        override fun run() {
+            try {
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(true)
+                if (com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+                    (application as? com.edusing.chamcongtvbox.AttendanceTvApp)?.ensureInitializedAfterUnlock()
+                    com.edusing.chamcongtvbox.service.TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(applicationContext)
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(applicationContext)
+                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(applicationContext)
+                    com.edusing.chamcongtvbox.service.AttendanceForegroundService.start(applicationContext, fromBoot = false)
+                }
+            } catch (_: Throwable) {
+            } finally {
+                mainHandler.postDelayed(this, 25_000L)
+            }
+        }
     }
+
+    private val userUnlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            runCatching {
+                if (com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+                    mainHandler.removeCallbacks(userUnlockWaitRunnable)
+                    unregisterUnlockReceiverSafely()
+                    triggerPostUnlockBootSequence()
+                }
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        runCatching {
+            instance = this
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(true)
+            mainHandler.removeCallbacks(accessibilityKeepAliveRunnable)
+            mainHandler.postDelayed(accessibilityKeepAliveRunnable, 25_000L)
+
+            if (com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.consumePendingReturnOnAccessibilityConnected()) {
+                mainHandler.postDelayed({
+                    runCatching {
+                        com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(this@TvRemoteAccessibilityService)
+                    }
+                }, 300L)
+                return
+            }
+
+            val earlyBootOrPending = SystemClock.elapsedRealtime() < 240_000L ||
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext) ||
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isInPostResetGuardWindow()
+
+            if (!com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+                registerUnlockReceiverSafely()
+                mainHandler.removeCallbacks(userUnlockWaitRunnable)
+                mainHandler.postDelayed(userUnlockWaitRunnable, 600L)
+                return
+            }
+
+            (application as? com.edusing.chamcongtvbox.AttendanceTvApp)?.ensureInitializedAfterUnlock()
+            com.edusing.chamcongtvbox.service.TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(applicationContext)
+            if (earlyBootOrPending) {
+                triggerPostUnlockBootSequence()
+            } else {
+                com.edusing.chamcongtvbox.service.AttendanceForegroundService.start(applicationContext, fromBoot = false)
+            }
+        }
+    }
+
+    private fun registerUnlockReceiverSafely() {
+        if (unlockReceiverRegistered) return
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_USER_UNLOCKED)
+                addAction(Intent.ACTION_BOOT_COMPLETED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(userUnlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(userUnlockReceiver, filter)
+            }
+            unlockReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterUnlockReceiverSafely() {
+        if (!unlockReceiverRegistered) return
+        unlockReceiverRegistered = false
+        runCatching { unregisterReceiver(userUnlockReceiver) }
+    }
+
+    private fun triggerPostUnlockBootSequence() {
+        runCatching {
+            if (!com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) return
+            val app = application as? com.edusing.chamcongtvbox.AttendanceTvApp
+            app?.ensureInitializedAfterUnlock()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.armPostResetForegroundGuard(75_000L)
+            com.edusing.chamcongtvbox.service.TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(applicationContext)
+            val cfg = app?.containerOrNullIfUnlocked()?.configRepository?.getConfig()
+            val shouldOpen = cfg?.autoStartOnBoot != false ||
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext) ||
+                com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(applicationContext)
+            com.edusing.chamcongtvbox.service.AttendanceForegroundService.start(applicationContext, fromBoot = shouldOpen)
+            if (shouldOpen) {
+                scheduleForegroundLaunchWaves()
+            }
+        }
+    }
+
+    internal fun scheduleForegroundLaunchWaves(customOffsetsMs: LongArray = postBootWaveOffsetsMs) {
+        for (offsetMs in customOffsetsMs) {
+            mainHandler.postDelayed({
+                runCatching {
+                    if (!com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) return@runCatching
+                    if (com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isSystemFlowPaused()) return@runCatching
+                    if (!com.edusing.chamcongtvbox.service.TvAutoBootHelper.isAppInForeground()) {
+                        com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(this@TvRemoteAccessibilityService)
+                    }
+                }
+            }, offsetMs)
+        }
+    }
+
+    /**
+     * Mở Activity lên tiền cảnh từ ngữ cảnh `AccessibilityService` kèm cửa sổ trong suốt 1x1 `TYPE_ACCESSIBILITY_OVERLAY` (220ms).
+     * Đảm bảo Android 10–15 (`API 29–35`) mở thẳng vào App sau khi Reset / Khởi động lại mà không bao giờ bị chặn BAL hay rơi về Home.
+     */
+    fun launchActivityFromAccessibility(targetIntent: Intent): Boolean {
+        val safeIntent = Intent(targetIntent).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val launchTask: () -> Boolean = {
+            var wm: WindowManager? = null
+            var anchorView: View? = null
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                    if (wm != null) {
+                        val lp = WindowManager.LayoutParams(
+                            1,
+                            1,
+                            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                            PixelFormat.TRANSLUCENT,
+                        ).apply {
+                            gravity = Gravity.TOP or Gravity.START
+                        }
+                        val v = View(this)
+                        runCatching {
+                            wm.addView(v, lp)
+                            anchorView = v
+                        }
+                    }
+                }
+                startActivity(safeIntent)
+                true
+            } catch (_: Throwable) {
+                runCatching {
+                    applicationContext.startActivity(safeIntent)
+                    true
+                }.getOrDefault(false)
+            } finally {
+                val added = anchorView
+                val manager = wm
+                if (added != null && manager != null) {
+                    mainHandler.postDelayed({
+                        runCatching { manager.removeViewImmediate(added) }
+                    }, 220L)
+                }
+            }
+        }
+
+        return if (Looper.myLooper() == Looper.getMainLooper()) {
+            launchTask()
+        } else {
+            mainHandler.post { launchTask() }
+            true
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        runCatching {
+            val pkg = event?.packageName?.toString().orEmpty()
+            if (pkg.isNotBlank()) lastActivePackage = pkg
+            SelfOtaAutoConfirmer.tryAutoConfirmIfArmed(this, pkg)
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.tryAutoClickPowerMenuRebootIfArmed(this)
+            if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg.isNotBlank()) {
+                tryInterceptExternalHomeLauncherIfNeeded(pkg)
+            }
+        }
+    }
+
+    private fun tryInterceptExternalHomeLauncherIfNeeded(activePkgRaw: String) {
+        val pkg = activePkgRaw.trim().lowercase(Locale.ROOT)
+        if (pkg.isEmpty() || pkg == packageName.lowercase(Locale.ROOT)) return
+        if (!isLikelyExternalHomeLauncherPackage(pkg)) return
+        if (!com.edusing.chamcongtvbox.service.TvAutoBootHelper.isUserUnlocked(applicationContext)) return
+        if (com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isSystemFlowPaused()) return
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (nowElapsed - lastLauncherInterceptElapsedMs < 900L) return
+
+        val inBootOrResetGuard = nowElapsed < 150_000L ||
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(applicationContext) ||
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isInPostResetGuardWindow()
+        val app = application as? com.edusing.chamcongtvbox.AttendanceTvApp
+        val cfg = app?.containerOrNullIfUnlocked()?.configRepository?.getConfig()
+        val isTv = com.edusing.chamcongtvbox.presentation.theme.detectIsTvDevice(applicationContext, resources.configuration)
+        val watchdogActive = isTv && cfg?.autoStartOnBoot != false &&
+            (com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(applicationContext) || cfg?.isLoggedIn == true)
+
+        if (inBootOrResetGuard || watchdogActive) {
+            lastLauncherInterceptElapsedMs = nowElapsed
+            mainHandler.postDelayed({
+                runCatching {
+                    if (!com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isSystemFlowPaused()) {
+                        com.edusing.chamcongtvbox.service.TvAutoBootHelper.launchMainActivitySafe(this@TvRemoteAccessibilityService)
+                    }
+                }
+            }, 120L)
+        }
+    }
+
     override fun onInterrupt() = Unit
+
     override fun onDestroy() {
-        if (instance === this) instance = null
-        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(false)
-        runCatching { screenshotExecutor.shutdownNow() }
+        runCatching {
+            unregisterUnlockReceiverSafely()
+            mainHandler.removeCallbacksAndMessages(null)
+            if (instance === this) instance = null
+            // Chỉ báo tắt nếu người dùng thực sự gạt TẮT trong Settings.Secure (chống báo mất Trợ năng giả khi Android bind lại)
+            val stillEnabledInOs = isEnabledInSecureSettings(applicationContext)
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(stillEnabledInOs)
+            runCatching { screenshotExecutor.shutdownNow() }
+        }
         super.onDestroy()
     }
 
@@ -221,7 +446,10 @@ class TvRemoteAccessibilityService : AccessibilityService() {
     fun performKey(action: RemoteKeyAction): Boolean {
         when (action) {
             RemoteKeyAction.BACK -> return performGlobalAction(GLOBAL_ACTION_BACK)
-            RemoteKeyAction.HOME -> return performGlobalAction(GLOBAL_ACTION_HOME)
+            RemoteKeyAction.HOME -> {
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(180_000L)
+                return performGlobalAction(GLOBAL_ACTION_HOME)
+            }
             RemoteKeyAction.RECENTS -> return performGlobalAction(GLOBAL_ACTION_RECENTS)
             RemoteKeyAction.NOTIFICATIONS -> return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
             else -> Unit
@@ -268,14 +496,90 @@ class TvRemoteAccessibilityService : AccessibilityService() {
         var instance: TvRemoteAccessibilityService? = null
             private set
 
+        private val SYSTEM_SAFE_NON_LAUNCHER_HINTS = listOf(
+            "settings",
+            "permissioncontroller",
+            "packageinstaller",
+            "apkinstaller",
+            "appinstaller",
+            "systemui",
+            "inputmethod",
+            "keyboard",
+            "latinime",
+            "gboard",
+            "webview",
+            "com.example.cardreader",
+        )
+
+        private val EXTERNAL_HOME_LAUNCHER_HINTS = listOf(
+            "tvlauncher",
+            "leanbacklauncher",
+            "launcherx",
+            "mboxlauncher",
+            "tvdlauncher",
+            "atvlauncher",
+            "homelauncher",
+            "launcher2",
+            "launcher3",
+            "trebuchet",
+            "quickstep",
+            "miui.home",
+            "oppo.launcher",
+            "coloros.launcher",
+            "rockchips.mediacenter",
+            "droidlogic",
+            ".launcher",
+            "launcher.",
+        )
+
+        internal fun isLikelyExternalHomeLauncherPackage(rawPkg: String): Boolean {
+            val clean = rawPkg.trim().lowercase(Locale.ROOT)
+            if (clean.isEmpty()) return false
+            if (SYSTEM_SAFE_NON_LAUNCHER_HINTS.any { clean.contains(it) }) return false
+            return EXTERNAL_HOME_LAUNCHER_HINTS.any { clean.contains(it) } || clean.endsWith("launcher")
+        }
+
+        internal fun matchesAccessibilityComponentList(
+            packageName: String,
+            serviceClassName: String,
+            enabledServicesRaw: String,
+            accessibilityEnabledInt: Int = 1,
+        ): Boolean {
+            if (accessibilityEnabledInt == 0) return false
+            if (enabledServicesRaw.isBlank()) return false
+            val full = "$packageName/$serviceClassName"
+            val shortRel = if (serviceClassName.startsWith("$packageName.")) {
+                "$packageName/${serviceClassName.removePrefix(packageName)}"
+            } else {
+                full
+            }
+            return enabledServicesRaw.split(':')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .any { token ->
+                    token.equals(full, ignoreCase = true) ||
+                        token.equals(shortRel, ignoreCase = true) ||
+                        (token.startsWith("$packageName/", ignoreCase = true) &&
+                            token.endsWith(serviceClassName.substringAfterLast('.'), ignoreCase = true))
+                }
+        }
+
+        fun isEnabledInSecureSettings(context: Context): Boolean = runCatching {
+            val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            val masterOn = runCatching {
+                Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            }.getOrDefault(1)
+            matchesAccessibilityComponentList(
+                packageName = context.packageName,
+                serviceClassName = TvRemoteAccessibilityService::class.java.name,
+                enabledServicesRaw = raw,
+                accessibilityEnabledInt = masterOn,
+            )
+        }.getOrDefault(false)
+
         fun isEnabled(context: Context): Boolean {
             if (instance != null) return true
-            return runCatching {
-                val expected = ComponentName(context.packageName, TvRemoteAccessibilityService::class.java.name).flattenToString()
-                val shortExpected = "${context.packageName}/${TvRemoteAccessibilityService::class.java.name}"
-                val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-                raw.split(':').any { it.equals(expected, true) || it.equals(shortExpected, true) }
-            }.getOrDefault(false)
+            return isEnabledInSecureSettings(context)
         }
 
         fun openSettings(context: Context): Boolean = runCatching {

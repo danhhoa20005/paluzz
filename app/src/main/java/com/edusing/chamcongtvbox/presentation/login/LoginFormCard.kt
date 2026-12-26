@@ -69,29 +69,21 @@ internal fun LoginFormCard(
         padding = PaddingValues(TammiSpacing.lg),
     ) {
         SystemInstallStatusStrip(
-            showSummary = true,
+            showSummary = false,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(TammiSpacing.sm))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Bước 3: Điền 4 thông tin bắt buộc (*)",
-                    fontSize = if (isCompact) 16.sp else 22.sp,
-                    fontWeight = FontWeight.Black,
-                    color = AppColors.Text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "Chỉ cài 1 lần duy nhất — TV Box tự nhớ vĩnh viễn kể cả khi mất điện",
-                    fontSize = 12.sp,
-                    color = AppColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = "Bước 3: Điền 4 thông tin bắt buộc (*)",
+                fontSize = if (isCompact) 16.sp else 22.sp,
+                fontWeight = FontWeight.Black,
+                color = AppColors.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
         Spacer(Modifier.height(TammiSpacing.sm))
 

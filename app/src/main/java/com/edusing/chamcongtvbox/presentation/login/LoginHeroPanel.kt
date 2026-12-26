@@ -66,11 +66,11 @@ internal fun LoginHeroPanel(
         padding = PaddingValues(TammiSpacing.lg),
         tier = LiquidGlassTier.CHROME,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(AppColors.Primary))
                 Text(
-                    text = "Trình tự cài đặt lần đầu (Làm lần lượt 1 → 4)",
+                    text = "Trình tự cài đặt (4 bước)",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     color = AppColors.Text,
@@ -83,32 +83,24 @@ internal fun LoginHeroPanel(
                 stepNumber = "1",
                 done = twoPillarsInstalled,
                 urgent = !twoPillarsInstalled,
-                title = if (twoPillarsInstalled) {
-                    "Bước 1: ĐÃ CÀI ĐỦ 2/2 (Trợ năng & Hệ điều hành TV)"
-                } else {
-                    "Bước 1: CHƯA CÀI ĐỦ ($installedCount/2 yêu cầu hệ thống bắt buộc)"
-                },
-                subtitle = "Trợ năng: ${if (a11yOn) "Đã cài" else "CHƯA CÀI"} • Hệ điều hành TV: ${if (homeOsOn) "Đã cài" else "CHƯA CÀI"}",
+                title = if (twoPillarsInstalled) "Bước 1: Quyền hệ thống — Đã xong" else "Bước 1: Thiếu quyền hệ thống ($installedCount/2)",
+                subtitle = if (twoPillarsInstalled) "" else "Trợ năng: ${if (a11yOn) "Đã cài" else "CHƯA CÀI"} • Hệ điều hành TV: ${if (homeOsOn) "Đã cài" else "CHƯA CÀI"}",
             )
 
             SetupStepRow(
                 stepNumber = "2",
                 done = true,
                 urgent = false,
-                title = "Bước 2: Chọn Hệ thống (${mode.shortLabel})",
-                subtitle = "Đổi ở thanh chọn Hệ thống phía trên nếu cần",
+                title = "Bước 2: Hệ thống (${mode.shortLabel}) — Đã chọn",
+                subtitle = "",
             )
 
             SetupStepRow(
                 stepNumber = "3",
                 done = allInfoComplete,
                 urgent = false,
-                title = if (allInfoComplete) "Bước 3: Đã điền đủ 4 mục bắt buộc" else "Bước 3: Điền đủ 4 ô thông tin (*)",
-                subtitle = if (allInfoComplete) {
-                    "Đã đủ Tên đơn vị, Vị trí Box, Tài khoản & Mật khẩu"
-                } else {
-                    "Còn thiếu: ${missingFields.joinToString(", ")}"
-                },
+                title = if (allInfoComplete) "Bước 3: Thông tin bắt buộc — Đã đủ" else "Bước 3: Điền 4 ô thông tin (*)",
+                subtitle = if (allInfoComplete) "" else "Thiếu: ${missingFields.joinToString(", ")}",
             )
 
             SetupStepRow(
@@ -116,7 +108,7 @@ internal fun LoginHeroPanel(
                 done = twoPillarsInstalled && allInfoComplete,
                 urgent = false,
                 title = "Bước 4: Bấm Hoàn tất để bắt đầu",
-                subtitle = "Ứng dụng sẽ tự dò máy quét trong mạng LAN & trực 24/7",
+                subtitle = "",
             )
 
             HorizontalDivider(color = AppColors.Border.copy(alpha = 0.5f))
@@ -166,12 +158,12 @@ private fun SetupStepRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(rowBg)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(22.dp)
+                .size(20.dp)
                 .clip(CircleShape)
                 .background(badgeBg),
             contentAlignment = Alignment.Center,
@@ -193,14 +185,16 @@ private fun SetupStepRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = AppColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
