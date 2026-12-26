@@ -883,6 +883,14 @@ internal class PaluzzCentralClient(
             .put("offlinePendingCards", snap.pendingCheckInCount)
             .put("uptimeSeconds", ((clockMs() - startedAtMs) / 1000L).coerceAtLeast(0L))
             .put("osUptimeSeconds", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readOsUptimeSeconds())
+            .put("deviceEpochMs", clockMs())
+            .apply {
+                val freeMb = runCatching {
+                    val p = android.os.Environment.getDataDirectory()?.path
+                    if (p.isNullOrBlank()) -1L else (android.os.StatFs(p).availableBytes / (1024L * 1024L)).coerceAtLeast(0L)
+                }.getOrDefault(-1L)
+                if (freeMb >= 0L) put("freeStorageMb", freeMb)
+            }
             .put("bootId", com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.readKernelBootId())
             .put(
                 "rebootCapability",

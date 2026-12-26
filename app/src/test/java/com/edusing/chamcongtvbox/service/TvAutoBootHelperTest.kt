@@ -209,4 +209,15 @@ class TvAutoBootHelperTest {
         org.junit.Assert.assertEquals("Chưa Root", fakeTestKeysSnap.shortLabel)
         assertTrue(fakeTestKeysSnap.detailLabel.contains("test-keys"))
     }
+
+    @Test
+    fun siblingCmisHomePackage_preventsDualAppRoleHomeDeadlockAndBlocksStockLaunchers() {
+        val ownPkg = "com.edusing.chamcongtvbox"
+        assertTrue(TvAutoBootHelper.isTrustedCmisHomePackage(ownPkg, "com.edusing.chamcongtvbox"))
+        assertTrue(TvAutoBootHelper.isTrustedCmisHomePackage(ownPkg, "com.example.cardreader"))
+        assertFalse(TvAutoBootHelper.isTrustedCmisHomePackage(ownPkg, "com.google.android.tvlauncher"))
+        assertFalse(TvAutoBootHelper.isTrustedCmisHomePackage(ownPkg, "com.droidlogic.mboxlauncher"))
+        assertFalse(TvAutoBootHelper.isTrustedCmisHomePackage(ownPkg, null))
+        assertFalse(TvAutoBootHelper.isTrustedCmisHomePackage(ownPkg, ""))
+    }
 }

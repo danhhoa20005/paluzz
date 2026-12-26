@@ -103,8 +103,15 @@ object TvAutoBootHelper {
             state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
     }.getOrDefault(true)
 
+    private const val SIBLING_CMIS_HOME_PACKAGE = "com.example.cardreader"
+
+    internal fun isTrustedCmisHomePackage(ownPackage: String, resolvedHomePackage: String?): Boolean {
+        val pkg = resolvedHomePackage?.trim().orEmpty()
+        return pkg.isNotEmpty() && (pkg == ownPackage || pkg == SIBLING_CMIS_HOME_PACKAGE)
+    }
+
     @Suppress("DEPRECATION")
-    fun isDefaultHomeLauncher(context: Context): Boolean {
+    fun isOwnPackageDefaultHomeLauncher(context: Context): Boolean {
         val appCtx = context.applicationContext
         val isDo = runCatching {
             val dpm = appCtx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -127,6 +134,17 @@ object TvAutoBootHelper {
         }.getOrDefault(false)
     }
 
+    @Suppress("DEPRECATION")
+    fun isDefaultHomeLauncher(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        if (isOwnPackageDefaultHomeLauncher(appCtx)) return true
+        return runCatching {
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val resolved = appCtx.packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            isTrustedCmisHomePackage(appCtx.packageName, resolved?.activityInfo?.packageName)
+        }.getOrDefault(false)
+    }
+
     /** Bật alias Màn hình chính TV Box và kích hoạt hộp thoại `RoleManager.ROLE_HOME` hoặc bảng chọn Home mặc định (1 chạm). */
     fun enableTvHomeLauncherAndPrompt(context: Context): Pair<Boolean, String> {
         val appCtx = context.applicationContext
@@ -134,7 +152,7 @@ object TvAutoBootHelper {
         setAdminExplicitlyDisabledHomeOs(appCtx, disabled = false)
         setTvHomeAliasEnabled(appCtx, enabled = true)
 
-        if (isDefaultHomeLauncher(appCtx)) {
+        if (isOwnPackageDefaultHomeLauncher(appCtx)) {
             return true to "Ứng dụng đã là Giao diện Hệ thống (Màn hình chính mặc định) của TV Box!"
         }
 

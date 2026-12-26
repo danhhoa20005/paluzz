@@ -122,7 +122,7 @@ class AttendanceApiClient(
                         serverTimeMillis = headerTimeMs,
                         message = msg ?: "HTTP $code",
                         isAuthError = code == 401 || code == 403,
-                        isRetryableNetworkError = code >= 500,
+                        isRetryableNetworkError = code >= 500 || code == 429 || code == 408,
                     )
                 }
                 val parsedMsgTime = ServerTimeParser.extractFromMessage(msg)

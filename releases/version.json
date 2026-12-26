@@ -1,7 +1,7 @@
 {
-  "versionCode": 30402,
-  "versionName": "3.4.2",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.2/ChamCong_DiemDanh_v3.4.2.apk",
-  "sha256": "c20f4c5a3f52d2a117481231f2f589cb05230b13342117456e684211ecfd602f",
-  "notes": "PM Chấm công v3.4.2: Lớp khiên bố cục co giãn thông minh chống ép cột chữ dọc 1 từ/dòng, chống nút đè huy hiệu và chống tràn thanh công cụ / lưới trên cổng Web :8080 ở mọi kích cỡ màn hình; đồng bộ CMIS Web Tổng v5.8.3."
+  "versionCode": 30403,
+  "versionName": "3.4.3",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.4.3/ChamCong_DiemDanh_v3.4.3.apk",
+  "sha256": "d0297c80208a46020dc2c037b1036b05c035739e0b7e70209374e17c2ba7cb9d",
+  "notes": "PM Chấm công v3.4.3: Lớp bảo vệ chống mất dữ liệu điểm danh ngoại tuyến khi mất điện reset đồng hồ về 1970 / hết hạn phiên 401 / quá tải giờ cao điểm 429, đồng tồn tại an toàn với PM Quẹt thẻ trên cùng 1 TV Box và đồng bộ chẩn đoán đồng hồ & bộ nhớ ROM với CMIS Web Tổng v5.8.5."
 }
