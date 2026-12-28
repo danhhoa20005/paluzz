@@ -170,6 +170,8 @@ object StartupPermissionsHelper {
             isDefaultHomeLauncher = autoLaunchSatisfied,
             canSetHomeLauncher = canResolveHome,
             items = items,
+            isActualDefaultHomeLauncher = isDefaultHomeLauncher,
+            isBatteryOptimizationIgnored = ignoringBattery,
         )
     }
 

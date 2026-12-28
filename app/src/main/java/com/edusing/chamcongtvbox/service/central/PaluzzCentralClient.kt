@@ -839,7 +839,10 @@ internal class PaluzzCentralClient(
         } ?: false
         val a11yNow = appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(it) }
             ?: com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.value
-        val homeOsNow = permSnap?.isDefaultHomeLauncher ?: isDeviceOwnerNow
+        val homeOsNow = appContext?.let { com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(it) || isDeviceOwnerNow }
+            ?: (permSnap?.isActualDefaultHomeLauncher ?: isDeviceOwnerNow)
+        val batteryIgnoredNow = appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isBatteryOptimizationIgnored(it) }
+            ?: (permSnap?.isBatteryOptimizationIgnored ?: isDeviceOwnerNow)
         val homeAliasNow = appContext?.let { com.edusing.chamcongtvbox.service.TvAutoBootHelper.isTvHomeAliasEnabled(it) } ?: false
         val allPermsNow = permSnap?.allMandatoryGranted ?: (a11yNow && homeOsNow)
         val grantedPermsNow = permSnap?.grantedMandatoryCount ?: 0
@@ -904,6 +907,7 @@ internal class PaluzzCentralClient(
             .put("accessibilityEnabled", a11yNow)
             .put("isDefaultHomeLauncher", homeOsNow)
             .put("systemHomeOsEnabled", homeOsNow)
+            .put("batteryOptimizationIgnored", batteryIgnoredNow)
             .put("tvHomeAliasEnabled", homeAliasNow)
             .put("allMandatoryPermissionsGranted", allPermsNow)
             .put("grantedMandatoryPermissions", grantedPermsNow)
@@ -961,6 +965,7 @@ internal class PaluzzCentralClient(
                     .put("accessibilityEnabled", a11yNow)
                     .put("isDefaultHomeLauncher", homeOsNow)
                     .put("systemHomeOsEnabled", homeOsNow)
+                    .put("batteryOptimizationIgnored", batteryIgnoredNow)
                     .put("tvHomeAliasEnabled", homeAliasNow)
                     .put("allMandatoryPermissionsGranted", allPermsNow)
                     .put("grantedMandatoryPermissions", grantedPermsNow)
@@ -1429,12 +1434,12 @@ internal class PaluzzCentralClient(
                     )
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_battery_settings", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_battery_settings", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1777,6 +1782,18 @@ internal class PaluzzCentralClient(
                 com.edusing.chamcongtvbox.service.remote.InAppWindowBridge.requestKioskOverlayMode(false)
                 scheduleImmediateScreenshotAfterInput(400L)
                 true to "Đã mở bảng chi tiết trên màn hình TV Box."
+            }
+
+            "open_battery_settings" -> {
+                val gateway = runCatching { screenGatewayProvider() }.getOrNull()
+                val res = when {
+                    gateway != null -> gateway.handleSystemAction("open_battery_settings")
+                    appContext != null -> com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openBatteryOptimizationSettings(appContext)
+                    else -> true to "Đã gửi yêu cầu mở bảng Tắt tối ưu hóa Pin trên TV Box."
+                }
+                scheduleImmediateScreenshotAfterInput(500L)
+                pushImmediateStatusIfConnected()
+                res
             }
 
             "bring_to_front", "open_app", "open_settings", "open_wifi", "open_network", "open_accessibility", "open_app_info", "unlock_system_permissions", "wake_screen", "request_projection", "stop_projection" -> {

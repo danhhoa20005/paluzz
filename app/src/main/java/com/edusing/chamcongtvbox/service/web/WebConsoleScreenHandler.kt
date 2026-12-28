@@ -85,6 +85,10 @@ internal class AndroidRemoteScreenGateway(
             controller.wakeScreen()
             com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
         }
+        "open_battery_settings" -> {
+            controller.wakeScreen()
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openBatteryOptimizationSettings(context)
+        }
         "wake_screen" -> {
             val ok = controller.wakeScreen()
             ok to (if (ok) "Đã đánh thức màn hình TV Box" else "Không đánh thức được màn hình")

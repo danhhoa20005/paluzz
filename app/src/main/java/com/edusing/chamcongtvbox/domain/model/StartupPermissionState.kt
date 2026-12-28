@@ -32,6 +32,8 @@ data class StartupPermissionsSnapshot(
     val isDefaultHomeLauncher: Boolean,
     val canSetHomeLauncher: Boolean,
     val items: List<StartupPermissionItem>,
+    val isActualDefaultHomeLauncher: Boolean = isDefaultHomeLauncher,
+    val isBatteryOptimizationIgnored: Boolean = false,
 ) {
     val mandatoryItems: List<StartupPermissionItem> get() = items.filter { it.required }
     val companionItems: List<StartupPermissionItem> get() = items.filter { !it.required }
