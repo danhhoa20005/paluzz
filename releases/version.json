@@ -1,7 +1,7 @@
 {
-  "versionCode": 30500,
-  "versionName": "3.5.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.0/ChamCong_DiemDanh_v3.5.0.apk",
-  "sha256": "be3ed6d253f1a046095a72f3832b8b7b3bb21e7339877b64c55d15df4da2c55a",
-  "notes": "PM Chấm công v3.5.0: Bỏ toàn bộ khóa quyền bắt buộc, sửa dứt điểm lỗi tự bật lại sau Reset/Mất điện (AlarmManager đa đợt + USER_UNLOCKED động + FullScreenIntent), báo cáo IP Switch/Gateway lên CMIS và hỗ trợ cập nhật APK / cấu hình trực tiếp từ xa."
+  "versionCode": 30501,
+  "versionName": "3.5.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.1/ChamCong_DiemDanh_v3.5.1.apk",
+  "sha256": "df506fd5428733ff76f021a4ec7cf838647be15742476f9b30fd49a9d70d9783",
+  "notes": "PM Chấm công v3.5.1 (Rattle Formal Contracts): Lọc mục ARP chưa phân giải (Flags 0x0) & MAC multicast/broadcast trong /proc/net/arp, khóa đơn luồng downloadMutex cho OTA APK, tự động tải lại APK khi hệ điều hành dọn bộ nhớ đệm, và làm mới metadata phiên bản mới nhất khi nhận lệnh update_install từ CMIS."
 }

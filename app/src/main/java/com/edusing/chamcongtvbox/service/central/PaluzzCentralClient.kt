@@ -1421,7 +1421,12 @@ internal class PaluzzCentralClient(
                 }
 
                 "update_install" -> {
-                    appUpdateCoordinator.downloadAndInstallNow(allowInteractiveFallback = true)
+                    val forceInstall = payload.optBoolean("forceInstall", false)
+                    appUpdateCoordinator.downloadAndInstallNow(
+                        allowInteractiveFallback = true,
+                        forceInstall = forceInstall,
+                        refreshLatestFirst = true,
+                    )
                 }
 
                 "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
@@ -2705,17 +2710,23 @@ internal class PaluzzCentralClient(
         }
 
         internal fun parseProcNetArpMacForIp(lines: Iterable<String>, targetIp: String): String {
-            if (targetIp.isBlank()) return ""
+            val cleanTarget = targetIp.trim()
+            if (cleanTarget.isEmpty()) return ""
             for (raw in lines) {
                 val trimmed = raw.trim()
                 if (trimmed.isEmpty() || trimmed.startsWith("IP", ignoreCase = true)) continue
                 val cols = trimmed.split(Regex("\\s+"))
-                if (cols.size >= 4 && cols[0] == targetIp) {
+                if (cols.size >= 4 && cols[0] == cleanTarget) {
+                    val flagsHex = cols[2].trim().lowercase(Locale.ROOT)
+                    if (flagsHex == "0x0" || flagsHex == "0") continue
                     val clean = cols[3].trim().uppercase(Locale.ROOT).replace('-', ':')
                     if (clean.matches(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")) &&
                         clean != "00:00:00:00:00:00" && clean != "02:00:00:00:00:00" && clean != "FF:FF:FF:FF:FF:FF"
                     ) {
-                        return clean
+                        val firstOctet = clean.substring(0, 2).toIntOrNull(16) ?: continue
+                        if ((firstOctet and 0x01) == 0) {
+                            return clean
+                        }
                     }
                 }
             }
@@ -2723,10 +2734,11 @@ internal class PaluzzCentralClient(
         }
 
         internal fun inferSubnetGatewayIp(lanIp: String): String {
-            if (!isPrivateLanIpv4(lanIp)) return ""
-            val parts = lanIp.trim().split('.')
-            val cand = "${parts[0]}.${parts[1]}.${parts[2]}.1"
-            return if (cand != lanIp.trim()) cand else ""
+            val trimmed = lanIp.trim()
+            if (!isPrivateLanIpv4(trimmed)) return ""
+            val parts = trimmed.split('.').map { it.toIntOrNull() ?: return "" }
+            val cand = if (parts[3] == 1) "${parts[0]}.${parts[1]}.${parts[2]}.254" else "${parts[0]}.${parts[1]}.${parts[2]}.1"
+            return if (cand != "${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}") cand else ""
         }
 
         internal fun detectGatewayAndSwitchInfo(context: android.content.Context?, primaryLanIp: String): Pair<String, String> {

@@ -109,12 +109,16 @@ class AppUpdateCoordinator(
         return _state.value
     }
 
-    suspend fun downloadAndInstallNow(allowInteractiveFallback: Boolean = true): Pair<Boolean, String> = opMutex.withLock {
+    suspend fun downloadAndInstallNow(
+        allowInteractiveFallback: Boolean = true,
+        forceInstall: Boolean = false,
+        refreshLatestFirst: Boolean = false,
+    ): Pair<Boolean, String> = opMutex.withLock {
         val cfg = configRepository.getConfig()
         val mode = updateRepository.detectInstallMode()
         var release = _state.value.availableRelease
 
-        if (release == null) {
+        if (release == null || refreshLatestFirst || forceInstall) {
             _state.update { it.copy(isChecking = true, errorMessage = null, statusMessage = "Đang kiểm tra bản mới từ GitHub...") }
             val fetched = updateRepository.fetchLatestRelease(cfg.safeUpdateRepoSlug).getOrElse { err ->
                 val msg = "Không kiểm tra được GitHub: ${err.message ?: "lỗi mạng"}"
@@ -122,18 +126,21 @@ class AppUpdateCoordinator(
                 return@withLock false to msg
             }
             _state.update { it.copy(isChecking = false) }
-            if (fetched == null || !isRemoteNewer(fetched.versionCode, fetched.versionName)) {
+            if (fetched == null || (!forceInstall && !isRemoteNewer(fetched.versionCode, fetched.versionName))) {
                 val msg = "Đang dùng bản mới nhất (v${updateRepository.currentVersionName()})."
                 _state.update { it.copy(availableRelease = null, statusMessage = msg, errorMessage = null) }
                 return@withLock true to msg
+            }
+            if (release?.versionCode != fetched.versionCode) {
+                _state.update { it.copy(downloadedApkPath = null) }
             }
             release = fetched
             _state.update { it.copy(availableRelease = fetched) }
         }
 
         var apkPath = _state.value.downloadedApkPath
-        if (apkPath.isNullOrBlank()) {
-            _state.update { it.copy(isDownloading = true, errorMessage = null, statusMessage = "Đang tải v${release.versionName}...") }
+        if (!updateRepository.isDownloadedApkReady(apkPath)) {
+            _state.update { it.copy(isDownloading = true, errorMessage = null, downloadedApkPath = null, statusMessage = "Đang tải v${release.versionName}...") }
             val dl = updateRepository.downloadAndVerifyApk(release).getOrElse { err ->
                 val msg = "Tải bản cập nhật lỗi: ${err.message ?: "lỗi mạng"}"
                 _state.update { it.copy(isDownloading = false, errorMessage = msg) }
@@ -142,9 +149,10 @@ class AppUpdateCoordinator(
             apkPath = dl
             _state.update { it.copy(isDownloading = false, downloadedApkPath = dl) }
         }
+        val verifiedApkPath = apkPath ?: return@withLock (false to "Không tìm thấy tệp APK đã tải.")
 
         _state.update { it.copy(isInstalling = true, installMode = mode, statusMessage = "Đang cài đặt v${release.versionName}...") }
-        val outcome = updateRepository.installApk(apkPath, allowInteractiveFallback)
+        val outcome = updateRepository.installApk(verifiedApkPath, allowInteractiveFallback)
         if (!outcome.success && outcome.message.contains("Cho phép từ nguồn này", ignoreCase = true)) {
             waitingPermissionResume = true
         }
@@ -186,7 +194,7 @@ class AppUpdateCoordinator(
             return@withLock
         }
 
-        val alreadyDownloaded = _state.value.availableRelease?.versionCode == fetched.versionCode && !_state.value.downloadedApkPath.isNullOrBlank()
+        val alreadyDownloaded = _state.value.availableRelease?.versionCode == fetched.versionCode && updateRepository.isDownloadedApkReady(_state.value.downloadedApkPath)
         val apkPath = if (alreadyDownloaded) {
             _state.value.downloadedApkPath!!
         } else {
