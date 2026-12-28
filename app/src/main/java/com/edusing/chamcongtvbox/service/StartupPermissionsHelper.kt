@@ -40,9 +40,15 @@ object StartupPermissionsHelper {
 
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
         val isDo = runCatching { dpm?.isDeviceOwnerApp(context.packageName) == true }.getOrDefault(false)
+        val a11yGranted = SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(context)
         val isHome = TvAutoBootHelper.isDefaultHomeLauncher(context) || isDo
         val hasOverlay = TvAutoBootHelper.hasOverlayPermission(context)
-        val canAutoBoot = TvAutoBootHelper.canAutoLaunchUiOnBootForSdk(sdk, hasOverlay, isHome)
+        val canAutoBoot = TvAutoBootHelper.canAutoLaunchUiOnBootForSdk(
+            sdkInt = sdk,
+            hasOverlayPermission = hasOverlay,
+            isDefaultHomeLauncher = isHome,
+            a11yGranted = a11yGranted,
+        )
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val ignoringBattery = if (sdk >= Build.VERSION_CODES.M) {
             isDo || runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
@@ -53,8 +59,7 @@ object StartupPermissionsHelper {
         val installGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             isDo || runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
         } else true
-        val a11yGranted = SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(context)
-        val canResolveA11y = canResolve(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        val canResolveA11y = SystemRebootAndBootBridge.canResolveAccessibilitySettings(context)
         val hasSilentRootOrDo = isDo || SystemRebootAndBootBridge.rootStatusFlow.value.isRooted
 
         return evaluateForCapabilities(
@@ -92,12 +97,15 @@ object StartupPermissionsHelper {
         hasSilentRootOrDeviceOwner: Boolean = true,
     ): StartupPermissionsSnapshot {
         val items = mutableListOf<StartupPermissionItem>()
+        // Trên TV Box cài bằng tay (ROM khóa cứng Default Home Launcher & ROLE_HOME tự hủy ngầm),
+        // chấp nhận a11yGranted || hasOverlayPermission (canAutoBoot) || isDefaultHomeLauncher là ĐẠT 100%!
+        val autoLaunchSatisfied = a11yGranted || canAutoBoot || isDefaultHomeLauncher
 
         if (canResolveA11y) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.REMOTE_ACCESSIBILITY,
                 title = "Trợ năng TV Box",
-                description = "Tùy chọn: Chọn Chấm Công TV Box → Gạt BẬT (ON) để hỗ trợ điều khiển màn hình.",
+                description = "Chọn Chấm Công TV Box → Gạt BẬT (ON). Nếu dòng Trợ năng bị mờ trên Android 15: bấm Mở Thông tin App → chọn Cho phép cài đặt bị hạn chế → quay lại Bật Trợ năng.",
                 actionLabel = "Bật Trợ năng TV Box",
                 granted = a11yGranted,
                 required = false,
@@ -108,18 +116,18 @@ object StartupPermissionsHelper {
             items += StartupPermissionItem(
                 type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
                 title = "Hệ điều hành TV (Vào thẳng App)",
-                description = "Tùy chọn: Chọn \"Chấm công & Điểm danh\" → Luôn chọn (Đặt làm mặc định).",
+                description = "Tùy chọn: Chọn \"Chấm công & Điểm danh\" → Luôn chọn (hoặc bật Trợ năng / Hiển thị trên ứng dụng khác).",
                 actionLabel = "Đặt làm Hệ điều hành TV",
-                granted = isDefaultHomeLauncher,
+                granted = autoLaunchSatisfied,
                 required = false,
             )
         } else if (sdkInt >= Build.VERSION_CODES.Q && canResolveOverlay) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
                 title = "Tự mở thẳng vào App khi bật máy",
-                description = "Tùy chọn: Gạt BẬT \"Hiển thị trên ứng dụng khác\" rồi bấm Back quay lại.",
+                description = "Tùy chọn: Gạt BẬT \"Hiển thị trên ứng dụng khác\" (hoặc Trợ năng) rồi bấm Back quay lại.",
                 actionLabel = "Bật tự mở vào App",
-                granted = canAutoBoot,
+                granted = autoLaunchSatisfied,
                 required = false,
             )
         }
@@ -159,7 +167,7 @@ object StartupPermissionsHelper {
 
         return StartupPermissionsSnapshot(
             isTvDevice = isTvDevice,
-            isDefaultHomeLauncher = isDefaultHomeLauncher,
+            isDefaultHomeLauncher = autoLaunchSatisfied,
             canSetHomeLauncher = canResolveHome,
             items = items,
         )
@@ -272,6 +280,10 @@ object StartupPermissionsHelper {
         }
     }
 
+    /** Mở thẳng Thông tin ứng dụng để gỡ khóa "Cài đặt bị hạn chế (Restricted Settings)" của Android 13–15 khi cài APK qua USB. */
+    fun openAppDetailsSettings(context: Context): Pair<Boolean, String> =
+        SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
+
     /** Mở trang cho phép cài đặt bản cập nhật APK (Nguồn không xác định, Android 8+). */
     fun openInstallUnknownAppsSettings(context: Context) {
         SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
@@ -279,7 +291,7 @@ object StartupPermissionsHelper {
             val direct = startSafe(context, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
             if (direct) return
         }
-        startSafe(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+        SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
     }
 
     /** Kiểm tra có nên mở thẳng Cài đặt Thông báo thay vì gọi lại popup hệ thống đã bị tắt vĩnh viễn hay không. */
@@ -312,7 +324,11 @@ object StartupPermissionsHelper {
         }
         return runCatching {
             val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            context.packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY).size >= 2
+            context.packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .count { info ->
+                    info.activityInfo?.enabled == true &&
+                        !com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName(info.activityInfo?.name)
+                } >= 2
         }.getOrDefault(false)
     }
 
@@ -327,13 +343,16 @@ object StartupPermissionsHelper {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             canResolve(context, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
 
-    private fun canResolve(context: Context, intent: Intent): Boolean = runCatching {
-        intent.resolveActivity(context.packageManager) != null
-    }.getOrDefault(false)
+    internal fun canResolve(context: Context, intent: Intent): Boolean =
+        com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isRealResolvableActivity(context.packageManager, intent)
 
     private fun startSafe(context: Context, intent: Intent): Boolean = runCatching {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        val launchCtx = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+        if (!canResolve(launchCtx, intent)) return@runCatching false
+        val toStart = Intent(intent).apply {
+            if (launchCtx !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        launchCtx.startActivity(toStart)
         true
     }.getOrDefault(false)
 }

@@ -183,4 +183,76 @@ class StartupPermissionsHelperTest {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun android15TvBoxManualInstall_tvSettingsNoFragmentArgsStubFilterAutoBootAndManifestContractsHold() {
+        // 1. Stub Activity filter must reject fake Stub activities on com.android.tv.settings
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName("com.android.tv.settings.StubSettingsActivity"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName("com.android.tv.settings.Settings\$EmptyStub"))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName(""))
+        assertTrue(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName(null))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName("com.android.tv.settings.accessibility.AccessibilityActivity"))
+        assertFalse(com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName("com.android.tv.settings.MainSettings"))
+
+        // 2. On Android TV (isTvDevice = true), openSettings fallback chain MUST NOT attach :settings:fragment_args_key (which causes 0ms finish() on HL2.0 Z3)
+        val tvChain = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.buildAccessibilitySettingsTargetSpecs(
+            packageName = "com.edusing.chamcongtvbox",
+            serviceClassName = "com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService",
+            isTvDevice = true,
+        )
+        assertTrue(tvChain.size >= 4)
+        assertTrue(tvChain.all { it.fragmentArgComponent == null })
+        assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, tvChain[0].action)
+        assertEquals("com.android.tv.settings.accessibility.AccessibilityActivity", tvChain[1].targetClass)
+        assertEquals("com.android.tv.settings.MainSettings", tvChain.last().targetClass)
+
+        // 3. Manual TV Box install on locked Home ROM (isDefaultHomeLauncher = false, canResolveHome = true):
+        // AUTO_LAUNCH_ON_BOOT must pass 100% when EITHER a11yGranted == true OR hasOverlayPermission (canAutoBoot) == true!
+        val withA11yOnly = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = 35,
+            isTvDevice = true,
+            canAutoBoot = false,
+            isDefaultHomeLauncher = false,
+            canResolveOverlay = true,
+            canResolveHome = true,
+            ignoringBattery = false,
+            canResolveBattery = false,
+            notifGranted = false,
+            installGranted = false,
+            canResolveInstall = false,
+            a11yGranted = true,
+            canResolveA11y = true,
+        )
+        assertTrue(withA11yOnly.isAccessibilityGranted)
+        assertTrue("a11yGranted=true must satisfy AUTO_LAUNCH_ON_BOOT on locked TV ROM", withA11yOnly.isSystemHomeOsGranted)
+
+        val withOverlayOnly = StartupPermissionsHelper.evaluateForCapabilities(
+            sdkInt = 35,
+            isTvDevice = true,
+            canAutoBoot = TvAutoBootHelper.canAutoLaunchUiOnBootForSdk(35, hasOverlayPermission = true, isDefaultHomeLauncher = false, a11yGranted = false),
+            isDefaultHomeLauncher = false,
+            canResolveOverlay = true,
+            canResolveHome = true,
+            ignoringBattery = false,
+            canResolveBattery = false,
+            notifGranted = false,
+            installGranted = false,
+            canResolveInstall = false,
+            a11yGranted = false,
+            canResolveA11y = true,
+        )
+        assertTrue("hasOverlayPermission=true must satisfy AUTO_LAUNCH_ON_BOOT on locked TV ROM", withOverlayOnly.isSystemHomeOsGranted)
+
+        // 4. ROLE_HOME self-cancel threshold increased to 2500ms
+        assertEquals(2_500L, com.edusing.chamcongtvbox.presentation.MainActivity.ROLE_HOME_AUTO_CANCEL_THRESHOLD_MS)
+
+        // 5. AndroidManifest.xml must declare WRITE_SECURE_SETTINGS and com.android.tv.settings in <queries>
+        val manifestFile = sequenceOf(
+            java.io.File("src/main/AndroidManifest.xml"),
+            java.io.File("app/src/main/AndroidManifest.xml"),
+        ).first { it.isFile }
+        val manifestXml = manifestFile.readText()
+        assertTrue(manifestXml.contains("android.permission.WRITE_SECURE_SETTINGS"))
+        assertTrue(manifestXml.contains("com.android.tv.settings"))
+    }
 }

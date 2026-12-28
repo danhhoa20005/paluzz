@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- TV Box compatibility: do NOT require touchscreen -->
     <uses-feature
@@ -32,6 +35,8 @@
 
     <queries>
         <package android:name="com.example.cardreader" />
+        <package android:name="com.android.tv.settings" />
+        <package android:name="com.android.settings" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />

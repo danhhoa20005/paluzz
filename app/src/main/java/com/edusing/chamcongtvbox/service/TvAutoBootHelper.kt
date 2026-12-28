@@ -79,18 +79,20 @@ object TvAutoBootHelper {
         }
     }.getOrDefault(true)
 
-    /** Android 7–9 tự mở trực tiếp; Android 10+ cần quyền Hiển thị trên app khác hoặc làm Màn hình chính TV. */
+    /** Android 7–9 tự mở trực tiếp; Android 10–15 tự mở 100% khi có Trợ năng, Hiển thị trên app khác hoặc làm Màn hình chính TV. */
     fun canAutoLaunchUiOnBoot(context: Context): Boolean = canAutoLaunchUiOnBootForSdk(
         sdkInt = Build.VERSION.SDK_INT,
         hasOverlayPermission = hasOverlayPermission(context),
         isDefaultHomeLauncher = isDefaultHomeLauncher(context),
+        a11yGranted = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isEnabled(context),
     )
 
     internal fun canAutoLaunchUiOnBootForSdk(
         sdkInt: Int,
         hasOverlayPermission: Boolean,
         isDefaultHomeLauncher: Boolean,
-    ): Boolean = isDefaultHomeLauncher || sdkInt < Build.VERSION_CODES.Q || hasOverlayPermission
+        a11yGranted: Boolean = false,
+    ): Boolean = isDefaultHomeLauncher || a11yGranted || sdkInt < Build.VERSION_CODES.Q || hasOverlayPermission
 
     fun hasOverlayPermission(context: Context): Boolean = runCatching {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
@@ -173,39 +175,55 @@ object TvAutoBootHelper {
         return launchHomeSettingsOrChooserFallback(context)
     }
 
-    /** Chuỗi dự phòng khi ROM TV Box ẩn `RoleManager` hoặc tự hủy nhanh `RequestRoleActivity`. */
+    /** Chuỗi dự phòng khi ROM TV Box ẩn `RoleManager` hoặc tự hủy nhanh `RequestRoleActivity` (loại bỏ mọi Activity `Stub` giả). */
     fun launchHomeSettingsOrChooserFallback(context: Context): Pair<Boolean, String> {
         SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
-        val appCtx = context.applicationContext
-        val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-        if (runCatching { homeSettings.resolveActivity(appCtx.packageManager) != null }.getOrDefault(false) &&
-            runCatching { appCtx.startActivity(homeSettings); true }.getOrDefault(false)
-        ) {
+        val launchCtx: Context = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+        val pm = launchCtx.packageManager
+        val startCandidate: (Intent) -> Boolean = { raw ->
+            com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isRealResolvableActivity(pm, raw) &&
+                runCatching {
+                    val i = Intent(raw).apply {
+                        if (launchCtx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    launchCtx.startActivity(i)
+                    true
+                }.getOrDefault(false)
+        }
+
+        if (startCandidate(Intent(Settings.ACTION_HOME_SETTINGS))) {
             return true to "Đã mở cài đặt Ứng dụng Màn hình chính trên TV — hãy chọn 'Chấm công & Điểm danh' để thay thế Giao diện Hệ thống!"
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val defApps = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            if (runCatching { defApps.resolveActivity(appCtx.packageManager) != null }.getOrDefault(false) &&
-                runCatching { appCtx.startActivity(defApps); true }.getOrDefault(false)
-            ) {
-                return true to "Đã mở trang Ứng dụng mặc định — hãy chọn mục 'Ứng dụng Màn hình chính' › Chọn 'Chấm công & Điểm danh'!"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            startCandidate(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        ) {
+            return true to "Đã mở trang Ứng dụng mặc định — hãy chọn mục 'Ứng dụng Màn hình chính' › Chọn 'Chấm công & Điểm danh'!"
+        }
+
+        val homeActivities = runCatching {
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .count { info ->
+                    val actName = info.activityInfo?.name
+                    info.activityInfo?.enabled == true &&
+                        !com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isStubSettingsActivityName(actName)
+                }
+        }.getOrDefault(0)
+        if (homeActivities >= 2) {
+            val homeChooser = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                if (launchCtx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { launchCtx.startActivity(homeChooser); true }.getOrDefault(false)) {
+                return true to "Đã kích hoạt bảng chọn Màn hình chính — hãy chọn 'Chấm công & Điểm danh' và bấm 'Luôn chọn (Always)'!"
             }
         }
 
-        val homeChooser = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (openOverlayPermissionSettings(launchCtx)) {
+            return true to "ROM TV Box khóa đổi Launcher mặc định — hãy gạt BẬT 'Hiển thị trên ứng dụng khác' (hoặc Trợ năng) để tự mở thẳng vào App khi bật máy."
         }
-        val openedChooser = runCatching {
-            appCtx.startActivity(homeChooser)
-            true
-        }.getOrDefault(false)
-        return if (openedChooser) {
-            true to "Đã kích hoạt bảng chọn Màn hình chính — hãy chọn 'Chấm công & Điểm danh' và bấm 'Luôn chọn (Always)'!"
-        } else {
-            false to "ROM TV Box này khóa bảng chọn Màn hình chính — hãy chạy file Cai_Dat_TVBox_1_Lan_Vinh_Vien để khóa Giao diện Hệ thống tự động."
-        }
+        return false to "ROM TV Box khóa đổi Launcher mặc định — chỉ cần bật Trợ năng TV Box là tự mở thẳng vào App 100% khi bật máy!"
     }
 
     /** Tắt alias Màn hình chính TV Box để Android tự khôi phục ngay giao diện Home gốc của Box. */
@@ -214,38 +232,52 @@ object TvAutoBootHelper {
         setTvHomeAliasEnabled(context, enabled = false)
     }
 
-    /** Mở màn hình cấp quyền "Hiển thị trên ứng dụng khác" (dự phòng trên ROM khóa cứng đổi Launcher). */
-    fun openOverlayPermissionSettings(context: Context) {
+    /** Mở màn hình cấp quyền "Hiển thị trên ứng dụng khác" (dự phòng trên ROM khóa cứng đổi Launcher, giữ nguyên Activity context). */
+    fun openOverlayPermissionSettings(context: Context): Boolean {
         SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
-        val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            runCatching {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:${context.packageName}"),
-                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                context.startActivity(intent)
-                true
-            }.getOrDefault(false)
-        } else {
-            false
+        val launchCtx: Context = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+        val pm = launchCtx.packageManager
+        val pkgUri = Uri.parse("package:${launchCtx.packageName}")
+        val candidates = ArrayList<Intent>(4).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                add(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri))
+                add(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            }
+            add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
         }
-        if (!opened) {
-            runCatching {
-                val fallback = Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:${context.packageName}"),
-                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                context.startActivity(fallback)
+        for (candidate in candidates) {
+            if (!com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isRealResolvableActivity(pm, candidate)) continue
+            val toStart = Intent(candidate).apply {
+                if (launchCtx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { launchCtx.startActivity(toStart); true }.getOrDefault(false)) {
+                return true
             }
         }
+        return openSystemSettings(launchCtx)
     }
 
-    /** Mở Cài đặt hệ thống của TV Box (lối thoát nhanh khi đang làm Giao diện Hệ thống). */
-    fun openSystemSettings(context: Context) {
+    /** Mở Cài đặt hệ thống của TV Box đa tầng (`ACTION_SETTINGS` -> `com.android.tv.settings/.MainSettings` -> `getLaunchIntentForPackage`). */
+    fun openSystemSettings(context: Context): Boolean {
         SystemRebootAndBootBridge.pauseKioskWatchdogForSystemFlow(240_000L)
-        runCatching {
-            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val launchCtx: Context = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+        val pm = launchCtx.packageManager
+        val candidates = ArrayList<Intent>(5).apply {
+            add(Intent(Settings.ACTION_SETTINGS))
+            add(Intent().setComponent(ComponentName("com.android.tv.settings", "com.android.tv.settings.MainSettings")))
+            runCatching { pm.getLaunchIntentForPackage("com.android.tv.settings") }.getOrNull()?.let(::add)
+            runCatching { pm.getLaunchIntentForPackage("com.android.settings") }.getOrNull()?.let(::add)
         }
+        for (candidate in candidates) {
+            if (!com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.isRealResolvableActivity(pm, candidate)) continue
+            val toStart = Intent(candidate).apply {
+                if (launchCtx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { launchCtx.startActivity(toStart); true }.getOrDefault(false)) {
+                return true
+            }
+        }
+        return false
     }
 
     /** Mở thẳng [MainActivity] lên tiền cảnh an toàn sau khi TV Box vừa có điện lại hoặc Reset (ưu tiên cửa sổ Trợ năng vượt BAL Android 10–15). */
@@ -266,11 +298,12 @@ object TvAutoBootHelper {
         if (a11y != null && a11y.launchActivityFromAccessibility(launch)) {
             return@runCatching true
         }
-        val activeAct = InAppWindowBridge.activeActivity()?.takeIf { !it.isFinishing }
+        val activeAct = com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.unwrapHostActivity(context)
         if (activeAct != null && runCatching { activeAct.startActivity(launch); true }.getOrDefault(false)) {
             return@runCatching true
         }
-        appCtx.startActivity(launch)
+        val balOpts = SystemRebootAndBootBridge.buildCreatorBalActivityOptionsBundle()
+        if (balOpts != null) appCtx.startActivity(launch, balOpts) else appCtx.startActivity(launch)
         true
     }.getOrDefault(false)
 

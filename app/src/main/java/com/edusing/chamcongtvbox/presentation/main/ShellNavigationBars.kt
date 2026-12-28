@@ -255,6 +255,7 @@ internal fun TvSideNavigationRail(
                 val navContext = androidx.compose.ui.platform.LocalContext.current
                 val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsState()
                 val homeOsOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.defaultHomeLauncherFlow.collectAsState()
+                val autoLaunchReady = homeOsOn || a11yOn || com.edusing.chamcongtvbox.service.TvAutoBootHelper.hasOverlayPermission(navContext)
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(navContext)
                     com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(navContext)
@@ -290,9 +291,9 @@ internal fun TvSideNavigationRail(
                         },
                 ) {
                     TammiStatusPill(
-                        label = if (homeOsOn) "Hệ điều hành TV: ĐÃ CÀI" else "Hệ điều hành TV: CHƯA CÀI",
+                        label = if (autoLaunchReady) "Tự mở App: ĐÃ CÀI" else "Tự mở App: CHƯA CÀI",
                         modifier = Modifier.fillMaxWidth(),
-                        tone = if (homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                        tone = if (autoLaunchReady) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
                     )
                 }
                 val (netLabel, netTone) = when (state.internetStatus) {

@@ -1429,12 +1429,12 @@ internal class PaluzzCentralClient(
                     )
                 }
 
-                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
+                "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {
                     val actionName = when (cmdType) {
                         "key" -> "key"
                         "touch", "tap" -> "tap"
                         "text" -> "text"
-                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
+                        "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> cmdType
                         else -> payload.optString("action", "").trim().lowercase(Locale.ROOT)
                     }
                     val inner = payload.optJSONObject("payload") ?: payload
@@ -1628,8 +1628,9 @@ internal class PaluzzCentralClient(
                 configRepository.saveConfig(resetCfg)
                 cachedDeviceUsersReport = null
                 attendanceEngine.appendLog("Server Trung Tâm", "-", "Đã khôi phục gốc cấu hình đơn vị & máy chấm trên Box (giữ nguyên kết nối Web Tổng)", EventSeverity.WARNING)
+                appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.requestColdAppRestart(it, delayMs = 200L) }
                 pushImmediateStatusIfConnected()
-                true to "Đã xóa sạch tài khoản đơn vị & danh sách máy chấm cũ trên TV Box (vẫn giữ nguyên kết nối Web Tổng để cấu hình điểm mới)."
+                true to "Đã xóa sạch tài khoản đơn vị & danh sách máy chấm cũ trên TV Box (vẫn giữ nguyên kết nối Web Tổng & Trợ năng)."
             }
 
             "switch_mode" -> {
@@ -1778,7 +1779,7 @@ internal class PaluzzCentralClient(
                 true to "Đã mở bảng chi tiết trên màn hình TV Box."
             }
 
-            "bring_to_front", "open_app", "open_settings", "open_wifi", "open_network", "open_accessibility", "unlock_system_permissions", "wake_screen", "request_projection", "stop_projection" -> {
+            "bring_to_front", "open_app", "open_settings", "open_wifi", "open_network", "open_accessibility", "open_app_info", "unlock_system_permissions", "wake_screen", "request_projection", "stop_projection" -> {
                 val gateway = screenGatewayProvider() ?: return false to "Cổng hệ thống TV chưa sẵn sàng."
                 val mapped = if (action == "bring_to_front") "open_app" else action
                 val res = gateway.handleSystemAction(mapped)

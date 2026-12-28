@@ -66,6 +66,7 @@ fun StartupPermissionsScreen(
     showDefaultPinHint: Boolean = false,
     onRequestPermission: (StartupPermissionType) -> Unit,
     onEnableTvHomeLauncher: () -> Unit,
+    onOpenAppDetails: () -> Unit = {},
     onRecheckNow: () -> Unit,
 ) {
     BackHandler(enabled = !snapshot.allMandatoryGranted) { onRecheckNow() }
@@ -113,6 +114,7 @@ fun StartupPermissionsScreen(
                         showDefaultPinHint = showDefaultPinHint,
                         primaryFocusRequester = primaryFocusRequester,
                         onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
+                        onOpenAppDetails = onOpenAppDetails,
                         onRecheckNow = onRecheckNow,
                     )
                 }
@@ -128,6 +130,7 @@ fun StartupPermissionsScreen(
                             item = item,
                             isNextPending = nextPending?.type == item.type,
                             compactWhenGranted = true,
+                            onOpenAppDetails = if (item.type == StartupPermissionType.REMOTE_ACCESSIBILITY) onOpenAppDetails else null,
                             onRequest = {
                                 if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
                                     onEnableTvHomeLauncher()
@@ -159,6 +162,7 @@ fun StartupPermissionsScreen(
                     showDefaultPinHint = showDefaultPinHint,
                     primaryFocusRequester = primaryFocusRequester,
                     onRequestNext = { nextPending?.let { onRequestPermission(it.type) } },
+                    onOpenAppDetails = onOpenAppDetails,
                     onRecheckNow = onRecheckNow,
                 )
 
@@ -169,6 +173,7 @@ fun StartupPermissionsScreen(
                         item = item,
                         isNextPending = nextPending?.type == item.type,
                         compactWhenGranted = true,
+                        onOpenAppDetails = if (item.type == StartupPermissionType.REMOTE_ACCESSIBILITY) onOpenAppDetails else null,
                         onRequest = {
                             if (item.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT && snapshot.canSetHomeLauncher) {
                                 onEnableTvHomeLauncher()
@@ -196,6 +201,7 @@ private fun PermissionsHeaderBanner(
     showDefaultPinHint: Boolean,
     primaryFocusRequester: FocusRequester,
     onRequestNext: () -> Unit,
+    onOpenAppDetails: () -> Unit,
     onRecheckNow: () -> Unit,
 ) {
     val total = snapshot.totalMandatoryCount.coerceAtLeast(1)
@@ -270,6 +276,23 @@ private fun PermissionsHeaderBanner(
                     modifier = Modifier.fillMaxWidth().focusRequester(primaryFocusRequester),
                 )
             }
+            if (!a11yGranted) {
+                Text(
+                    text = "Nếu dòng Trợ năng bị mờ trên Android 15: bấm Mở Thông tin App -> chọn Cho phép cài đặt bị hạn chế -> quay lại Bật Trợ năng",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.PrimaryText,
+                    lineHeight = 16.sp,
+                )
+                TammiOutlinedButton(
+                    text = "Mở Thông tin App (Gỡ hạn chế Android 15)",
+                    onClick = onOpenAppDetails,
+                    enabled = !unlockBusy,
+                    contentColor = AppColors.Primary,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             TammiOutlinedButton(
                 text = "Kiểm tra lại",
                 onClick = onRecheckNow,
@@ -303,6 +326,7 @@ private fun PermissionRequirementCard(
     item: StartupPermissionItem,
     isNextPending: Boolean = false,
     compactWhenGranted: Boolean = true,
+    onOpenAppDetails: (() -> Unit)? = null,
     onRequest: () -> Unit,
 ) {
     val isMissingRequired = !item.granted && item.required
@@ -350,6 +374,16 @@ private fun PermissionRequirementCard(
                 modifier = Modifier.fillMaxWidth(),
                 compact = true,
             )
+            if (onOpenAppDetails != null) {
+                Spacer(Modifier.height(6.dp))
+                TammiOutlinedButton(
+                    text = "Mở Thông tin App (Gỡ hạn chế Android 15)",
+                    onClick = onOpenAppDetails,
+                    contentColor = AppColors.Primary,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

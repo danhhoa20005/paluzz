@@ -66,6 +66,10 @@ fun LoginScreen(
 
     var showManualFormOnTv by rememberSaveable { mutableStateOf(false) }
     val syncBtnFocus = remember { FocusRequester() }
+    val a11yOn by com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context)
+    }
 
     if (ui.isTvDevice && !showManualFormOnTv && state.errorMessage.isNullOrBlank()) {
         LaunchedEffect(Unit) { runCatching { syncBtnFocus.requestFocus() } }
@@ -88,10 +92,16 @@ fun LoginScreen(
                             label = "ỨNG DỤNG 2 · PM CHẤM CÔNG",
                             tone = TammiBadgeTone.INFO,
                         )
-                        TammiStatusPill(
-                            label = if (centralConnected) "Đã nối $centralServerLabel" else "Đang nối $centralServerLabel",
-                            tone = if (centralConnected) TammiBadgeTone.SUCCESS else TammiBadgeTone.WARNING,
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TammiStatusPill(
+                                label = if (a11yOn) "Trợ năng: ĐÃ BẬT" else "Trợ năng: Chưa bật",
+                                tone = if (a11yOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.WARNING,
+                            )
+                            TammiStatusPill(
+                                label = if (centralConnected) "Đã nối $centralServerLabel" else "Đang nối $centralServerLabel",
+                                tone = if (centralConnected) TammiBadgeTone.SUCCESS else TammiBadgeTone.WARNING,
+                            )
+                        }
                     }
                     Text(
                         text = if (state.isAutoLoggingIn || state.isLoading) {
@@ -118,6 +128,41 @@ fun LoginScreen(
                         color = AppColors.TextSecondary,
                         lineHeight = 20.sp,
                     )
+                    if (!a11yOn) {
+                        Text(
+                            text = "Nếu dòng Trợ năng bị mờ trên Android 15: bấm Mở Thông tin App -> chọn Cho phép cài đặt bị hạn chế -> quay lại Bật Trợ năng",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppColors.PrimaryText,
+                            lineHeight = 17.sp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TammiOutlinedButton(
+                                text = "Bật Trợ năng TV Box",
+                                onClick = {
+                                    val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openOrEnableAccessibilityOneStep(context)
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                                    com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context)
+                                },
+                                contentColor = AppColors.Primary,
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TammiOutlinedButton(
+                                text = "Mở Thông tin App (Android 15)",
+                                onClick = {
+                                    val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                                },
+                                contentColor = AppColors.Primary,
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     TvActionButton(
                         text = if (state.isAutoLoggingIn || state.isLoading) "Đang tự đăng nhập..." else "Nhận cấu hình từ xa ngay (cmis.io.vn)",

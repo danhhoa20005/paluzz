@@ -89,7 +89,7 @@ internal fun DeviceHealthCard(
     }
 
     val permSnap = remember(health, liveAccEnabled, fullUnlocked) { StartupPermissionsHelper.evaluate(context) }
-    val homeOsActive = permSnap.isDefaultHomeLauncher || health.isDefaultHomeLauncher
+    val homeOsActive = permSnap.isSystemHomeOsGranted || liveAccEnabled || TvAutoBootHelper.hasOverlayPermission(context) || health.isDefaultHomeLauncher
     val allReady = permSnap.allMandatoryGranted && liveAccEnabled && homeOsActive
     var showSystemDetails by remember { mutableStateOf(false) }
     var confirmHardwareReboot by remember { mutableStateOf(false) }
@@ -140,7 +140,7 @@ internal fun DeviceHealthCard(
             }
             if (!liveAccEnabled) {
                 Text(
-                    text = "Hướng dẫn bật trực tiếp trên Box: Bấm nút Đỏ bên dưới (hoặc mở Cài đặt TV › Tùy chọn thiết bị › Hỗ trợ tiếp cận / Trợ năng › Dịch vụ đã tải xuống) › Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON) › Bấm Cho phép / OK.",
+                    text = "Hướng dẫn bật trực tiếp trên Box: Bấm nút Đỏ bên dưới › Chọn \"Chấm công & Điểm danh\" › Gạt BẬT (ON).\nNếu dòng Trợ năng bị mờ trên Android 15: bấm Mở Thông tin App -> chọn Cho phép cài đặt bị hạn chế -> quay lại Bật Trợ năng.",
                     fontSize = 11.8.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.Red,
@@ -158,6 +158,17 @@ internal fun DeviceHealthCard(
                         health = readDeviceHealthInfo(context)
                         fullUnlocked = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isFullRemotePowerAndOtaUnlocked(context)
                         powerLabel = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.describeCurrentPowerCapabilityLabel(context)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TammiOutlinedButton(
+                    text = "Mở Thông tin App (Gỡ hạn chế Android 15)",
+                    contentColor = AppColors.Primary,
+                    compact = true,
+                    enabled = !unlockBusy,
+                    onClick = {
+                        val (_, msg) = com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )

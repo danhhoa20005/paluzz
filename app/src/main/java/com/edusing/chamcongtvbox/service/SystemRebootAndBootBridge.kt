@@ -135,9 +135,8 @@ object SystemRebootAndBootBridge {
         return isHome
     }
 
-    fun canResolveAccessibilitySettings(context: Context): Boolean = runCatching {
-        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).resolveActivity(context.packageManager) != null
-    }.getOrDefault(false)
+    fun canResolveAccessibilitySettings(context: Context): Boolean =
+        TvRemoteAccessibilityService.canResolveAccessibilityOrTvSettings(context)
 
     /**
      * Tự gạt BẬT Trợ năng ngay lập tức (< 2ms, 0 gọi su/Root) nếu TV Box đã có quyền WRITE_SECURE_SETTINGS / Device Owner.
@@ -741,9 +740,10 @@ object SystemRebootAndBootBridge {
                 return@synchronized true to msg
             }
 
-            // Bước 4: Dự phòng cho máy chưa Root & tắt ADB — mở thẳng trang Trợ năng trên TV để gạt ON 1 lần
+            // Bước 4: Dự phòng cho máy chưa Root & tắt ADB — mở thẳng trang Trợ năng trên TV để gạt ON 1 lần (giữ nguyên Activity context!)
             if (openAccessibilityOnFail) {
-                TvRemoteAccessibilityService.openSettings(appCtx)
+                val launchCtx: Context = TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+                TvRemoteAccessibilityService.openSettings(launchCtx)
                 val msg = "Không phát hiện Root/ADB — đã mở thẳng trang Trợ năng: hãy chọn 'Chấm công & Điểm danh' rồi gạt Bật (ON)!"
                 if (showProgressBanner) _unlockBannerFlow.value = msg
                 return@synchronized false to msg
@@ -760,7 +760,7 @@ object SystemRebootAndBootBridge {
     /**
      * Bật hoặc mở thẳng mục Trợ năng trong 1 bước duy nhất (0 gọi su/Root, 0 chờ 18s):
      * - Nếu đã có quyền WRITE_SECURE_SETTINGS / Device Owner -> tự BẬT Trợ năng ngay.
-     * - Nếu là máy thường -> nhảy thẳng vào dòng Trợ năng của App trên màn hình TV.
+     * - Nếu là máy thường -> giữ nguyên Activity đang hiển thị để mở Cài đặt Trợ năng trên ROM Android TV 11–15 (Allwinner HL2.0 Z3).
      */
     fun openOrEnableAccessibilityOneStep(context: Context): Pair<Boolean, String> {
         val appCtx = context.applicationContext
@@ -769,13 +769,70 @@ object SystemRebootAndBootBridge {
         }
         pauseKioskWatchdogForSystemFlow(240_000L)
         pendingAutoReturnAfterA11yEnableUntilMs = SystemClock.elapsedRealtime() + 300_000L
-        val opened = TvRemoteAccessibilityService.openSettings(appCtx)
+        val launchCtx: Context = TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+        val opened = TvRemoteAccessibilityService.openSettings(launchCtx)
         return if (opened) {
-            true to "Đã mở thẳng mục Trợ năng trên TV — bấm OK chọn 'Chấm Công TV Box (Điều khiển & Tự cập nhật)' rồi gạt BẬT (ON)!"
+            true to "Đã mở mục Trợ năng trên TV — chọn 'Chấm Công TV Box' rồi gạt BẬT (ON)! (Nếu dòng bị mờ trên Android 15: bấm Mở Thông tin App -> Cho phép cài đặt bị hạn chế)"
         } else {
             pendingAutoReturnAfterA11yEnableUntilMs = 0L
-            false to "ROM TV Box này ẩn trang Cài đặt Trợ năng — hãy chạy file Cai_Dat_TVBox_1_Lan_Vinh_Vien từ máy tính để nạp quyền tự động."
+            false to "Không mở được trang Trợ năng tự động — hãy bấm 'Mở Thông tin App' hoặc vào Cài đặt TV › Hỗ trợ tiếp cận › Dịch vụ đã tải xuống."
         }
+    }
+
+    /**
+     * Mở thẳng màn hình Thông tin ứng dụng (`ACTION_APPLICATION_DETAILS_SETTINGS`) để gỡ khóa
+     * "Cài đặt bị hạn chế (Restricted Settings)" trên Android 13–15 khi cài APK bằng USB.
+     */
+    fun openAppDetailsForRestrictedSettings(context: Context): Pair<Boolean, String> {
+        pauseKioskWatchdogForSystemFlow(240_000L)
+        pendingAutoReturnAfterA11yEnableUntilMs = SystemClock.elapsedRealtime() + 300_000L
+        val launchCtx: Context = TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+        val pm = launchCtx.packageManager
+        val pkgUri = android.net.Uri.parse("package:${launchCtx.packageName}")
+        val candidates = listOf(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri),
+            Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_SETTINGS),
+        )
+        for (candidate in candidates) {
+            if (!TvRemoteAccessibilityService.isRealResolvableActivity(pm, candidate)) continue
+            val toStart = Intent(candidate).apply {
+                if (launchCtx !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { launchCtx.startActivity(toStart); true }.getOrDefault(false)) {
+                return true to "Đã mở Thông tin ứng dụng — chọn 'Cho phép cài đặt bị hạn chế' (hoặc dấu 3 chấm góc trên) rồi bấm Back quay lại Bật Trợ năng."
+            }
+        }
+        val openedSys = TvAutoBootHelper.openSystemSettings(launchCtx)
+        return if (openedSys) {
+            true to "Đã mở Cài đặt TV — vào Ứng dụng › Chấm công & Điểm danh › Cho phép cài đặt bị hạn chế."
+        } else {
+            false to "Không mở được trang Thông tin ứng dụng trên ROM TV Box này."
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun buildCreatorBalActivityOptionsBundle(): android.os.Bundle? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        return runCatching {
+            android.app.ActivityOptions.makeBasic()
+                .setPendingIntentCreatorBackgroundActivityStartMode(
+                    android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+                .toBundle()
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun buildSenderBalActivityOptionsBundle(): android.os.Bundle? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        return runCatching {
+            android.app.ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(
+                    android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+                .toBundle()
+        }.getOrNull()
     }
 
     fun applyWakeAndDismissKeyguard(activity: Activity) {
@@ -869,7 +926,8 @@ object SystemRebootAndBootBridge {
         }
 
         if (enabled && allowInteractivePrompt) {
-            val res = TvAutoBootHelper.enableTvHomeLauncherAndPrompt(appCtx)
+            val launchCtx: Context = TvRemoteAccessibilityService.unwrapHostActivity(context) ?: context
+            val res = TvAutoBootHelper.enableTvHomeLauncherAndPrompt(launchCtx)
             refreshDefaultHomeLauncherState(appCtx)
             return res
         }
@@ -1060,12 +1118,23 @@ object SystemRebootAndBootBridge {
                 )
                 putExtra(TvAutoBootHelper.EXTRA_FROM_BOOT, true)
             }
-            val pi = PendingIntent.getActivity(
-                appCtx,
-                BOOT_FULLSCREEN_NOTIF_ID,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val creatorBalOpts = buildCreatorBalActivityOptionsBundle()
+            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && creatorBalOpts != null) {
+                PendingIntent.getActivity(
+                    appCtx,
+                    BOOT_FULLSCREEN_NOTIF_ID,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    creatorBalOpts,
+                )
+            } else {
+                PendingIntent.getActivity(
+                    appCtx,
+                    BOOT_FULLSCREEN_NOTIF_ID,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
             val notif = androidx.core.app.NotificationCompat.Builder(appCtx, BOOT_FULLSCREEN_CHANNEL_ID)
                 .setSmallIcon(com.edusing.chamcongtvbox.R.drawable.brand_logo)
                 .setContentTitle("Chấm công & Điểm danh 24/7")
@@ -1079,6 +1148,13 @@ object SystemRebootAndBootBridge {
                 .setContentIntent(pi)
                 .build()
             nm.notify(BOOT_FULLSCREEN_NOTIF_ID, notif)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                (TvAutoBootHelper.hasOverlayPermission(appCtx) || TvAutoBootHelper.isDefaultHomeLauncher(appCtx) || isDeviceOwner(appCtx))
+            ) {
+                val senderBalOpts = buildSenderBalActivityOptionsBundle()
+                runCatching { pi.send(appCtx, 0, null, null, null, null, senderBalOpts) }
+            }
         }
     }
 
@@ -1105,6 +1181,19 @@ object SystemRebootAndBootBridge {
         }
         TvRemoteAccessibilityService.instance
             ?.scheduleForegroundLaunchWaves(longArrayOf(350L, 1_100L, 2_400L, 4_500L, 7_500L))
+            ?: run {
+                val fallbackOffsets = longArrayOf(400L, 1_300L, 2_800L, 5_500L)
+                for (offset in fallbackOffsets) {
+                    mainHandler?.postDelayed({
+                        runCatching {
+                            if (!isSystemFlowPaused() && !TvAutoBootHelper.isAppInForeground()) {
+                                fireBootFullScreenWakeupNotification(appCtx)
+                                TvAutoBootHelper.launchMainActivitySafe(appCtx)
+                            }
+                        }
+                    }, offset)
+                }
+            }
     }
 
     fun runPostBootForegroundBurst(context: Context, scope: CoroutineScope) {

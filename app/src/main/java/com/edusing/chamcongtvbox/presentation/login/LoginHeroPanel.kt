@@ -55,8 +55,9 @@ internal fun LoginHeroPanel(
         com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(context)
         com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(context)
     }
-    val twoPillarsInstalled = a11yOn && homeOsOn
-    val installedCount = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
+    val autoLaunchReady = homeOsOn || a11yOn || com.edusing.chamcongtvbox.service.TvAutoBootHelper.hasOverlayPermission(context)
+    val twoPillarsInstalled = a11yOn && autoLaunchReady
+    val installedCount = (if (a11yOn) 1 else 0) + (if (autoLaunchReady) 1 else 0)
     val localShortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsStateWithLifecycle()
     val effShortId = shortId.ifBlank { localShortId }
     val allInfoComplete = missingFields.isEmpty()
@@ -84,7 +85,7 @@ internal fun LoginHeroPanel(
                 done = twoPillarsInstalled,
                 urgent = !twoPillarsInstalled,
                 title = if (twoPillarsInstalled) "Bước 1: Quyền hệ thống — Đã xong" else "Bước 1: Thiếu quyền hệ thống ($installedCount/2)",
-                subtitle = if (twoPillarsInstalled) "" else "Trợ năng: ${if (a11yOn) "Đã cài" else "CHƯA CÀI"} • Hệ điều hành TV: ${if (homeOsOn) "Đã cài" else "CHƯA CÀI"}",
+                subtitle = if (twoPillarsInstalled) "" else "Trợ năng: ${if (a11yOn) "Đã cài" else "CHƯA CÀI"} • Tự mở App: ${if (autoLaunchReady) "Đã cài" else "CHƯA CÀI"}",
             )
 
             SetupStepRow(

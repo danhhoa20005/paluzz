@@ -1,7 +1,7 @@
 {
-  "versionCode": 30501,
-  "versionName": "3.5.1",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.1/ChamCong_DiemDanh_v3.5.1.apk",
-  "sha256": "df506fd5428733ff76f021a4ec7cf838647be15742476f9b30fd49a9d70d9783",
-  "notes": "PM Chấm công v3.5.1 (Rattle Formal Contracts): Lọc mục ARP chưa phân giải (Flags 0x0) & MAC multicast/broadcast trong /proc/net/arp, khóa đơn luồng downloadMutex cho OTA APK, tự động tải lại APK khi hệ điều hành dọn bộ nhớ đệm, và làm mới metadata phiên bản mới nhất khi nhận lệnh update_install từ CMIS."
+  "versionCode": 30502,
+  "versionName": "3.5.2",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.2/ChamCong_DiemDanh_v3.5.2.apk",
+  "sha256": "71624fc8cd9d05d9c113feb0379bc7747a54e3bc7c2a27041b97d07c30efe3b9",
+  "notes": "PM Chấm công v3.5.2 (Android 15 TV Box HL2.0 Z3 Manual Remote): Bổ sung WRITE_SECURE_SETTINGS & queries com.android.tv.settings, sửa dứt điểm lỗi mở Trợ năng/Cài đặt trên Android TV (không đính fragment_args + fallback đa tầng loại bỏ Stub), lối tắt Mở Thông tin App gỡ Cài đặt bị hạn chế Android 15, điều kiện AUTO_LAUNCH_ON_BOOT linh hoạt (Trợ năng || Overlay || Default Home), ROLE_HOME 2500ms chuyển thẳng sang Overlay, 0 exitProcess và ActivityOptions BAL API 34/35."
 }

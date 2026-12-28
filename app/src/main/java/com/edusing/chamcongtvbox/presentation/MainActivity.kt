@@ -117,9 +117,15 @@ class MainActivity : ComponentActivity() {
         val elapsedMs = SystemClock.elapsedRealtime() - roleHomeRequestStartedElapsedMs
         refreshStartupPermissions()
         val nowHome = TvAutoBootHelper.isDefaultHomeLauncher(this)
-        if (!nowHome && res.resultCode != Activity.RESULT_OK && elapsedMs in 0L..650L) {
-            val (_, fbMsg) = TvAutoBootHelper.launchHomeSettingsOrChooserFallback(this)
-            android.widget.Toast.makeText(this, fbMsg, android.widget.Toast.LENGTH_LONG).show()
+        // Trên ROM Android TV khóa đổi Default Home Launcher (Allwinner HL2.0 Z3), ROLE_HOME tự hủy ngầm trong <= 2500ms -> chuyển thẳng sang mở quyền SYSTEM_ALERT_WINDOW (ACTION_MANAGE_OVERLAY_PERMISSION)!
+        if (!nowHome && res.resultCode != Activity.RESULT_OK && elapsedMs in 0L..ROLE_HOME_AUTO_CANCEL_THRESHOLD_MS) {
+            val openedOverlay = TvAutoBootHelper.openOverlayPermissionSettings(this)
+            val msg = if (openedOverlay) {
+                "ROM TV Box khóa đổi Launcher mặc định — hãy gạt BẬT 'Hiển thị trên ứng dụng khác' (hoặc Trợ năng) để tự mở thẳng vào App khi bật máy!"
+            } else {
+                "ROM TV Box khóa đổi Launcher mặc định — chỉ cần Bật Trợ năng là tự mở thẳng vào App 100% khi bật máy!"
+            }
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
         }
     }
     private val mediaProjectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -182,6 +188,11 @@ class MainActivity : ComponentActivity() {
                                 onRequestPermission = ::requestMandatoryPermission,
                                 onEnableTvHomeLauncher = {
                                     val (_, msg) = TvAutoBootHelper.enableTvHomeLauncherAndPrompt(this@MainActivity)
+                                    android.widget.Toast.makeText(this@MainActivity, msg, android.widget.Toast.LENGTH_LONG).show()
+                                    refreshStartupPermissions()
+                                },
+                                onOpenAppDetails = {
+                                    val (_, msg) = StartupPermissionsHelper.openAppDetailsSettings(this@MainActivity)
                                     android.widget.Toast.makeText(this@MainActivity, msg, android.widget.Toast.LENGTH_LONG).show()
                                     refreshStartupPermissions()
                                 },
@@ -354,6 +365,10 @@ class MainActivity : ComponentActivity() {
             val (_, fbMsg) = TvAutoBootHelper.launchHomeSettingsOrChooserFallback(this)
             android.widget.Toast.makeText(this, fbMsg, android.widget.Toast.LENGTH_LONG).show()
         }
+    }
+
+    companion object {
+        internal const val ROLE_HOME_AUTO_CANCEL_THRESHOLD_MS = 2_500L
     }
 }
 

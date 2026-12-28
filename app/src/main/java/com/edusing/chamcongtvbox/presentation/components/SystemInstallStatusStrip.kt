@@ -39,8 +39,9 @@ fun SystemInstallStatusStrip(
         SystemRebootAndBootBridge.refreshDefaultHomeLauncherState(context)
     }
 
-    val doneCount = (if (a11yOn) 1 else 0) + (if (homeOsOn) 1 else 0)
-    val allInstalled = a11yOn && homeOsOn
+    val autoLaunchReady = homeOsOn || a11yOn || com.edusing.chamcongtvbox.service.TvAutoBootHelper.hasOverlayPermission(context)
+    val doneCount = (if (a11yOn) 1 else 0) + (if (autoLaunchReady) 1 else 0)
+    val allInstalled = a11yOn && autoLaunchReady
 
     if (compactWhenAllGranted && allInstalled) {
         TammiStatusPill(
@@ -76,6 +77,21 @@ fun SystemInstallStatusStrip(
                 tone = if (a11yOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.INFO,
             )
         }
+        if (!a11yOn) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable {
+                        val (_, msg) = SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    },
+            ) {
+                TammiStatusPill(
+                    label = "Mở Thông tin App (Android 15)",
+                    tone = TammiBadgeTone.WARNING,
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
@@ -90,8 +106,8 @@ fun SystemInstallStatusStrip(
                 },
         ) {
             TammiStatusPill(
-                label = if (homeOsOn) "Màn hình chính TV: ĐÃ BẬT" else "Màn hình chính TV: Tùy chọn",
-                tone = if (homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.INFO,
+                label = if (autoLaunchReady) "Tự mở App: ĐÃ BẬT" else "Tự mở App: Tùy chọn",
+                tone = if (autoLaunchReady) TammiBadgeTone.SUCCESS else TammiBadgeTone.INFO,
             )
         }
     }

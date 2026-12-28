@@ -75,19 +75,15 @@ internal class AndroidRemoteScreenGateway(
         }
         "open_settings" -> {
             controller.wakeScreen()
-            TvAutoBootHelper.openSystemSettings(context)
-            true to "Đã mở Cài đặt hệ thống Android trên TV Box"
+            val ok = TvAutoBootHelper.openSystemSettings(context)
+            ok to (if (ok) "Đã mở Cài đặt hệ thống Android trên TV Box" else "Không mở được Cài đặt hệ thống Android trên ROM này")
         }
         "open_wifi" -> openSystemIntent(Settings.ACTION_WIFI_SETTINGS, "Đã mở Cài đặt Wi-Fi trên TV Box")
         "open_network" -> openSystemIntent(Settings.ACTION_WIRELESS_SETTINGS, "Đã mở Cài đặt Mạng LAN/Không dây trên TV Box")
         "open_date" -> openSystemIntent(Settings.ACTION_DATE_SETTINGS, "Đã mở Cài đặt Ngày & Giờ trên TV Box")
         "open_app_info" -> {
             controller.wakeScreen()
-            val ok = runCatching {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true
-            }.getOrDefault(false)
-            ok to (if (ok) "Đã mở Thông tin ứng dụng trên TV Box" else "Không mở được Thông tin ứng dụng")
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.openAppDetailsForRestrictedSettings(context)
         }
         "wake_screen" -> {
             val ok = controller.wakeScreen()
