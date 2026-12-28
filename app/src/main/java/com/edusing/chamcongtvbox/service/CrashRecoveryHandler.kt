@@ -19,8 +19,9 @@ object CrashRecoveryHandler {
     private const val TAG = "CrashRecoveryHandler"
     private const val PREFS_NAME = "chamcong_crash_guard_v1"
     private const val KEY_TIMESTAMPS = "crash_timestamps_csv"
+    private const val KEY_ELAPSED_TIMESTAMPS = "crash_elapsed_timestamps_csv"
+    private const val KEY_BOOT_ID = "crash_kernel_boot_id"
     private const val KEY_LAST_ERROR = "last_crash_summary"
-    private const val REQUEST_CODE = 1099
     private const val RESTART_DELAY_MS = 3_000L
     internal const val MAX_RESTARTS_IN_WINDOW = 5
     internal const val WINDOW_MS = 120_000L
@@ -61,17 +62,26 @@ object CrashRecoveryHandler {
     }.getOrDefault("")
 
     private fun handleUncaught(appCtx: Context, throwable: Throwable) {
-        val now = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime().coerceAtLeast(1L)
+        val currentBootId = SystemRebootAndBootBridge.readKernelBootId()
         val summary = "${throwable.javaClass.simpleName}: ${throwable.message.orEmpty().take(160)}"
         runCatching { Log.e(TAG, "Phát hiện crash bất ngờ — chuẩn bị tự hồi sinh: $summary", throwable) }
 
         val prefs = protectedPrefsContext(appCtx).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val existing = prefs.getString(KEY_TIMESTAMPS, "")
+        val savedBootId = prefs.getString(KEY_BOOT_ID, "").orEmpty()
+        val existingElapsed = prefs.getString(KEY_ELAPSED_TIMESTAMPS, "")
             .orEmpty()
             .split(',')
             .mapNotNull { it.trim().toLongOrNull() }
-        val decision = evaluateRestart(existing, now)
+        val decision = evaluateMonotonicBootRestart(
+            recentElapsedTimestampsMs = existingElapsed,
+            nowElapsedMs = nowElapsed,
+            savedBootId = savedBootId,
+            currentBootId = currentBootId,
+        )
         prefs.edit()
+            .putString(KEY_BOOT_ID, currentBootId)
+            .putString(KEY_ELAPSED_TIMESTAMPS, decision.updatedTimestamps.joinToString(","))
             .putString(KEY_TIMESTAMPS, decision.updatedTimestamps.joinToString(","))
             .putString(KEY_LAST_ERROR, summary)
             .commit()
@@ -87,17 +97,12 @@ object CrashRecoveryHandler {
 
     private fun scheduleServiceResurrection(appCtx: Context) {
         runCatching {
-            val intent = Intent(appCtx, AttendanceForegroundService::class.java).apply {
-                action = AttendanceForegroundService.ACTION_BOOT_AUTOSTART
-            }
-            val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                PendingIntent.getForegroundService(appCtx, REQUEST_CODE, intent, flags)
-            } else {
-                PendingIntent.getService(appCtx, REQUEST_CODE, intent, flags)
-            }
-            val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            am?.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + RESTART_DELAY_MS, pi)
+            // Dùng PendingIntent.getBroadcast tới BootReceiver thay vì PendingIntent.getForegroundService
+            // để tuyệt đối không ném ForegroundServiceStartNotAllowedException trên Android 12–15 (targetSdk = 35)!
+            AttendanceTvApp.scheduleBootWakeupAlarms(
+                appCtx,
+                longArrayOf(RESTART_DELAY_MS, RESTART_DELAY_MS + 5_000L),
+            )
         }
     }
 
@@ -105,6 +110,25 @@ object CrashRecoveryHandler {
         val allowRestart: Boolean,
         val updatedTimestamps: List<Long>,
     )
+
+    internal fun evaluateMonotonicBootRestart(
+        recentElapsedTimestampsMs: List<Long>,
+        nowElapsedMs: Long,
+        savedBootId: String,
+        currentBootId: String,
+        maxRestarts: Int = MAX_RESTARTS_IN_WINDOW,
+        windowMs: Long = WINDOW_MS,
+    ): RestartDecision {
+        val bootChanged = savedBootId.isNotEmpty() && currentBootId.isNotEmpty() && savedBootId != currentBootId
+        val clockRebooted = recentElapsedTimestampsMs.lastOrNull()?.let { nowElapsedMs < it } == true
+        val effectiveHistory = if (bootChanged || clockRebooted) emptyList() else recentElapsedTimestampsMs
+        return evaluateRestart(
+            recentTimestampsMs = effectiveHistory,
+            nowMs = nowElapsedMs,
+            maxRestarts = maxRestarts,
+            windowMs = windowMs,
+        )
+    }
 
     internal fun evaluateRestart(
         recentTimestampsMs: List<Long>,

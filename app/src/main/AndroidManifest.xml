@@ -11,6 +11,7 @@
 
     <!-- 24/7 Foreground service & TV Box auto-launch on power-on -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -127,8 +128,12 @@
             android:name=".service.AttendanceForegroundService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="dataSync"
-            android:stopWithTask="false" />
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="lan_attendance_hardware_bridge_and_tv_box_kiosk_daemon_24_7" />
+        </service>
 
         <service
             android:name=".service.remote.TvScreenMirrorService"

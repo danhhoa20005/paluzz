@@ -1,7 +1,7 @@
 {
-  "versionCode": 30502,
-  "versionName": "3.5.2",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.2/ChamCong_DiemDanh_v3.5.2.apk",
-  "sha256": "71624fc8cd9d05d9c113feb0379bc7747a54e3bc7c2a27041b97d07c30efe3b9",
-  "notes": "PM Chấm công v3.5.2 (Android 15 TV Box HL2.0 Z3 Manual Remote): Bổ sung WRITE_SECURE_SETTINGS & queries com.android.tv.settings, sửa dứt điểm lỗi mở Trợ năng/Cài đặt trên Android TV (không đính fragment_args + fallback đa tầng loại bỏ Stub), lối tắt Mở Thông tin App gỡ Cài đặt bị hạn chế Android 15, điều kiện AUTO_LAUNCH_ON_BOOT linh hoạt (Trợ năng || Overlay || Default Home), ROLE_HOME 2500ms chuyển thẳng sang Overlay, 0 exitProcess và ActivityOptions BAL API 34/35."
+  "versionCode": 30503,
+  "versionName": "3.5.3",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.3/ChamCong_DiemDanh_v3.5.3.apk",
+  "sha256": "6604a1fb131a3d876f1fe1f0bc9cc1291a64536dfb695a0bc1cc60d37a041bc6",
+  "notes": "PM Chấm công v3.5.3 (Android 12–15 Stability & Anti-Crash): Chuyển AttendanceForegroundService sang specialUse (bỏ giới hạn kill 6 giờ & mở khóa BOOT_COMPLETED trên Android 15 targetSdk 35), bọc try/catch startForeground + onTimeout + DirectBoot guard, đổi tự hồi sinh sang PendingIntent.getBroadcast chống lặp ForegroundServiceStartNotAllowedException, khóa hợp đồng 5s startForeground trên TvScreenMirrorService và bộ đếm crash đơn điệu theo boot_id."
 }

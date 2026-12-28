@@ -44,10 +44,27 @@ class AttendanceForegroundService : Service() {
     private var networkObserver: NetworkStateObserver? = null
     private var webConsole: LocalWebConsoleServer? = null
 
+    @Volatile
+    private var initializedAfterUnlock = false
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        startForegroundSafe(buildNotification("Đang khởi động cầu nối chấm công..."))
+        if (!startForegroundSafe(buildNotification("Đang khởi động cầu nối chấm công..."))) {
+            return
+        }
+        if (!TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+            AttendanceTvApp.scheduleBootWakeupAlarms(applicationContext, longArrayOf(3_000L, 8_000L, 18_000L))
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return
+        }
+        ensureDaemonInitializedOnce()
+    }
+
+    private fun ensureDaemonInitializedOnce() {
+        if (initializedAfterUnlock) return
+        initializedAfterUnlock = true
 
         val container = (application as AttendanceTvApp).container
         val engine = container.attendanceEngine
@@ -144,6 +161,30 @@ class AttendanceForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_SERVICE) {
+            startForegroundSafe(buildNotification("Đang dừng dịch vụ chấm công..."))
+            if (TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+                val container = (application as AttendanceTvApp).container
+                serviceScope.launch(Dispatchers.IO) {
+                    runCatching { container.attendanceEngine.disconnectAllAndStop() }
+                }
+            }
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (!startForegroundSafe(buildNotification("Đang duy trì cầu nối chấm công 24/7..."))) {
+            return START_NOT_STICKY
+        }
+        if (!TvAutoBootHelper.isUserUnlocked(applicationContext)) {
+            AttendanceTvApp.scheduleBootWakeupAlarms(applicationContext, longArrayOf(3_000L, 8_000L, 18_000L))
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        ensureDaemonInitializedOnce()
+
         val container = (application as AttendanceTvApp).container
         val engine = container.attendanceEngine
         serviceScope.launch(Dispatchers.IO) {
@@ -164,11 +205,6 @@ class AttendanceForegroundService : Service() {
                         }
                     }
                 }
-                ACTION_STOP_SERVICE -> {
-                    engine.disconnectAllAndStop()
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                }
                 else -> engine.startBackgroundMonitors()
             }
         }
@@ -176,25 +212,35 @@ class AttendanceForegroundService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Nếu bị gạt tác vụ hoặc Android TV thu hồi tiến trình UI, luôn tự hẹn khởi chạy lại sau 2 giây để giữ kết nối 24/7
+        // Bắn Broadcast về BootReceiver thay vì PendingIntent.getForegroundService để không bị chặn FGS trên Android 12–15
         runCatching {
-            val cfg = (application as AttendanceTvApp).container.configRepository.getConfig()
-            val nextAction = if (cfg.autoStartOnBoot) ACTION_BOOT_AUTOSTART else ACTION_START
-            val restart = Intent(applicationContext, AttendanceForegroundService::class.java).apply { action = nextAction }
-            val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                PendingIntent.getForegroundService(applicationContext, RESTART_REQUEST_CODE, restart, flags)
-            } else {
-                PendingIntent.getService(applicationContext, RESTART_REQUEST_CODE, restart, flags)
+            val app = application as? AttendanceTvApp
+            val cfg = app?.containerOrNullIfUnlocked()?.configRepository?.getConfig()
+            if (cfg == null || cfg.autoStartOnBoot) {
+                AttendanceTvApp.scheduleBootWakeupAlarms(applicationContext, longArrayOf(2_000L, 6_000L))
             }
-            (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)
-                ?.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 2_000L, pi)
         }
         super.onTaskRemoved(rootIntent)
     }
 
+    override fun onTimeout(startId: Int) {
+        handleForegroundTimeoutSafe()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        handleForegroundTimeoutSafe()
+    }
+
+    private fun handleForegroundTimeoutSafe() {
+        runCatching {
+            AttendanceTvApp.scheduleBootWakeupAlarms(applicationContext, longArrayOf(2_500L, 7_500L))
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
     override fun onDestroy() {
-        val container = (application as? AttendanceTvApp)?.container
+        val container = (application as? AttendanceTvApp)?.containerOrNullIfUnlocked()
         container?.activeApiHandler = null
         container?.centralClient?.stop()
         webConsole?.stop(); webConsole = null
@@ -205,11 +251,25 @@ class AttendanceForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startForegroundSafe(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+    private fun startForegroundSafe(notification: Notification): Boolean {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            return true
+        } catch (_: Throwable) {
+            val untypedOk = runCatching {
+                startForeground(NOTIFICATION_ID, notification)
+                true
+            }.getOrDefault(false)
+            if (untypedOk) return true
+            runCatching {
+                AttendanceTvApp.scheduleBootWakeupAlarms(applicationContext, longArrayOf(3_500L, 9_000L))
+                stopSelf()
+            }
+            return false
         }
     }
 

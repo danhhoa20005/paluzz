@@ -57,26 +57,46 @@ class TvScreenMirrorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            if (instance == null) {
+                completeEmergencyForegroundContractBeforeStop()
+            }
             releaseProjection()
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
             return START_NOT_STICKY
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         val resultData = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_RESULT_DATA, Intent::class.java) }
         if (resultCode != Activity.RESULT_OK || resultData == null) {
+            completeEmergencyForegroundContractBeforeStop()
             stopSelf()
             return START_NOT_STICKY
         }
-        startForegroundSafe()
+        if (!startForegroundSafe()) {
+            completeEmergencyForegroundContractBeforeStop()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val ok = setupProjection(resultCode, resultData)
         if (!ok) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
         } else {
             instance = this
         }
         return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int) {
+        releaseProjection()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        releaseProjection()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -177,19 +197,32 @@ class TvScreenMirrorService : Service() {
         mediaProjection = null
     }
 
-    private fun startForegroundSafe() {
-        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Đang chiếu màn hình TV Box qua LAN")
-            .setContentText("Quản trị viên đang xem & điều khiển màn hình trực tiếp")
-            .setSmallIcon(R.drawable.brand_logo)
-            .setOngoing(true)
-            .setSilent(true)
-            .build()
+    private fun buildMirrorNotification(): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        .setContentTitle("Đang chiếu màn hình TV Box qua LAN")
+        .setContentText("Quản trị viên đang xem & điều khiển màn hình trực tiếp")
+        .setSmallIcon(R.drawable.brand_logo)
+        .setOngoing(true)
+        .setSilent(true)
+        .build()
+
+    private fun completeEmergencyForegroundContractBeforeStop() {
+        runCatching {
+            val notif = buildMirrorNotification()
+            startForeground(NOTIF_ID, notif)
+        }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+    }
+
+    private fun startForegroundSafe(): Boolean = try {
+        val notif = buildMirrorNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
             startForeground(NOTIF_ID, notif)
         }
+        true
+    } catch (_: Throwable) {
+        false
     }
 
     private fun ensureChannel() {
@@ -216,6 +249,7 @@ class TvScreenMirrorService : Service() {
         val isActive: Boolean get() = instance != null
 
         fun start(context: Context, resultCode: Int, data: Intent) {
+            if (resultCode != Activity.RESULT_OK) return
             val i = Intent(context.applicationContext, TvScreenMirrorService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_RESULT_CODE, resultCode)
