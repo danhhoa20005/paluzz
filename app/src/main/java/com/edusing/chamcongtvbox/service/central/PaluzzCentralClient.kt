@@ -845,6 +845,7 @@ internal class PaluzzCentralClient(
         val grantedPermsNow = permSnap?.grantedMandatoryCount ?: 0
         val totalPermsNow = permSnap?.totalMandatoryCount ?: 0
 
+        val (gatewayIp, switchMac) = detectGatewayAndSwitchInfo(appContext, lanIp)
         val statusObj = JSONObject()
             .put("deviceCategory", CATEGORY_PALUZZ_BOX)
             .put("appPackage", "com.edusing.chamcongtvbox")
@@ -866,6 +867,9 @@ internal class PaluzzCentralClient(
             .put("username", cfg.username)
             .put("hasPassword", cfg.password.isNotBlank())
             .put("lanIp", lanIp)
+            .put("gatewayIp", gatewayIp)
+            .put("switchIp", gatewayIp)
+            .put("switchMac", switchMac)
             .put("lanPort", webPort)
             .put("webConsoleUrl", snap.webConsoleUrl.ifBlank { if (lanIp.isNotBlank()) "http://$lanIp:$webPort" else "" })
             .put("transport", if (snap.hasLanOrWifi) "LAN_TVBOX" else "OFFLINE")
@@ -966,6 +970,15 @@ internal class PaluzzCentralClient(
             put("schoolGroup", effectiveGroup)
             put("deviceName", effectiveBoxName)
             put("appliedRevision", central.appliedRevision)
+            put(
+                "network",
+                JSONObject()
+                    .put("lanIps", JSONArray().apply { if (lanIp.isNotBlank()) put(lanIp) })
+                    .put("gatewayIp", gatewayIp)
+                    .put("switchIp", gatewayIp)
+                    .put("switchMac", switchMac)
+                    .put("transport", if (snap.hasLanOrWifi) "LAN_TVBOX" else "OFFLINE")
+            )
             if (acksArray.length() > 0) {
                 put("commandAcks", acksArray)
             }
@@ -2657,6 +2670,107 @@ internal class PaluzzCentralClient(
                 }
             }
             return out.toByteArray()
+        }
+
+        internal fun isPrivateLanIpv4(ip: String): Boolean {
+            val parts = ip.trim().split('.')
+            if (parts.size != 4) return false
+            val b0 = parts[0].toIntOrNull() ?: return false
+            val b1 = parts[1].toIntOrNull() ?: return false
+            val b2 = parts[2].toIntOrNull() ?: return false
+            val b3 = parts[3].toIntOrNull() ?: return false
+            if (b0 !in 1..223 || b1 !in 0..255 || b2 !in 0..255 || b3 !in 0..255) return false
+            return b0 == 10 || (b0 == 192 && b1 == 168) || (b0 == 172 && b1 in 16..31)
+        }
+
+        internal fun parseProcNetRouteDefaultGateway(lines: Iterable<String>): String {
+            for (raw in lines) {
+                val trimmed = raw.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("Iface", ignoreCase = true)) continue
+                val cols = trimmed.split(Regex("\\s+"))
+                if (cols.size < 3) continue
+                val destHex = cols[1]
+                val gwHex = cols[2]
+                if (destHex == "00000000" && gwHex.length == 8 && gwHex != "00000000") {
+                    val gwLong = gwHex.toLongOrNull(16) ?: continue
+                    val b0 = (gwLong and 0xFFL)
+                    val b1 = ((gwLong ushr 8) and 0xFFL)
+                    val b2 = ((gwLong ushr 16) and 0xFFL)
+                    val b3 = ((gwLong ushr 24) and 0xFFL)
+                    val ip = "$b0.$b1.$b2.$b3"
+                    if (isPrivateLanIpv4(ip)) return ip
+                }
+            }
+            return ""
+        }
+
+        internal fun parseProcNetArpMacForIp(lines: Iterable<String>, targetIp: String): String {
+            if (targetIp.isBlank()) return ""
+            for (raw in lines) {
+                val trimmed = raw.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("IP", ignoreCase = true)) continue
+                val cols = trimmed.split(Regex("\\s+"))
+                if (cols.size >= 4 && cols[0] == targetIp) {
+                    val clean = cols[3].trim().uppercase(Locale.ROOT).replace('-', ':')
+                    if (clean.matches(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")) &&
+                        clean != "00:00:00:00:00:00" && clean != "02:00:00:00:00:00" && clean != "FF:FF:FF:FF:FF:FF"
+                    ) {
+                        return clean
+                    }
+                }
+            }
+            return ""
+        }
+
+        internal fun inferSubnetGatewayIp(lanIp: String): String {
+            if (!isPrivateLanIpv4(lanIp)) return ""
+            val parts = lanIp.trim().split('.')
+            val cand = "${parts[0]}.${parts[1]}.${parts[2]}.1"
+            return if (cand != lanIp.trim()) cand else ""
+        }
+
+        internal fun detectGatewayAndSwitchInfo(context: android.content.Context?, primaryLanIp: String): Pair<String, String> {
+            var gw = ""
+            if (context != null) {
+                runCatching {
+                    val cm = context.applicationContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                    val active = cm?.activeNetwork
+                    val lp = if (active != null) cm.getLinkProperties(active) else null
+                    if (lp != null) {
+                        for (route in lp.routes) {
+                            val gwAddr = route.gateway
+                            if (route.isDefaultRoute && gwAddr is Inet4Address) {
+                                val host = gwAddr.hostAddress.orEmpty()
+                                if (isPrivateLanIpv4(host)) {
+                                    gw = host
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (gw.isEmpty()) {
+                runCatching {
+                    val routeFile = File("/proc/net/route")
+                    if (routeFile.isFile && routeFile.canRead()) {
+                        gw = parseProcNetRouteDefaultGateway(routeFile.readLines())
+                    }
+                }
+            }
+            if (gw.isEmpty() && primaryLanIp.isNotEmpty()) {
+                gw = inferSubnetGatewayIp(primaryLanIp)
+            }
+            var swMac = ""
+            if (gw.isNotEmpty()) {
+                runCatching {
+                    val arpFile = File("/proc/net/arp")
+                    if (arpFile.isFile && arpFile.canRead()) {
+                        swMac = parseProcNetArpMacForIp(arpFile.readLines(), gw)
+                    }
+                }
+            }
+            return gw to swMac
         }
     }
 }

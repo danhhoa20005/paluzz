@@ -51,7 +51,9 @@ class AttendanceForegroundService : Service() {
 
         val container = (application as AttendanceTvApp).container
         val engine = container.attendanceEngine
+        // Lùi tự dò quyền Root/ADB ngầm sau 25 giây để lúc TV Box vừa bật nguồn mở thẳng vào App 0 độ trễ
         serviceScope.launch(Dispatchers.IO) {
+            delay(25_000L)
             StartupPermissionsHelper.autoProvisionZeroTouchIfCapable(applicationContext)
         }
         engine.startBackgroundMonitors()
@@ -281,10 +283,22 @@ class AttendanceForegroundService : Service() {
         const val ACTION_STOP_SERVICE = "com.edusing.chamcongtvbox.ACTION_STOP_SERVICE"
 
         fun start(context: Context, fromBoot: Boolean = false) {
-            val intent = Intent(context, AttendanceForegroundService::class.java).apply {
+            val appCtx = context.applicationContext
+            val intent = Intent(appCtx, AttendanceForegroundService::class.java).apply {
                 action = if (fromBoot) ACTION_BOOT_AUTOSTART else ACTION_START
             }
-            runCatching { ContextCompat.startForegroundService(context, intent) }
+            try {
+                ContextCompat.startForegroundService(appCtx, intent)
+            } catch (_: Throwable) {
+                try {
+                    appCtx.startService(intent)
+                } catch (_: Throwable) {
+                    if (fromBoot) {
+                        SystemRebootAndBootBridge.fireBootFullScreenWakeupNotification(appCtx)
+                        AttendanceTvApp.scheduleBootWakeupAlarms(appCtx, longArrayOf(2_000L, 6_000L))
+                    }
+                }
+            }
         }
     }
 }

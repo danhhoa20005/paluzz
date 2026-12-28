@@ -21,13 +21,11 @@ data class StartupPermissionItem(
     val description: String,
     val actionLabel: String,
     val granted: Boolean,
-    val required: Boolean = true,
+    val required: Boolean = false,
 )
 
 /**
- * Ảnh chụp toàn bộ quyền hệ thống tại thời điểm mở app để cổng bắt buộc quyết định:
- * - Chặn tại màn hình cấp quyền (không cho bỏ qua / bấm Back) cho tới khi [allMandatoryGranted] == `true`.
- * - Ngay khi đủ 100% quyền bắt buộc → tự động mở thẳng vào màn hình Đăng nhập hoặc Trạm trực.
+ * Ảnh chụp toàn bộ quyền hệ thống tùy chọn (v3.5.0 bỏ hoàn toàn khóa bắt buộc [allMandatoryGranted] để luôn cài đặt & vận hành từ xa 100%).
  */
 data class StartupPermissionsSnapshot(
     val isTvDevice: Boolean,
@@ -39,10 +37,10 @@ data class StartupPermissionsSnapshot(
     val companionItems: List<StartupPermissionItem> get() = items.filter { !it.required }
     val grantedMandatoryCount: Int get() = mandatoryItems.count { it.granted }
     val totalMandatoryCount: Int get() = mandatoryItems.size
-    val nextPending: StartupPermissionItem? get() = mandatoryItems.firstOrNull { !it.granted }
+    val nextPending: StartupPermissionItem? get() = mandatoryItems.firstOrNull { !it.granted } ?: items.firstOrNull { !it.granted }
     val allMandatoryGranted: Boolean get() = mandatoryItems.all { it.granted }
     val isAccessibilityGranted: Boolean
-        get() = mandatoryItems.firstOrNull { it.type == StartupPermissionType.REMOTE_ACCESSIBILITY }?.granted != false
+        get() = items.firstOrNull { it.type == StartupPermissionType.REMOTE_ACCESSIBILITY }?.granted != false
     val isSystemHomeOsGranted: Boolean
         get() = items.firstOrNull { it.type == StartupPermissionType.AUTO_LAUNCH_ON_BOOT }?.granted ?: isDefaultHomeLauncher
 }

@@ -204,13 +204,11 @@ class MainActivity : ComponentActivity() {
         overridePendingTransition(0, 0)
         InAppWindowBridge.attachActivity(this)
         TvAutoBootHelper.setAppInForeground(true)
+        com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.cancelBootFullScreenWakeupNotification(this)
         refreshStartupPermissions()
         launchMediaProjectionIfRequested()
         launchHomeRoleIfRequested()
         launchNextPermissionIfRequested()
-        if (permissionsState.value?.allMandatoryGranted == true) {
-            triggerCompanionPermissionsAutoRequest()
-        }
         val c = (application as AttendanceTvApp).container
         c.attendanceEngine.onAppResumed()
         c.appUpdateCoordinator.triggerBackgroundCheckIfDue()

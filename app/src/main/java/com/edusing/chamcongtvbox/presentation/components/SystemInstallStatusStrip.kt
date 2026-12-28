@@ -58,8 +58,8 @@ fun SystemInstallStatusStrip(
     ) {
         if (showSummary) {
             TammiStatusPill(
-                label = if (allInstalled) "Hệ thống: ĐÃ CÀI ĐỦ 2/2" else "Hệ thống: CHƯA CÀI ĐỦ ($doneCount/2)",
-                tone = if (allInstalled) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                label = if (allInstalled) "Tiện ích hệ thống: Đã bật 2/2" else "Tiện ích hệ thống: Tùy chọn ($doneCount/2)",
+                tone = if (allInstalled) TammiBadgeTone.SUCCESS else TammiBadgeTone.INFO,
             )
         }
         Box(
@@ -72,8 +72,8 @@ fun SystemInstallStatusStrip(
                 },
         ) {
             TammiStatusPill(
-                label = if (a11yOn) "Trợ năng: ĐÃ CÀI" else "Trợ năng: CHƯA CÀI",
-                tone = if (a11yOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                label = if (a11yOn) "Trợ năng: ĐÃ BẬT" else "Trợ năng: Tùy chọn",
+                tone = if (a11yOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.INFO,
             )
         }
         Box(
@@ -90,8 +90,8 @@ fun SystemInstallStatusStrip(
                 },
         ) {
             TammiStatusPill(
-                label = if (homeOsOn) "Hệ điều hành TV: ĐÃ CÀI" else "Hệ điều hành TV: CHƯA CÀI",
-                tone = if (homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.DANGER,
+                label = if (homeOsOn) "Màn hình chính TV: ĐÃ BẬT" else "Màn hình chính TV: Tùy chọn",
+                tone = if (homeOsOn) TammiBadgeTone.SUCCESS else TammiBadgeTone.INFO,
             )
         }
     }

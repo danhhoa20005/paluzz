@@ -2,17 +2,18 @@ package com.edusing.chamcongtvbox.service
 
 import android.os.Build
 import com.edusing.chamcongtvbox.domain.model.StartupPermissionType
+import com.edusing.chamcongtvbox.service.central.PaluzzCentralClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Kiểm thử cổng 2 Trụ cột Hệ thống Bắt buộc v3.3.0: (1) Trợ năng TV Box + (2) Thay thế Giao diện Hệ thống (Home OS). */
+/** Kiểm thử v3.5.0: Bỏ hoàn toàn khóa bắt buộc phải bật quyền (allMandatoryGranted luôn = true) & trích xuất IP Switch/Gateway. */
 class StartupPermissionsHelperTest {
 
     @Test
-    fun android15TvBox_missingBothPillars_blocksAndPrioritizesAccessibilityFirst() {
+    fun android15TvBox_missingAllPermissions_neverBlocksLoginOrRemoteSetup() {
         val snap = StartupPermissionsHelper.evaluateForCapabilities(
             sdkInt = 35,
             isTvDevice = true,
@@ -28,62 +29,16 @@ class StartupPermissionsHelperTest {
             a11yGranted = false,
             canResolveA11y = true,
         )
-        assertFalse(snap.allMandatoryGranted)
-        assertEquals(5, snap.totalMandatoryCount)
-        assertEquals(0, snap.companionItems.size)
-        assertEquals(0, snap.grantedMandatoryCount)
+        assertTrue(snap.allMandatoryGranted)
+        assertEquals(0, snap.totalMandatoryCount)
+        assertEquals(5, snap.companionItems.size)
         assertFalse(snap.isAccessibilityGranted)
         assertFalse(snap.isSystemHomeOsGranted)
         assertEquals(StartupPermissionType.REMOTE_ACCESSIBILITY, snap.nextPending?.type)
     }
 
     @Test
-    fun android15TvBox_overlayGrantedButNotDefaultHomeOs_stillBlocksAtSystemHomePillar() {
-        val snap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = 35,
-            isTvDevice = true,
-            canAutoBoot = true, // Overlay đã cấp nhưng CHƯA đặt làm Giao diện Hệ thống (Màn hình chính mặc định)
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = true,
-            ignoringBattery = true,
-            canResolveBattery = true,
-            notifGranted = true,
-            installGranted = true,
-            canResolveInstall = true,
-            a11yGranted = true,
-            canResolveA11y = true,
-        )
-        assertFalse(snap.allMandatoryGranted)
-        assertEquals(5, snap.totalMandatoryCount)
-        assertEquals(4, snap.grantedMandatoryCount)
-        assertTrue(snap.isAccessibilityGranted)
-        assertFalse(snap.isSystemHomeOsGranted)
-        assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, snap.nextPending?.type)
-    }
-
-    @Test
-    fun android15TvBox_onlyTwoPillarsGranted_stillBlocksLoginUntilAllFivePermissionsEnabled() {
-        val partialSnap = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = 35,
-            isTvDevice = true,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = true,
-            canResolveOverlay = true,
-            canResolveHome = true,
-            ignoringBattery = false,
-            canResolveBattery = true,
-            notifGranted = false,
-            installGranted = false,
-            canResolveInstall = true,
-            a11yGranted = true,
-            canResolveA11y = true,
-        )
-        assertFalse(partialSnap.allMandatoryGranted)
-        assertEquals(5, partialSnap.totalMandatoryCount)
-        assertEquals(2, partialSnap.grantedMandatoryCount)
-        assertEquals(StartupPermissionType.BATTERY_UNRESTRICTED, partialSnap.nextPending?.type)
-
+    fun android15TvBox_allOptionalPermissionsGranted_reportsCleanReadyState() {
         val fullSnap = StartupPermissionsHelper.evaluateForCapabilities(
             sdkInt = 35,
             isTvDevice = true,
@@ -101,51 +56,10 @@ class StartupPermissionsHelperTest {
         )
         assertTrue(fullSnap.allMandatoryGranted)
         assertNull(fullSnap.nextPending)
-        assertEquals(5, fullSnap.totalMandatoryCount)
-        assertEquals(5, fullSnap.grantedMandatoryCount)
+        assertEquals(0, fullSnap.totalMandatoryCount)
+        assertEquals(5, fullSnap.companionItems.size)
         assertTrue(fullSnap.isAccessibilityGranted)
         assertTrue(fullSnap.isSystemHomeOsGranted)
-    }
-
-    @Test
-    fun lockedLauncherTvRomWithoutHomeSettings_fallsBackSafelyToAutoBootOverlay() {
-        val blockedOverlay = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-            isTvDevice = true,
-            canAutoBoot = false,
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = false,
-            ignoringBattery = false,
-            canResolveBattery = false,
-            notifGranted = true,
-            installGranted = false,
-            canResolveInstall = false,
-            a11yGranted = true,
-            canResolveA11y = true,
-        )
-        assertFalse(blockedOverlay.allMandatoryGranted)
-        assertEquals(3, blockedOverlay.totalMandatoryCount)
-        assertEquals(2, blockedOverlay.grantedMandatoryCount)
-        assertEquals(StartupPermissionType.AUTO_LAUNCH_ON_BOOT, blockedOverlay.nextPending?.type)
-
-        val unlockedOverlay = StartupPermissionsHelper.evaluateForCapabilities(
-            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-            isTvDevice = true,
-            canAutoBoot = true,
-            isDefaultHomeLauncher = false,
-            canResolveOverlay = true,
-            canResolveHome = false,
-            ignoringBattery = false,
-            canResolveBattery = false,
-            notifGranted = true,
-            installGranted = false,
-            canResolveInstall = false,
-            a11yGranted = true,
-            canResolveA11y = true,
-        )
-        assertTrue(unlockedOverlay.allMandatoryGranted)
-        assertNull(unlockedOverlay.nextPending)
     }
 
     @Test
@@ -167,5 +81,21 @@ class StartupPermissionsHelperTest {
         )
         assertTrue(snap.allMandatoryGranted)
         assertEquals(0, snap.totalMandatoryCount)
+    }
+
+    @Test
+    fun procNetRouteAndArpParsers_extractDefaultSwitchGatewayIpAndMacCleanly() {
+        val procRoutes = listOf(
+            "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT",
+            "eth0\t00000000\tFE01A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0"
+        )
+        assertEquals("192.168.1.254", PaluzzCentralClient.parseProcNetRouteDefaultGateway(procRoutes))
+
+        val procArp = listOf(
+            "IP address       HW type     Flags       HW address            Mask     Device",
+            "192.168.1.254    0x1         0x2         1c:2b:3a:4d:5e:6f     *        eth0"
+        )
+        assertEquals("1C:2B:3A:4D:5E:6F", PaluzzCentralClient.parseProcNetArpMacForIp(procArp, "192.168.1.254"))
+        assertEquals("172.16.5.1", PaluzzCentralClient.inferSubnetGatewayIp("172.16.5.88"))
     }
 }

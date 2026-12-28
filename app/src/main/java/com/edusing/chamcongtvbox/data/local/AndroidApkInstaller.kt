@@ -36,7 +36,7 @@ class AndroidApkInstaller(
 
     fun detectInstallMode(): UpdateInstallMode = when {
         isDeviceOwner() -> UpdateInstallMode.SILENT_DEVICE_OWNER
-        hasRootSuBinary() -> UpdateInstallMode.SILENT_ROOT
+        hasRootSuBinary() || com.edusing.chamcongtvbox.service.LocalAdbRebootHelper.isPortOpen(timeoutMs = 100) -> UpdateInstallMode.SILENT_ROOT
         isAndroid12UnattendedSelfUpdater() -> UpdateInstallMode.SILENT_ANDROID12_SELF
         isAccessibilityAutoConfirmReady() -> UpdateInstallMode.SILENT_ACCESSIBILITY
         else -> UpdateInstallMode.PROMPT_USER
@@ -76,9 +76,12 @@ class AndroidApkInstaller(
             if (ok) return@withContext ApkInstallOutcome(true, "Đang tự cài bản cập nhật âm thầm (Device Owner)...", silentStarted = true)
         }
 
-        // Tầng 2: Tự cài âm thầm qua Root `su` / Vendor Root (không chặn bởi probe cũ, thử trực tiếp 1 lần!)
+        // Tầng 2: Tự cài âm thầm qua Root `su` / Vendor Root hoặc Cầu nối ADB nội bộ `5555`
         if (installViaRootSu(apkFile)) {
             return@withContext ApkInstallOutcome(true, "Đã cài đè âm thầm thành công (Root) — ứng dụng sẽ tự mở lại.", silentStarted = true)
+        }
+        if (installViaLocalAdb(apkFile)) {
+            return@withContext ApkInstallOutcome(true, "Đã cài đè âm thầm thành công (ADB nội bộ) — ứng dụng sẽ tự mở lại.", silentStarted = true)
         }
 
         // Tầng 3: Android 12+ Unattended Self-Update hoặc Tầng 4: Tự xác nhận qua Trợ năng (AccessibilityService)
@@ -191,6 +194,25 @@ class AndroidApkInstaller(
         } else {
             SystemRebootAndBootBridge.tryVendorRootShell(cmd)
         }
+    }.getOrDefault(false)
+
+    private fun installViaLocalAdb(apkFile: File): Boolean = runCatching {
+        if (!com.edusing.chamcongtvbox.service.LocalAdbRebootHelper.isPortOpen(timeoutMs = 120)) return@runCatching false
+        val pkg = appContext.packageName
+        val safePath = apkFile.absolutePath.replace("'", "'\\''")
+        val cmd = buildString {
+            append("cp '$safePath' /data/local/tmp/chamcong_ota.apk && ")
+            append("chmod 644 /data/local/tmp/chamcong_ota.apk && ")
+            append("(nohup /system/bin/sh -c \"sleep 4; monkey -p $pkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || am start -n $pkg/.presentation.MainActivity >/dev/null 2>&1\" >/dev/null 2>&1 &) && ")
+            append("(pm install -r -g -d /data/local/tmp/chamcong_ota.apk || pm install -r -g /data/local/tmp/chamcong_ota.apk || cmd package install -r -g /data/local/tmp/chamcong_ota.apk) && ")
+            append("rm -f /data/local/tmp/chamcong_ota.apk")
+        }
+        val (adbOk, _) = com.edusing.chamcongtvbox.service.LocalAdbRebootHelper.tryRunShellCommand(
+            context = appContext,
+            shellCommand = cmd,
+            allowInteractivePrompt = false,
+        )
+        adbOk
     }.getOrDefault(false)
 
     private fun launchInteractiveInstallIntent(apkFile: File): Boolean = runCatching {

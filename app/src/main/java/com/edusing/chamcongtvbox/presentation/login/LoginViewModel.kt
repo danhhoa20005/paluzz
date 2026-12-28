@@ -257,24 +257,20 @@ class LoginViewModel internal constructor(
 
     fun submitLogin() {
         cancelAutoLogin()
-        if (!areAllMandatoryPermissionsGranted()) {
+        val state = _uiState.value
+        val credMissing = buildList {
+            if (state.username.trim().isEmpty()) add("Tài khoản")
+            if (state.password.isEmpty()) add("Mật khẩu")
+        }
+        if (credMissing.isNotEmpty()) {
             _uiState.update {
                 it.copy(
-                    errorMessage = "Bắt buộc bật hết toàn bộ quyền hệ thống & Hệ điều hành TV trên TV Box mới cho phép đăng nhập!",
+                    errorMessage = "Vui lòng nhập ${credMissing.joinToString(" và ")} để bắt đầu.",
                 )
             }
             return
         }
-        val missing = _uiState.value.missingMandatoryFields
-        if (missing.isNotEmpty()) {
-            _uiState.update {
-                it.copy(
-                    errorMessage = "Vui lòng nhập đầy đủ thông tin bắt buộc: ${missing.joinToString(", ")} trước khi bắt đầu.",
-                )
-            }
-            return
-        }
-        viewModelScope.launch { submitLoginInternal(clearAutoFlag = true, enforceCompleteSetup = true) }
+        viewModelScope.launch { submitLoginInternal(clearAutoFlag = true, enforceCompleteSetup = false) }
     }
 
     private suspend fun submitLoginInternal(clearAutoFlag: Boolean, enforceCompleteSetup: Boolean) = run {

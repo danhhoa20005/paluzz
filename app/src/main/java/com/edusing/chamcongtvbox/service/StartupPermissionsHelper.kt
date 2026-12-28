@@ -93,48 +93,45 @@ object StartupPermissionsHelper {
     ): StartupPermissionsSnapshot {
         val items = mutableListOf<StartupPermissionItem>()
 
-        // Trụ cột 1/2: Trợ năng điều khiển màn hình, khởi động lại nguồn & tự xác nhận cập nhật OTA
         if (canResolveA11y) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.REMOTE_ACCESSIBILITY,
                 title = "Trợ năng TV Box",
-                description = "Bấm OK → Chọn Chấm Công TV Box → Gạt BẬT (ON) để điều khiển & tự cập nhật 24/7.",
+                description = "Tùy chọn: Chọn Chấm Công TV Box → Gạt BẬT (ON) để hỗ trợ điều khiển màn hình.",
                 actionLabel = "Bật Trợ năng TV Box",
                 granted = a11yGranted,
-                required = true,
+                required = false,
             )
         }
 
-        // Trụ cột 2/2: Thay thế Giao diện Hệ thống (Màn hình chính mặc định TV Box) để mở lại máy vào thẳng App
         if (canResolveHome) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
                 title = "Hệ điều hành TV (Vào thẳng App)",
-                description = "Bấm OK → Chọn \"Chấm công & Điểm danh\" → Luôn chọn (Đặt làm mặc định).",
+                description = "Tùy chọn: Chọn \"Chấm công & Điểm danh\" → Luôn chọn (Đặt làm mặc định).",
                 actionLabel = "Đặt làm Hệ điều hành TV",
                 granted = isDefaultHomeLauncher,
-                required = true,
+                required = false,
             )
         } else if (sdkInt >= Build.VERSION_CODES.Q && canResolveOverlay) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.AUTO_LAUNCH_ON_BOOT,
                 title = "Tự mở thẳng vào App khi bật máy",
-                description = "Bấm OK → Gạt BẬT \"Hiển thị trên ứng dụng khác\" rồi bấm Back quay lại.",
+                description = "Tùy chọn: Gạt BẬT \"Hiển thị trên ứng dụng khác\" rồi bấm Back quay lại.",
                 actionLabel = "Bật tự mở vào App",
                 granted = canAutoBoot,
-                required = true,
+                required = false,
             )
         }
 
-        // Bắt buộc BẬT HẾT 100% toàn bộ quyền hệ thống & vận hành 24/7 trước khi hiển thị hoặc cho phép Đăng nhập
         if (sdkInt >= Build.VERSION_CODES.M && canResolveBattery) {
             items += StartupPermissionItem(
                 type = StartupPermissionType.BATTERY_UNRESTRICTED,
                 title = "Chạy nền 24/7 (Bỏ giới hạn Pin)",
-                description = "Bấm OK → Chọn \"Cho phép / Không hạn chế\" để chạy liên tục 24/7.",
+                description = "Tùy chọn: Chọn \"Cho phép / Không hạn chế\" để chạy liên tục 24/7.",
                 actionLabel = "Bỏ giới hạn Pin",
                 granted = ignoringBattery,
-                required = true,
+                required = false,
             )
         }
 
@@ -142,10 +139,10 @@ object StartupPermissionsHelper {
             items += StartupPermissionItem(
                 type = StartupPermissionType.NOTIFICATIONS,
                 title = "Thông báo trạng thái 24/7",
-                description = "Bấm OK → Chọn \"Cho phép\" thông báo.",
+                description = "Tùy chọn: Chọn \"Cho phép\" thông báo.",
                 actionLabel = "Cho phép thông báo",
                 granted = notifGranted,
-                required = true,
+                required = false,
             )
         }
 
@@ -153,10 +150,10 @@ object StartupPermissionsHelper {
             items += StartupPermissionItem(
                 type = StartupPermissionType.INSTALL_UPDATES,
                 title = "Tự cập nhật phần mềm (OTA)",
-                description = "Bấm OK → Gạt BẬT \"Cho phép từ nguồn này\" rồi bấm Back quay lại.",
+                description = "Tùy chọn: Gạt BẬT \"Cho phép từ nguồn này\" rồi bấm Back quay lại.",
                 actionLabel = "Cho phép cập nhật OTA",
                 granted = installGranted,
-                required = true,
+                required = false,
             )
         }
 

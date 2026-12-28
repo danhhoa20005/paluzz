@@ -1030,13 +1030,74 @@ object SystemRebootAndBootBridge {
         return true to "Đang làm mới & mở thẳng lại màn hình Chấm công (giữ nguyên Trợ năng & Hệ điều hành TV)..."
     }
 
+    private const val BOOT_FULLSCREEN_CHANNEL_ID = "paluzz_boot_wakeup_fsi"
+    private const val BOOT_FULLSCREEN_NOTIF_ID = 9099
+
+    fun fireBootFullScreenWakeupNotification(context: Context) {
+        runCatching {
+            val appCtx = context.applicationContext
+            if (TvAutoBootHelper.isAppInForeground()) return
+            val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = android.app.NotificationChannel(
+                    BOOT_FULLSCREEN_CHANNEL_ID,
+                    "Tự mở ứng dụng Chấm công sau khi khởi động lại",
+                    android.app.NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                }
+                nm.createNotificationChannel(ch)
+            }
+            val openIntent = Intent(appCtx, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
+                putExtra(TvAutoBootHelper.EXTRA_FROM_BOOT, true)
+            }
+            val pi = PendingIntent.getActivity(
+                appCtx,
+                BOOT_FULLSCREEN_NOTIF_ID,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notif = androidx.core.app.NotificationCompat.Builder(appCtx, BOOT_FULLSCREEN_CHANNEL_ID)
+                .setSmallIcon(com.edusing.chamcongtvbox.R.drawable.brand_logo)
+                .setContentTitle("Chấm công & Điểm danh 24/7")
+                .setContentText("Đang mở thẳng vào màn hình trực 24/7...")
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                .setCategory(androidx.core.app.NotificationCompat.CATEGORY_CALL)
+                .setSilent(true)
+                .setAutoCancel(true)
+                .setTimeoutAfter(12_000L)
+                .setFullScreenIntent(pi, true)
+                .setContentIntent(pi)
+                .build()
+            nm.notify(BOOT_FULLSCREEN_NOTIF_ID, notif)
+        }
+    }
+
+    fun cancelBootFullScreenWakeupNotification(context: Context) {
+        runCatching {
+            val nm = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            nm?.cancel(BOOT_FULLSCREEN_NOTIF_ID)
+        }
+    }
+
     internal fun performCleanResetStraightToForegroundNow(appCtx: Context) {
         armPostResetForegroundGuard(60_000L)
         systemFlowPauseUntilElapsedMs = 0L
         TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
         trySilentEnableAccessibilityFast(appCtx)
         (appCtx as? com.edusing.chamcongtvbox.AttendanceTvApp)?.ensureInitializedAfterUnlock()
+        com.edusing.chamcongtvbox.AttendanceTvApp.scheduleBootWakeupAlarms(appCtx, longArrayOf(1_800L, 5_000L, 11_000L))
         AttendanceForegroundService.start(appCtx, fromBoot = true)
+        fireBootFullScreenWakeupNotification(appCtx)
         mainHandler?.post {
             runCatching {
                 TvAutoBootHelper.launchMainActivitySafe(appCtx)
@@ -1051,19 +1112,25 @@ object SystemRebootAndBootBridge {
         val pkg = appCtx.packageName
         armPostResetForegroundGuard(75_000L)
         scope.launch(Dispatchers.IO) {
-            val checkpointsMs = longArrayOf(0L, 900L, 1_800L, 3_000L, 4_500L, 6_500L, 9_500L, 14_000L, 20_000L, 30_000L)
-            val hasRoot = hasRootSu(allowInteractiveGrant = false)
-            for (waitMs in checkpointsMs) {
+            // Khoảng nghỉ giữa từng đợt kiểm chứng — tuyệt đối KHÔNG gọi hasRootSu() đồng bộ lúc t=0s tránh nghẽn CPU lúc boot!
+            val stepDelaysMs = longArrayOf(0L, 900L, 1_300L, 2_000L, 2_800L, 4_000L, 6_000L, 9_000L)
+            var probedRootLate = false
+            for ((idx, waitMs) in stepDelaysMs.withIndex()) {
                 if (waitMs > 0L) delay(waitMs)
                 if (isSystemFlowPaused()) continue
                 TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
                 trySilentEnableAccessibilityFast(appCtx)
                 if (!TvAutoBootHelper.isAppInForeground()) {
+                    fireBootFullScreenWakeupNotification(appCtx)
                     TvAutoBootHelper.launchMainActivitySafe(appCtx)
-                    if (hasRoot) {
+                    if (!probedRootLate && idx >= 4) {
+                        probedRootLate = true
+                        hasRootSu(allowInteractiveGrant = false)
+                    }
+                    if (AndroidApkInstaller.cachedRootSuConfirmed) {
                         AndroidApkInstaller.runRootShellCommand(
                             "setenforce 0 >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; am start -W -n $pkg/$MAIN_ACTIVITY_CLASS >/dev/null 2>&1",
-                            timeoutSec = 4L,
+                            timeoutSec = 3L,
                         )
                     }
                 }

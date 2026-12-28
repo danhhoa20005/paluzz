@@ -25,29 +25,47 @@ class BootReceiver : BroadcastReceiver() {
         if (!isBootAction(action)) return
 
         val appCtx = context.applicationContext
-        val forcedDirectOpen = SystemRebootAndBootBridge.hasPendingBootStraightIntoApp(appCtx) ||
-            action == SystemRebootAndBootBridge.ACTION_FORCE_BOOT_INTO_APP
-        if (!TvAutoBootHelper.isUserUnlocked(appCtx)) return
+        val pendingResult = runCatching { goAsync() }.getOrNull()
+        val isAlarmWave = action == SystemRebootAndBootBridge.ACTION_FORCE_BOOT_INTO_APP &&
+            intent.hasExtra("wave_index")
 
-        val app = appCtx as? AttendanceTvApp ?: return
-        app.ensureInitializedAfterUnlock()
+        if (!TvAutoBootHelper.isUserUnlocked(appCtx)) {
+            AttendanceTvApp.scheduleBootWakeupAlarms(appCtx, longArrayOf(3_000L, 8_000L, 18_000L))
+            runCatching { pendingResult?.finish() }
+            return
+        }
+
+        val app = appCtx as? AttendanceTvApp ?: run {
+            runCatching { pendingResult?.finish() }
+            return
+        }
+        app.ensureInitializedAfterUnlock(fromDynamicUnlock = false)
+
+        if (!isAlarmWave) {
+            AttendanceTvApp.scheduleBootWakeupAlarms(appCtx, longArrayOf(2_500L, 7_500L, 16_000L, 28_000L))
+        } else if (TvAutoBootHelper.isAppInForeground()) {
+            AttendanceForegroundService.start(appCtx, fromBoot = false)
+            runCatching { pendingResult?.finish() }
+            return
+        }
+
         TvAutoBootHelper.ensureHomeAliasEnabledForRoleIfAllowed(appCtx)
         SystemRebootAndBootBridge.trySilentEnableAccessibilityFast(appCtx)
         SystemRebootAndBootBridge.armPostResetForegroundGuard(90_000L)
 
-        val cfg = app.container.configRepository.getConfig()
         val isPackageReplaced = action == Intent.ACTION_MY_PACKAGE_REPLACED
         if (isPackageReplaced) {
             SelfOtaAutoConfirmer.disarm()
         }
-        AndroidApkInstaller.autoProvisionZeroTouchPermissionsAsync(appCtx)
-        // Luôn khởi chạy dịch vụ nền 24/7 khi mở nguồn; nếu có lệnh Reset/Reboot hoặc chế độ tự chạy khi có điện -> mở thẳng giao diện App!
-        val shouldAutoOpenAndPoll = cfg.autoStartOnBoot || isPackageReplaced || forcedDirectOpen || TvAutoBootHelper.isDefaultHomeLauncher(appCtx)
-        AttendanceForegroundService.start(appCtx, fromBoot = shouldAutoOpenAndPoll)
-        if (shouldAutoOpenAndPoll) {
-            TvAutoBootHelper.launchMainActivitySafe(appCtx)
-            com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.instance?.scheduleForegroundLaunchWaves()
-        }
+        // Luôn khởi chạy dịch vụ nền 24/7 và mở thẳng vào App sau khi Reset / Mất điện có lại / Cập nhật OTA (0 gọi su nghẽn lúc boot!)
+        AttendanceForegroundService.start(appCtx, fromBoot = true)
+        SystemRebootAndBootBridge.fireBootFullScreenWakeupNotification(appCtx)
+        TvAutoBootHelper.launchMainActivitySafe(appCtx)
+        com.edusing.chamcongtvbox.service.remote.TvRemoteAccessibilityService.instance?.scheduleForegroundLaunchWaves()
+        Thread({
+            runCatching { Thread.sleep(450L) }
+            runCatching { pendingResult?.finish() }
+        }, "Paluzz-BootReceiver-Finish").apply { isDaemon = true }.start()
     }
 
     private fun handlePackageInstallStatus(appCtx: Context, intent: Intent) {

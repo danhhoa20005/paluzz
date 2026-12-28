@@ -93,12 +93,11 @@ fun LoginScreen(
                             tone = if (centralConnected) TammiBadgeTone.SUCCESS else TammiBadgeTone.WARNING,
                         )
                     }
-                    SystemInstallStatusStrip()
                     Text(
                         text = if (state.isAutoLoggingIn || state.isLoading) {
                             state.noticeBanner ?: "Đang tự động đăng nhập & bật trực 24/7..."
                         } else {
-                            "Trên TV đã xong — Chờ cài từ xa qua Web Tổng"
+                            "Sẵn sàng nhận cấu hình từ xa qua Web Tổng"
                         },
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Black,
