@@ -1,7 +1,7 @@
 {
-  "versionCode": 30504,
-  "versionName": "3.5.4",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.4/ChamCong_DiemDanh_v3.5.4.apk",
-  "sha256": "466cd42c8b4e39b57e5e05d12a02f7eb5e36245fec6454c8ce65882befe08f68",
-  "notes": "PM Chấm công v3.5.4: Khóa an toàn 3 điều kiện bắt buộc trước khi khởi động lại nguồn TV Box (1. Đã bật Trợ năng + 2. Đã cài làm Màn hình chính + 3. Đã tắt tối ưu hóa Pin), bổ sung đồng bộ thời gian thực batteryOptimizationIgnored lên Server CMIS v6.0.7 và lệnh mở nhanh trang Tắt tối ưu hóa Pin từ xa (open_battery_settings)."
+  "versionCode": 30505,
+  "versionName": "3.5.5",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.5/ChamCong_DiemDanh_v3.5.5.apk",
+  "sha256": "89aabfa9d8a0fc1403c41d457e1083fa6466f1e94e7cf1582e8eaca5e16fa705",
+  "notes": "PM Chấm công v3.5.5 (Tối ưu Android 15 TV Box HL2.0 Z3): Gỡ bỏ yêu cầu Tối ưu hóa Pin không tồn tại trên Android TV Box (khóa an toàn khởi động lại chỉ cần 2 điều kiện thực tế: Trợ năng + Màn hình chính, hỗ trợ nhận diện App cùng hệ thống CMIS trên cùng Box) và đồng bộ giao diện Web Tổng CMIS v6.0.9."
 }

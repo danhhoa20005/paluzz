@@ -129,7 +129,11 @@ class PaluzzCentralClientTest {
             pb.environment()["PORT"] = freePort.toString()
             pb.environment()["HOST"] = "127.0.0.1"
             pb.environment()["CARDREADER_DATA_DIR"] = tempDataDir.absolutePath
+            pb.environment()["MONGODB_ENABLED"] = "0"
             pb.environment()["CR_NO_SUPERVISOR"] = "1"
+            pb.environment()["CR_SKIP_AUTOSTART_TUNNEL"] = "1"
+            pb.environment()["CR_DISABLE_UDP_BEACON"] = "1"
+            pb.environment()["CR_DISABLE_MDNS"] = "1"
             pb.redirectErrorStream(true)
             return pb.start()
         }
@@ -140,7 +144,7 @@ class PaluzzCentralClientTest {
 
         try {
             serverProc = spawnCentralServer()
-            waitUntil(timeoutMs = 8_000L) {
+            waitUntil(timeoutMs = 15_000L) {
                 runCatching { httpGet("http://127.0.0.1:$freePort/api/health").first == 200 }.getOrDefault(false)
             }
 
@@ -267,6 +271,8 @@ class PaluzzCentralClientTest {
                 enableUdpLanBeaconDiscovery = false,
                 allowLoopbackForTest = true,
             )
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setAccessibilityEnabledState(true)
+            com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.setDefaultHomeLauncherState(true)
             client.start()
 
             waitUntil(timeoutMs = 8_000L) { client.state.value.connected }

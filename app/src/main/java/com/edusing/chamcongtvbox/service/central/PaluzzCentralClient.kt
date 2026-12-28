@@ -839,8 +839,12 @@ internal class PaluzzCentralClient(
         } ?: false
         val a11yNow = appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.refreshAccessibilityState(it) }
             ?: com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.accessibilityEnabledFlow.value
-        val homeOsNow = appContext?.let { com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(it) || isDeviceOwnerNow }
-            ?: (permSnap?.isActualDefaultHomeLauncher ?: isDeviceOwnerNow)
+        val homeOsNow = appContext?.let {
+            com.edusing.chamcongtvbox.service.TvAutoBootHelper.isDefaultHomeLauncher(it) ||
+                com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.hasSiblingCmisHomeLauncher(it) ||
+                isDeviceOwnerNow
+        } ?: (permSnap?.isActualDefaultHomeLauncher
+            ?: (com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.defaultHomeLauncherFlow.value || isDeviceOwnerNow))
         val batteryIgnoredNow = appContext?.let { com.edusing.chamcongtvbox.service.SystemRebootAndBootBridge.isBatteryOptimizationIgnored(it) }
             ?: (permSnap?.isBatteryOptimizationIgnored ?: isDeviceOwnerNow)
         val homeAliasNow = appContext?.let { com.edusing.chamcongtvbox.service.TvAutoBootHelper.isTvHomeAliasEnabled(it) } ?: false

@@ -44,7 +44,7 @@ class CrashAndAndroid15ReliabilityTest {
     }
 
     @Test
-    fun rebootThreePillarsGuard_blocksRebootUntilAccessibilityHomeAndBatteryAreAllEnabled() {
+    fun rebootTwoPillarsGuardOnTvBox_requiresOnlyAccessibilityAndHomeWithoutBatteryOptimization() {
         val missingAll = SystemRebootAndBootBridge.evaluateThreePillarsForRebootState(
             a11yEnabled = false,
             isHomeLauncher = false,
@@ -52,38 +52,28 @@ class CrashAndAndroid15ReliabilityTest {
             isDeviceOwner = false,
         )
         assertFalse(missingAll.ready)
-        assertEquals(3, missingAll.missingLabels.size)
+        assertEquals(2, missingAll.missingLabels.size)
         assertTrue(missingAll.denialMessage.contains("Bật Trợ năng TV Box"))
         assertTrue(missingAll.denialMessage.contains("Cài làm Màn hình chính"))
-        assertTrue(missingAll.denialMessage.contains("Tắt tối ưu hóa Pin"))
+        assertFalse("TV Box HL2.0 Z3 không có quyền Tối ưu Pin nên không được chặn vì Pin", missingAll.denialMessage.contains("Pin"))
 
-        val missingBatteryOnly = SystemRebootAndBootBridge.evaluateThreePillarsForRebootState(
+        val tvBoxReadyWithoutBatteryFlag = SystemRebootAndBootBridge.evaluateThreePillarsForRebootState(
             a11yEnabled = true,
             isHomeLauncher = true,
             batteryOptimizationIgnored = false,
             isDeviceOwner = false,
         )
-        assertFalse(missingBatteryOnly.ready)
-        assertEquals(listOf("Tắt tối ưu hóa Pin"), missingBatteryOnly.missingLabels)
+        assertTrue("TV Box đã bật Trợ năng + Màn hình chính (như ID 005/006 HL2.0 Z3) phải mở khóa Reset ngay", tvBoxReadyWithoutBatteryFlag.ready)
+        assertTrue(tvBoxReadyWithoutBatteryFlag.missingLabels.isEmpty())
 
         val missingHomeOnly = SystemRebootAndBootBridge.evaluateThreePillarsForRebootState(
             a11yEnabled = true,
             isHomeLauncher = false,
-            batteryOptimizationIgnored = true,
+            batteryOptimizationIgnored = false,
             isDeviceOwner = false,
         )
         assertFalse(missingHomeOnly.ready)
         assertEquals(listOf("Cài làm Màn hình chính"), missingHomeOnly.missingLabels)
-
-        val allThreeReady = SystemRebootAndBootBridge.evaluateThreePillarsForRebootState(
-            a11yEnabled = true,
-            isHomeLauncher = true,
-            batteryOptimizationIgnored = true,
-            isDeviceOwner = false,
-        )
-        assertTrue(allThreeReady.ready)
-        assertTrue(allThreeReady.missingLabels.isEmpty())
-        assertEquals("", allThreeReady.denialMessage)
 
         val deviceOwnerBypass = SystemRebootAndBootBridge.evaluateThreePillarsForRebootState(
             a11yEnabled = false,

@@ -123,6 +123,10 @@ object SystemRebootAndBootBridge {
         _accessibilityEnabledFlow.value = enabled
     }
 
+    fun setDefaultHomeLauncherState(enabled: Boolean) {
+        _defaultHomeLauncherFlow.value = enabled
+    }
+
     fun refreshAccessibilityState(context: Context): Boolean {
         val enabled = TvRemoteAccessibilityService.isEnabled(context.applicationContext)
         _accessibilityEnabledFlow.value = enabled
@@ -823,22 +827,23 @@ object SystemRebootAndBootBridge {
     internal fun evaluateThreePillarsForRebootState(
         a11yEnabled: Boolean,
         isHomeLauncher: Boolean,
-        batteryOptimizationIgnored: Boolean,
+        @Suppress("UNUSED_PARAMETER")
+        batteryOptimizationIgnored: Boolean = true,
         isDeviceOwner: Boolean = false,
     ): RebootThreePillarsReadiness {
         val a11yOk = a11yEnabled || isDeviceOwner
         val homeOk = isHomeLauncher || isDeviceOwner
-        val batteryOk = batteryOptimizationIgnored || isDeviceOwner
+        // TV Box (Allwinner HL2.0 Z3 Android 15) dùng nguồn điện trực tiếp 24/7 và không có màn hình Tối ưu hóa Pin trên Android TV
+        val batteryOk = true
         val missing = buildList {
             if (!a11yOk) add("Bật Trợ năng TV Box")
             if (!homeOk) add("Cài làm Màn hình chính")
-            if (!batteryOk) add("Tắt tối ưu hóa Pin")
         }
         val ready = missing.isEmpty()
         val msg = if (ready) {
             ""
         } else {
-            "Chưa cho phép khởi động lại TV Box — cần bật đủ 3 điều kiện trước: ${missing.joinToString(", ")}."
+            "Chưa cho phép khởi động lại TV Box — cần bật đủ 2 điều kiện trước: ${missing.joinToString(", ")}."
         }
         return RebootThreePillarsReadiness(
             ready = ready,
@@ -850,10 +855,21 @@ object SystemRebootAndBootBridge {
         )
     }
 
+    fun hasSiblingCmisHomeLauncher(context: Context): Boolean {
+        val pm = context.packageManager
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolvedPkg = runCatching {
+            pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
+        }.getOrDefault("")
+        return resolvedPkg == "com.example.cardreader"
+    }
+
     fun isBatteryOptimizationIgnored(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
         val appCtx = context.applicationContext
-        if (isDeviceOwner(appCtx)) return true
+        if (isDeviceOwner(appCtx) || com.edusing.chamcongtvbox.presentation.theme.detectIsTvDevice(appCtx, appCtx.resources.configuration)) {
+            return true
+        }
         val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
         return runCatching { pm?.isIgnoringBatteryOptimizations(appCtx.packageName) == true }.getOrDefault(false)
     }
@@ -862,7 +878,7 @@ object SystemRebootAndBootBridge {
         val appCtx = context.applicationContext
         val isDo = isDeviceOwner(appCtx)
         val a11y = trySilentEnableAccessibilityFast(appCtx)
-        val home = TvAutoBootHelper.isDefaultHomeLauncher(appCtx) || isDo
+        val home = TvAutoBootHelper.isDefaultHomeLauncher(appCtx) || hasSiblingCmisHomeLauncher(appCtx) || isDo
         val batt = isBatteryOptimizationIgnored(appCtx)
         return evaluateThreePillarsForRebootState(
             a11yEnabled = a11y,

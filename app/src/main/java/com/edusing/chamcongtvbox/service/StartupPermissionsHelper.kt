@@ -50,7 +50,7 @@ object StartupPermissionsHelper {
             a11yGranted = a11yGranted,
         )
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val ignoringBattery = if (sdk >= Build.VERSION_CODES.M) {
+        val ignoringBattery = if (sdk >= Build.VERSION_CODES.M && !isTv) {
             isDo || runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
         } else true
         val notifGranted = if (sdk >= Build.VERSION_CODES.TIRAMISU) {
@@ -70,7 +70,7 @@ object StartupPermissionsHelper {
             canResolveOverlay = sdk >= Build.VERSION_CODES.M && canResolveOverlaySettings(context),
             canResolveHome = canResolveHomeSettings(context),
             ignoringBattery = ignoringBattery,
-            canResolveBattery = sdk >= Build.VERSION_CODES.M && canResolveBatterySettings(context),
+            canResolveBattery = !isTv && sdk >= Build.VERSION_CODES.M && canResolveBatterySettings(context),
             notifGranted = notifGranted,
             installGranted = installGranted,
             canResolveInstall = sdk >= Build.VERSION_CODES.O && canResolveInstallSources(context),
