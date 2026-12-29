@@ -2,6 +2,7 @@
 <html lang="vi" data-theme="light">
 <head>
 <meta charset="utf-8" />
+<script>(function(){try{if(window.self!==window.top&&!window.__CENTRAL_PROXY_BOX__){document.documentElement.style.display='none';document.documentElement.innerHTML='';throw new Error('EMBED_DENIED');}document.addEventListener('keydown',function(e){var k=String(e.key||'').toLowerCase();if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='u'||k==='s')){e.preventDefault();return false;}},true);}catch(err){if(err&&err.message==='EMBED_DENIED')throw err;}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
 <title>Điều Khiển TV Box — PM Chấm Công</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%23059669%22%2F%3E%3Cpath%20d%3D%22M16%2023V18C16%2016.9%2016.9%2016%2018%2016H23%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M41%2016H46C47.1%2016%2048%2016.9%2048%2018V23%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M16%2041V46C16%2047.1%2016.9%2048%2018%2048H23%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M41%2048H46C47.1%2048%2048%2047.1%2048%2046V41%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2227%22%20r%3D%226%22%20fill%3D%22%23FFFFFF%22%2F%3E%3Cpath%20d%3D%22M21.5%2043C22.8%2037.8%2026.8%2035%2032%2035C37.2%2035%2041.2%2037.8%2042.5%2043%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml" />
@@ -2495,7 +2496,7 @@ function applyStatusSnapshot(s){
       document.getElementById('apHour').value=s.autoPushCustomHour??17; document.getElementById('apMin').value=s.autoPushCustomMinute??30;
     }
     if(!techDirty){
-      document.getElementById('tHost').value=s.localHostName||'chamcong'; document.getElementById('tRepo').value=s.updateRepoSlug||'danhhoa20005/paluzz';
+      document.getElementById('tHost').value=s.localHostName||'chamcong'; document.getElementById('tRepo').value='';
       document.getElementById('tPoll').value=s.pollIntervalSec||10; document.getElementById('tDedup').value=s.dedupSeconds??60;
       document.getElementById('tPort').value=s.defaultPort||5005; document.getElementById('tUdp').checked=!!s.udpMode;
       document.getElementById('tApiDom').value=s.apiDomain||''; document.getElementById('tMachNo').value=s.defaultMachineNo||1;

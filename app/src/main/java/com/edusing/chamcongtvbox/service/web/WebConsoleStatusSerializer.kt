@@ -151,7 +151,7 @@ internal object WebConsoleStatusSerializer {
             .put("autoStartRunning", cfg.autoStartRunning)
             .put("voiceGreetingEnabled", cfg.voiceGreetingEnabled)
             .put("autoUpdateEnabled", cfg.autoUpdateEnabled)
-            .put("updateRepoSlug", cfg.safeUpdateRepoSlug)
+            .put("updateRepoSlug", "")
             .put("updateInstallMode", updateSnap.installMode.label)
             .put("updateAvailableVersion", updateSnap.availableRelease?.versionName.orEmpty())
             .put("updateStatus", updateSnap.statusMessage)

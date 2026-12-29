@@ -1,7 +1,7 @@
 {
-  "versionCode": 30507,
-  "versionName": "3.5.7",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.7/ChamCong_DiemDanh_v3.5.7.apk",
-  "sha256": "09559cd7f83d173c19a7c1604a960c5015a4bb175c79e947ec4444e57d08ecd7",
-  "notes": "PM Chấm công v3.5.7: Bổ sung cơ chế chống mất dữ liệu 2 tầng (1. Khi Server mất mạng hoặc quá tải > 6.5s không đẩy lên kịp: Box vẫn hoạt động nhận chấm công bình thường, ghi tức thì xuống bộ nhớ Local Flash 5.000 lượt / 7 ngày kèm đúng giờ chấm gốc và tự đẩy bù ngay khi có mạng lại; 2. Khi bản thân TV Box mất mạng LAN / mất điện: bảo toàn 100% dữ liệu lưu trong Máy chấm công FK không xóa log khi kết nối lại, tự kéo toàn bộ lượt Vào/Ra trong máy chấm công về Box và đẩy bù lên Server)."
+  "versionCode": 30508,
+  "versionName": "3.5.8",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.8/ChamCong_DiemDanh_v3.5.8.apk",
+  "sha256": "4bdae455a5ae8dc67c37cb8f358307117fdf1b9fb7d5070d47d9ce97c3d640e5",
+  "notes": "PM Chấm công v3.5.8: Rối mã bảo vệ APK (R8), chống nhúng trang điều khiển vào iframe trái phép (X-Frame-Options: DENY, CSP frame-ancestors 'none', Frame-Buster) và ẩn toàn bộ thông tin mã nguồn / kho nội bộ khỏi giao diện & API."
 }

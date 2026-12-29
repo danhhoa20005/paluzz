@@ -302,8 +302,10 @@ internal class LocalWebConsoleServer(
             append("Content-Length: ${bodyBytes.size}\r\n")
             append("Cache-Control: no-store\r\n")
             append("X-Content-Type-Options: nosniff\r\n")
-            append("X-Frame-Options: SAMEORIGIN\r\n")
-            append("Referrer-Policy: same-origin\r\n")
+            append("X-Frame-Options: DENY\r\n")
+            append("Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'\r\n")
+            append("Cross-Origin-Resource-Policy: same-origin\r\n")
+            append("Referrer-Policy: no-referrer\r\n")
             res.extraHeaders.forEach { (k, v) -> append("$k: $v\r\n") }
             append("Connection: close\r\n\r\n")
         }

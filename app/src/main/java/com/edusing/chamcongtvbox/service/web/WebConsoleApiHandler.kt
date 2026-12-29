@@ -371,7 +371,8 @@ internal class WebConsoleApiHandler(
     private suspend fun handleUpdateTechSettings(rawBody: String): WebHttpResponse {
         val j = JSONObject(rawBody); val cur = configRepository.getConfig()
         val newHost = AppConfig.sanitizeLocalHost(j.optString("localHostName", cur.safeLocalHostName))
-        val newRepo = AppConfig.sanitizeRepoSlug(j.optString("updateRepoSlug", cur.safeUpdateRepoSlug))
+        val rawRepoIn = j.optString("updateRepoSlug", "").trim()
+        val newRepo = if (rawRepoIn.isNotEmpty()) AppConfig.sanitizeRepoSlug(rawRepoIn) else cur.safeUpdateRepoSlug
         val newDomain = j.optString("apiDomain", cur.apiDomain).trim().ifBlank { cur.apiDomain }
         configRepository.saveConfig(
             cur.copy(
