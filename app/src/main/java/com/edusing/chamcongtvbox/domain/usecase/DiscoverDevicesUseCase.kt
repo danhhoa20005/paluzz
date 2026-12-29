@@ -59,13 +59,16 @@ class DiscoverDevicesUseCase(
         useUdp: Boolean,
         @Suppress("UNUSED_PARAMETER") hikUsername: String = "",
         @Suppress("UNUSED_PARAMETER") hikPassword: String = "",
+        skipIps: Set<String> = emptySet(),
         onProgress: (DiscoveryProgress) -> Unit = {},
     ): DiscoveryReport {
         val fkPort = if (port == DeviceConfig.DEFAULT_HIK_PORT || port == DeviceConfig.DEFAULT_HIK_HTTPS_PORT) {
             DeviceConfig.DEFAULT_PORT
         } else port
         val foundIps = LinkedHashSet<String>()
-        val checkedIps = LinkedHashSet<String>()
+        val checkedIps = LinkedHashSet<String>().apply {
+            skipIps.map { it.trim() }.filter { it.isNotEmpty() }.forEach(::add)
+        }
         val scannedPrefixes = LinkedHashSet<String>()
         val targets = mutableListOf<SubnetTarget>()
         val fkKnownDevices = knownDevices.filterNot { it.isHikvision }

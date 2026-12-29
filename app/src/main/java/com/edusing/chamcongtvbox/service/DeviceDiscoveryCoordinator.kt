@@ -60,7 +60,7 @@ internal class DeviceDiscoveryCoordinator(
             }
 
             if (fromInternetRecovery && stateStore.current.connectedCount > 0) {
-                connManager.clearLogsOrReconnectAll(cfg.devices)
+                connManager.verifyHandlesAliveOrReconnectAll(cfg.devices)
             }
             // Kiểm tra nhanh 1 lần với IP đã lưu để không bị chậm nếu router vừa đổi IP máy chấm công
             if (cfg.devices.isNotEmpty() && stateStore.current.connectedCount < cfg.devices.size) {
@@ -168,13 +168,86 @@ internal class DeviceDiscoveryCoordinator(
             }
         }
         if (myGen != discoveryGeneration.get()) return
-        val currentDevices = configRepository.getConfig().devices
-        if (currentDevices.isNotEmpty()) {
-            stateStore.syncConfiguredDevices(currentDevices)
-            connManager.connectAll(maxAttempts = 1) { onTriggerHeartbeat() }
-            val shouldStart = autoResumeIfConfigured || configRepository.getConfig().autoStartRunning
-            if (shouldStart && stateStore.current.connectedCount > 0 && !stateStore.current.isRunning) {
+            val currentDevices = configRepository.getConfig().devices
+            if (currentDevices.isNotEmpty()) {
+                stateStore.syncConfiguredDevices(currentDevices)
+                connManager.connectAll(maxAttempts = 1) { onTriggerHeartbeat() }
+                val shouldStart = autoResumeIfConfigured || configRepository.getConfig().autoStartRunning
+                if (shouldStart && stateStore.current.connectedCount > 0 && !stateStore.current.isRunning) {
+                    onStartAttendance()
+                }
+            }
+        }
+
+    /**
+     * Dò tìm không gián đoạn các máy chấm công đang bị mất kết nối / đổi IP DHCP trên mạng LAN
+     * mà KHÔNG ngắt kết nối (`disconnectAll`) các máy chấm công khác đang trực bình thường.
+     */
+    suspend fun rediscoverDisconnectedDevicesNonDisruptive(): Boolean = recoveryMutex.withLock {
+        val cfg = configRepository.getConfig()
+        if (!cfg.isLoggedIn || cfg.devices.isEmpty() || stateStore.current.isDiscovering) {
+            return@withLock stateStore.current.connectedCount >= cfg.devices.size
+        }
+        stateStore.syncConfiguredDevices(cfg.devices)
+        val nonLockedCount = cfg.devices.count { !connManager.isAuthLocked(it.key) }
+        if (nonLockedCount == 0 || stateStore.current.connectedCount >= nonLockedCount) {
+            return@withLock true
+        }
+
+        // Bước 1: Thử nối lại nhanh vào IP đã lưu của riêng các máy đang đứt (0 đụng tới máy đang CONNECTED)
+        connManager.reconnectAllOffline(cfg.devices, maxAttempts = 1, silentFail = true)
+        if (stateStore.current.connectedCount >= nonLockedCount) {
+            onTriggerHeartbeat()
+            if (cfg.autoStartRunning && stateStore.current.connectedCount > 0 && !stateStore.current.isRunning) {
                 onStartAttendance()
+            }
+            return@withLock true
+        }
+        if (suppressAutoDiscoverUntilManual.get() || !internetProbe.hasLanOrWifiIpv4()) {
+            return@withLock false
+        }
+
+        // Bước 2: Nếu tất cả máy đều đang đứt -> dùng quy trình quét LAN chuẩn đầy đủ
+        if (stateStore.current.connectedCount == 0) {
+            if (stateStore.current.isRunning) onPausePollingForRecovery()
+            discoverDevicesInLan(autoResumeIfConfigured = cfg.autoStartRunning)
+            return@withLock stateStore.current.connectedCount >= nonLockedCount
+        }
+
+        // Bước 3: Có ít nhất 1 máy đang trực ổn định -> chỉ quét dải IP còn trống (loại trừ IP các máy đang sống!)
+        val liveIps = connManager.getConnectedHandles().map { it.device.ip.trim() }.filter { it.isNotEmpty() }.toSet()
+        val offlineDevices = cfg.devices.filter { it.ip.trim() !in liveIps && !connManager.isAuthLocked(it.key) }
+        val myGen = discoveryGeneration.incrementAndGet()
+        stateStore.update { it.copy(isDiscovering = true, statusHint = "Đang tự dò lại máy chấm công bị ngắt kết nối...") }
+        try {
+            val report = withTimeoutOrNull(MAX_DISCOVERY_DURATION_MS) {
+                discoverDevicesUseCase(
+                    knownDevices = offlineDevices,
+                    port = cfg.defaultPort,
+                    machineNo = cfg.defaultMachineNo,
+                    password = cfg.defaultPassword,
+                    license = cfg.defaultLicense,
+                    useUdp = cfg.udpMode,
+                    skipIps = liveIps,
+                )
+            }
+            if (myGen != discoveryGeneration.get() || report == null) return@withLock false
+            val existing = configRepository.getConfig().devices
+            val existingIps = existing.map { it.ip.trim() }.toSet()
+            val newDevices = report.foundIps.filterNot { it in existingIps || it in liveIps }.map { ip ->
+                DeviceConfig(ip, cfg.defaultPort, cfg.defaultMachineNo, "", cfg.defaultPassword, cfg.defaultLicense, cfg.udpMode)
+            }
+            if (newDevices.isNotEmpty()) {
+                val merged = newDevices + existing
+                configRepository.updateDevices(merged)
+                stateStore.syncConfiguredDevices(merged)
+            }
+            connManager.reconnectAllOffline(configRepository.getConfig().devices, maxAttempts = 1, silentFail = true)
+            onTriggerHeartbeat()
+            return@withLock stateStore.current.connectedCount >= configRepository.getConfig().devices.count { !connManager.isAuthLocked(it.key) }
+        } finally {
+            if (myGen == discoveryGeneration.get()) {
+                stateStore.update { it.copy(isDiscovering = false, statusHint = "") }
             }
         }
     }

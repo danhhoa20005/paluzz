@@ -50,24 +50,26 @@ internal class AttendanceLoopRunner(
     private val onAuthInvalid: suspend (String) -> Unit,
     private val onNewDayTasks: suspend () -> Unit = {},
     private val onDeviceAuthLocked: suspend (DeviceConfig, String) -> Unit = { _, _ -> },
+    private val onPartialRediscoverNeeded: (suspend () -> Boolean)? = null,
+    private val isDeviceAuthLocked: (String) -> Boolean = { false },
+    private val monotonicClockMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private var pollJob: Job? = null
     private var autoReconnectJob: Job? = null
     private var heartbeatJob: Job? = null
     private var authMonitorJob: Job? = null
-    private var zeroDeviceCycles = 0
-    private var autoRediscoverCount = 0
-    private var runningOfflineCycles = 0
-    private val lastPollHeartbeatMs = AtomicLong(0L); private val offlineBackoffByKey = mutableMapOf<String, Int>()
+    private val lastPollHeartbeatMs = AtomicLong(0L)
+    private val quickRetryGrantedKeys = mutableSetOf<String>()
+    private val rediscoverySchedule = AdaptiveDeviceRediscoverySchedule(monotonicClockMs)
     private val serverCooldownUntilMs = AtomicLong(0L)
     private val lastOfflineFlushTryMs = AtomicLong(0L)
     private val pollWakeChannel = Channel<Unit>(Channel.CONFLATED)
 
-    fun resetOfflineBackoff() {
-        synchronized(offlineBackoffByKey) { offlineBackoffByKey.clear() }
+    fun resetOfflineBackoff(clearFrequencyHistory: Boolean = true) {
+        synchronized(quickRetryGrantedKeys) { quickRetryGrantedKeys.clear() }
         serverCooldownUntilMs.set(0L)
-        zeroDeviceCycles = 0
-        autoRediscoverCount = 0
+        val snap = rediscoverySchedule.reset(clearFrequencyHistory = clearFrequencyHistory)
+        stateStore.update { it.copy(autoRediscover = snap) }
     }
     fun wakePollNow() { pollWakeChannel.trySend(Unit) }
 
@@ -116,7 +118,9 @@ internal class AttendanceLoopRunner(
                 onPollFreezeDetected(); return
             }
         }
-        if (cfg.isLoggedIn && !snap.isRunning && !snap.isDiscovering && !snap.isBusy) recoverIdleDevicesOrDiscover(cfg.devices, cfg.autoStartRunning)
+        if (cfg.isLoggedIn && !snap.isRunning && !snap.isDiscovering && !snap.isBusy) {
+            evaluateAndRunAdaptiveRediscovery(cfg.devices, cfg.autoStartRunning)
+        }
     }
 
     fun startPollLoop() {
@@ -160,39 +164,124 @@ internal class AttendanceLoopRunner(
                 add(if (lanIp.isNotBlank()) "Web:$host ($lanIp)" else "Web:$host")
             }
             if (pollAttendanceUseCase.pendingCount > 0) add("Chờ bù:${pollAttendanceUseCase.pendingCount}")
+            if (snap.autoRediscover.active) add("Tự dò:${snap.autoRediscover.intervalMinutes}p")
             if (snap.lastAutoPushText.isNotBlank()) add("Đẩy:${snap.lastAutoPushText}")
         }
         sendHeartbeatUseCase(configRepository.getBranding().normalizeApiDomain(cfg.apiDomain), cfg.accountId, snap.isRunning, snap.devices, parts.joinToString(" | "))
     }
 
-    private suspend fun recoverIdleDevicesOrDiscover(devices: List<DeviceConfig>, autoResume: Boolean) {
-        if (devices.isNotEmpty()) {
-            var anyReconnected = false
-            for (device in devices) {
-                val snap = stateStore.current
-                if (snap.isRunning || snap.isDiscovering || snap.isBusy) return
-                if (getHandle(device.key) != null) continue
-                if (reconnectOfflineDevice(device, 1, true)) anyReconnected = true
+    /**
+     * Điều phối tự động dò lại thiết bị bị ngắt kết nối với chu kỳ thích ứng tăng dần từ **1 phút -> 30 phút** tùy tần suất:
+     * - Ngay lần đầu phát hiện thiết bị đứt: cho phép thử nối nhanh 1 lần vào IP đã lưu (0 quét toàn mạng LAN).
+     * - Nếu vẫn chưa nối được: lên lịch tự động dò lại (nối IP lưu + quét LAN tìm IP DHCP mới) tăng dần `1p -> 2p -> 3p -> 5p -> 10p -> 15p -> 20p -> 30p`,
+     *   tự nhảy bậc cao hơn nếu thiết bị chập chờn rớt nhiều lần trong 30 phút, và không bao giờ dừng hẳn.
+     */
+    internal suspend fun evaluateAndRunAdaptiveRediscovery(devices: List<DeviceConfig>, autoResume: Boolean) {
+        val eligibleDevices = devices.filterNot { isDeviceAuthLocked(it.key) }
+        val nowMs = monotonicClockMs()
+        if (eligibleDevices.isEmpty()) {
+            val clean = rediscoverySchedule.onAllConnectedTick(nowMs)
+            if (stateStore.current.autoRediscover != clean) {
+                stateStore.update { it.copy(autoRediscover = clean) }
             }
-            if (anyReconnected) {
-                zeroDeviceCycles = 0; autoRediscoverCount = 0; sendHeartbeatNow()
-                if (autoResume && !stateStore.current.isRunning && stateStore.current.connectedCount > 0) onAutoResumeNeeded()
+            return
+        }
+
+        val offlineDevices = eligibleDevices.filter { getHandle(it.key) == null }
+        if (offlineDevices.isEmpty()) {
+            synchronized(quickRetryGrantedKeys) { quickRetryGrantedKeys.clear() }
+            val clean = rediscoverySchedule.onAllConnectedTick(nowMs)
+            if (stateStore.current.autoRediscover != clean) {
+                stateStore.update { it.copy(autoRediscover = clean) }
+            }
+            return
+        }
+
+        // Cho phép thử nối nhẹ 1 lần tức thì vào IP cũ ngay khi vừa phát hiện rớt (trước khi bước vào chu kỳ 1p..30p)
+        var fastRecoveredAny = false
+        for (dev in offlineDevices) {
+            val allowFastOnce = synchronized(quickRetryGrantedKeys) { quickRetryGrantedKeys.add(dev.key) }
+            if (allowFastOnce && reconnectOfflineDevice(dev, 1, true)) {
+                fastRecoveredAny = true
+            }
+        }
+        if (fastRecoveredAny) {
+            sendHeartbeatNow()
+            if (autoResume && !stateStore.current.isRunning && stateStore.current.connectedCount > 0) {
+                onAutoResumeNeeded()
+            }
+            if (eligibleDevices.all { getHandle(it.key) != null }) {
+                synchronized(quickRetryGrantedKeys) { quickRetryGrantedKeys.clear() }
+                val clean = rediscoverySchedule.onAllConnectedTick(monotonicClockMs())
+                stateStore.update { it.copy(autoRediscover = clean) }
                 return
             }
         }
-        // Không tự quét lặp toàn mạng LAN khi chưa thêm máy nào (tránh khoá màn hình & lặp vô tận khi chưa cắm máy quét);
-        // khi đã có máy lưu sẵn nhưng mất kết nối kéo dài (đổi IP DHCP), vẫn cho phép dò LAN nội bộ kể cả khi đang đứt Internet WAN!
-        val snap = stateStore.current
-        if (devices.isNotEmpty() && autoResume && snap.hasLanOrWifi &&
-            snap.connectedCount == 0 && autoRediscoverCount < MAX_BG_AUTO_REDISCOVER
-        ) {
-            if (++zeroDeviceCycles >= BG_REDISCOVER_CYCLES) {
-                zeroDeviceCycles = 0
-                autoRediscoverCount++
+
+        val scheduledSnap = rediscoverySchedule.ensureScheduledOnDisconnect(nowMs)
+        publishRediscoveryHintOnOfflineDevices(offlineDevices, scheduledSnap)
+
+        if (!rediscoverySchedule.isProbeDue(nowMs)) return
+        if (stateStore.current.isDiscovering || stateStore.current.isBusy) return
+
+        stateStore.appendSystemEvent(
+            "Tự dò thiết bị",
+            "-",
+            "Đang tự động dò lại thiết bị mất kết nối (chu kỳ ${scheduledSnap.intervalMinutes} phút — lần ${scheduledSnap.consecutiveAttempts + 1})...",
+            EventSeverity.INFO,
+        )
+
+        var anyReconnected = false
+        for (dev in eligibleDevices) {
+            if (getHandle(dev.key) != null) continue
+            if (reconnectOfflineDevice(dev, 1, true)) anyReconnected = true
+        }
+
+        var allRecovered = eligibleDevices.all { getHandle(it.key) != null }
+        if (!allRecovered && stateStore.current.hasLanOrWifi) {
+            if (onPartialRediscoverNeeded != null) {
+                allRecovered = onPartialRediscoverNeeded.invoke()
+            } else if (stateStore.current.connectedCount == 0) {
                 onAutoDiscoverNeeded()
+                allRecovered = eligibleDevices.all { getHandle(it.key) != null }
+            }
+        }
+
+        val afterNowMs = monotonicClockMs()
+        val afterSnap = rediscoverySchedule.onProbeCompleted(recoveredAll = allRecovered, nowMs = afterNowMs)
+        if (allRecovered) {
+            synchronized(quickRetryGrantedKeys) { quickRetryGrantedKeys.clear() }
+            stateStore.update { it.copy(autoRediscover = afterSnap) }
+            stateStore.appendSystemEvent("Tự dò thiết bị", "-", "Đã tự động dò thấy và kết nối lại đủ máy chấm công.", EventSeverity.SUCCESS)
+            sendHeartbeatNow()
+            if (autoResume && !stateStore.current.isRunning && stateStore.current.connectedCount > 0) {
+                onAutoResumeNeeded()
             }
         } else {
-            zeroDeviceCycles = 0
+            val remainingOffline = eligibleDevices.filter { getHandle(it.key) == null }
+            publishRediscoveryHintOnOfflineDevices(remainingOffline, afterSnap)
+            stateStore.appendSystemEvent(
+                "Tự dò thiết bị",
+                "-",
+                "Thiết bị vẫn chưa phản hồi — hẹn tự động dò lại sau ${afterSnap.intervalMinutes} phút (tối đa 30 phút).",
+                EventSeverity.WARNING,
+            )
+            if (anyReconnected || stateStore.current.connectedCount > 0) {
+                sendHeartbeatNow()
+                if (autoResume && !stateStore.current.isRunning) onAutoResumeNeeded()
+            }
+        }
+    }
+
+    private fun publishRediscoveryHintOnOfflineDevices(offlineDevices: List<DeviceConfig>, snap: AutoRediscoverSnapshot) {
+        stateStore.update { cur ->
+            val offlineKeys = offlineDevices.map { it.key }.toSet()
+            val updatedDevs = cur.devices.map { d ->
+                if (!d.isConnected && d.config.key in offlineKeys && snap.active && snap.summaryText.isNotBlank()) {
+                    d.copy(statusText = "Mất kết nối · ${snap.summaryText}")
+                } else d
+            }
+            cur.copy(devices = updatedDevs, autoRediscover = snap)
         }
     }
 
@@ -212,8 +301,8 @@ internal class AttendanceLoopRunner(
         for (device in cfg.devices) {
             if (!stateStore.current.isRunning) break
             val handle = getHandle(device.key)
-            if (handle == null) { tryReconnectOfflineWithBackoff(device); continue }
-            synchronized(offlineBackoffByKey) { offlineBackoffByKey.remove(device.key) }
+            if (handle == null) continue
+            synchronized(quickRetryGrantedKeys) { quickRetryGrantedKeys.remove(device.key) }
             val canPushLiveNow = (stateStore.current.internetStatus != InternetStatus.OFFLINE) &&
                 (System.currentTimeMillis() >= serverCooldownUntilMs.get())
             val outcome = deviceIoMutex.withLock {
@@ -244,23 +333,8 @@ internal class AttendanceLoopRunner(
             }
         }
 
-        val snap = stateStore.current
-        if (snap.isRunning && snap.connectedCount == 0 && snap.hasLanOrWifi) {
-            if (++runningOfflineCycles >= 2) { runningOfflineCycles = 0; onAutoDiscoverNeeded() }
-        } else {
-            runningOfflineCycles = 0
-        }
-    }
-
-    private suspend fun tryReconnectOfflineWithBackoff(device: DeviceConfig) {
-        val skipLeft = synchronized(offlineBackoffByKey) { offlineBackoffByKey[device.key] ?: 0 }
-        if (skipLeft > 0 && stateStore.current.connectedCount > 0) {
-            synchronized(offlineBackoffByKey) { offlineBackoffByKey[device.key] = skipLeft - 1 }; return
-        }
-        if (reconnectOfflineDevice(device, 1, true)) {
-            synchronized(offlineBackoffByKey) { offlineBackoffByKey.remove(device.key) }; sendHeartbeatNow()
-        } else {
-            synchronized(offlineBackoffByKey) { offlineBackoffByKey[device.key] = OFFLINE_BACKOFF_CYCLES }
+        if (stateStore.current.isRunning) {
+            evaluateAndRunAdaptiveRediscovery(cfg.devices, autoResume = true)
         }
     }
 
@@ -270,10 +344,9 @@ internal class AttendanceLoopRunner(
         }
     }
     companion object {
-        private const val AUTO_RECONNECT_INTERVAL_MS = 8_000L; private const val AUTH_MONITOR_INTERVAL_MS = 5 * 60_000L
-        private const val POLL_FREEZE_THRESHOLD_MS = 180_000L; private const val OFFLINE_BACKOFF_CYCLES = 4
-        private const val BG_REDISCOVER_CYCLES = 15 // ~2 phút mới dò lại DHCP 1 lần
-        private const val MAX_BG_AUTO_REDISCOVER = 2
+        private const val AUTO_RECONNECT_INTERVAL_MS = 8_000L
+        private const val AUTH_MONITOR_INTERVAL_MS = 5 * 60_000L
+        private const val POLL_FREEZE_THRESHOLD_MS = 180_000L
         private const val SERVER_OUTAGE_COOLDOWN_MS = 15_000L
         private const val OFFLINE_FLUSH_RETRY_INTERVAL_MS = 15_000L
     }

@@ -35,6 +35,7 @@ data class EngineSnapshot(
     val events: List<LiveEventEntry> = emptyList(),
     val lastPollTimeText: String = "",
     val totalCheckInsToday: Int = 0,
+    val autoRediscover: AutoRediscoverSnapshot = AutoRediscoverSnapshot(),
 ) {
     val connectedCount: Int get() = devices.count { it.isConnected }
     val totalDeviceCount: Int get() = devices.size

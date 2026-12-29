@@ -84,6 +84,8 @@ class AttendanceEngine(
         onAuthInvalid = ::handleForceRelogin,
         onNewDayTasks = { onNewDaySync(configRepository.getConfig().devices) },
         onDeviceAuthLocked = { dev, msg -> connManager.markAuthLocked(dev, msg) },
+        onPartialRediscoverNeeded = { rediscoverMissingDevicesNonDisruptive() },
+        isDeviceAuthLocked = connManager::isAuthLocked,
     )
 
     private val discoveryCoordinator: DeviceDiscoveryCoordinator = DeviceDiscoveryCoordinator(
@@ -162,7 +164,11 @@ class AttendanceEngine(
         activeDiscoveryJob = job
         job.join()
     }
+    private suspend fun rediscoverMissingDevicesNonDisruptive(): Boolean =
+        discoveryCoordinator.rediscoverDisconnectedDevicesNonDisruptive()
+
     suspend fun discoverDevicesInLan(autoResumeIfConfigured: Boolean = false): Unit = withContext(Dispatchers.IO) {
+        loopRunner.resetOfflineBackoff(clearFrequencyHistory = true)
         if (autoResumeIfConfigured && !configRepository.getConfig().autoStartRunning) {
             configRepository.setAutoStartRunning(true)
         }
@@ -192,6 +198,7 @@ class AttendanceEngine(
 
     suspend fun testConnectDevice(device: DeviceConfig): Pair<Boolean, String> = withContext(Dispatchers.IO) { connManager.probeConnect(device) }
     suspend fun reconnectDevice(deviceKey: String): Unit = withContext(Dispatchers.IO) {
+        loopRunner.resetOfflineBackoff(clearFrequencyHistory = true)
         configRepository.setAutoStartRunning(true)
         stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
         val dev = configRepository.getConfig().devices.firstOrNull { it.key == deviceKey } ?: return@withContext

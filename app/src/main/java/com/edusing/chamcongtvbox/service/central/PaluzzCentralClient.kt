@@ -639,24 +639,33 @@ internal class PaluzzCentralClient(
 
             if (!running.get()) break
             if (!connectedOnce) {
-                failStreak = (failStreak + 1).coerceAtMost(8)
+                failStreak = (failStreak + 1).coerceAtMost(32)
                 val firstTarget = candidates.firstOrNull().orEmpty()
                 val c = centralConfigProvider()
+                val baseBackoffMs = when {
+                    failStreak == 1 -> 3_000L
+                    failStreak == 2 -> 10_000L
+                    failStreak == 3 -> 30_000L
+                    failStreak == 4 -> 60_000L      // 1 phút
+                    failStreak == 5 -> 120_000L     // 2 phút
+                    failStreak == 6 -> 180_000L     // 3 phút
+                    failStreak == 7 -> 300_000L     // 5 phút
+                    failStreak == 8 -> 600_000L     // 10 phút
+                    failStreak == 9 -> 900_000L     // 15 phút
+                    failStreak == 10 -> 1_200_000L  // 20 phút
+                    else -> 1_800_000L              // Tối đa 30 phút
+                }
+                val retryHint = if (baseBackoffMs >= 60_000L) "${baseBackoffMs / 60_000L} phút" else "${baseBackoffMs / 1_000L} giây"
                 _state.update {
                     it.copy(
                         connected = false,
                         transportMode = "STANDBY_RETRY",
                         pairingCode = c.pairingCode,
-                        message = "Server Trung Tâm tạm ngắt ($firstTarget) — TV Box vẫn trực chấm công độc lập 24/7, tự nối lại khi Server bật.",
+                        message = "Server Trung Tâm tạm ngắt ($firstTarget) — TV Box vẫn trực chấm công độc lập 24/7, tự dò lại sau ~$retryHint.",
                     )
                 }
-                val baseBackoffMs = when (failStreak) {
-                    1 -> 2_000L
-                    2 -> 4_000L
-                    3 -> 6_000L
-                    4 -> 9_000L
-                    5 -> 12_000L
-                    else -> 15_000L
+                if (baseBackoffMs >= 60_000L) {
+                    runCatching { sendUdpDiscoverCentralServer() }
                 }
                 waitInterruptibly(computeJitteredReconnectDelayMs(baseBackoffMs, wasActiveSessionDrop = false))
             } else {
@@ -935,6 +944,12 @@ internal class PaluzzCentralClient(
             .put("fkTerminalsTotal", snap.totalDeviceCount)
             .put("fkTerminalsConnected", snap.connectedCount)
             .put("fkTerminals", terminalsArr)
+            .put("autoRediscoverActive", snap.autoRediscover.active)
+            .put("autoRediscoverIntervalMin", snap.autoRediscover.intervalMinutes)
+            .put("autoRediscoverNextSec", snap.autoRediscover.nextProbeInSeconds)
+            .put("autoRediscoverAttempts", snap.autoRediscover.consecutiveAttempts)
+            .put("disconnectFreq30m", snap.autoRediscover.disconnectFrequency30m)
+            .put("autoRediscoverSummary", snap.autoRediscover.summaryText)
 
         if (logsArr != null) {
             statusObj.put("logs", logsArr)
