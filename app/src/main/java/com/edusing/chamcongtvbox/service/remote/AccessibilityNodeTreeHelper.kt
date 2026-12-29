@@ -80,9 +80,11 @@ internal object AccessibilityNodeTreeHelper {
 
     fun renderWireframeFrame(service: AccessibilityService, screenW: Int, screenH: Int, maxWidth: Int, jpegQuality: Int, seq: Long, activePkg: String): CapturedScreenFrame {
         val (outW, outH) = ScreenCoordMath.computeScaledSize(screenW, screenH, maxWidth)
-        val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-        try {
-            val canvas = Canvas(bmp)
+        var bmp: Bitmap? = null
+        return try {
+            val allocated = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            bmp = allocated
+            val canvas = Canvas(allocated)
             canvas.drawColor(Color.rgb(15, 23, 42))
             val fill = Paint(Paint.ANTI_ALIAS_FLAG)
             val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f }
@@ -108,13 +110,18 @@ internal object AccessibilityNodeTreeHelper {
                 }
             }
             val out = ByteArrayOutputStream(32_000)
-            bmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(50, 90), out)
-            return CapturedScreenFrame(
+            allocated.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(50, 90), out)
+            CapturedScreenFrame(
                 out.toByteArray(), ScreenCaptureSource.ACCESSIBILITY_WIREFRAME,
                 screenW, screenH, outW, outH, activePkg, System.currentTimeMillis(), seq,
             )
+        } catch (_: Throwable) {
+            CapturedScreenFrame(
+                ByteArray(0), ScreenCaptureSource.ACCESSIBILITY_WIREFRAME,
+                screenW, screenH, outW, outH, activePkg, System.currentTimeMillis(), seq,
+            )
         } finally {
-            bmp.recycle()
+            runCatching { bmp?.recycle() }
         }
     }
 

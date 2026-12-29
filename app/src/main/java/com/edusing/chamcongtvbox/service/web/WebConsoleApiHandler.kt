@@ -300,8 +300,10 @@ internal class WebConsoleApiHandler(
                 path == "/api/auth/login" && method == "POST" -> handleRemoteAccountLogin(rawBody)
                 else -> WebHttpResponse(404, JSON_TYPE, """{"ok":false,"error":"Không tìm thấy API"}""")
             }
-        } catch (e: Exception) {
-            jsonBad(e.message ?: "Dữ liệu không hợp lệ")
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            jsonBad(t.message ?: "Dữ liệu không hợp lệ")
         }
     }
 

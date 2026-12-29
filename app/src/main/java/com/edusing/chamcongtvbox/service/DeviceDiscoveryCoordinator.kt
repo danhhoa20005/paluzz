@@ -168,16 +168,16 @@ internal class DeviceDiscoveryCoordinator(
             }
         }
         if (myGen != discoveryGeneration.get()) return
-            val currentDevices = configRepository.getConfig().devices
-            if (currentDevices.isNotEmpty()) {
-                stateStore.syncConfiguredDevices(currentDevices)
-                connManager.connectAll(maxAttempts = 1) { onTriggerHeartbeat() }
-                val shouldStart = autoResumeIfConfigured || configRepository.getConfig().autoStartRunning
-                if (shouldStart && stateStore.current.connectedCount > 0 && !stateStore.current.isRunning) {
-                    onStartAttendance()
-                }
+        val currentDevices = configRepository.getConfig().devices
+        if (currentDevices.isNotEmpty()) {
+            stateStore.syncConfiguredDevices(currentDevices)
+            connManager.connectAll(maxAttempts = 1) { onTriggerHeartbeat() }
+            val shouldStart = autoResumeIfConfigured || configRepository.getConfig().autoStartRunning
+            if (shouldStart && stateStore.current.connectedCount > 0 && !stateStore.current.isRunning) {
+                onStartAttendance()
             }
         }
+    }
 
     /**
      * Dò tìm không gián đoạn các máy chấm công đang bị mất kết nối / đổi IP DHCP trên mạng LAN

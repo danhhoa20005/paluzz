@@ -88,24 +88,28 @@ object InAppWindowBridge {
             }
         }
 
-        val rawBitmap = Bitmap.createBitmap(srcW, srcH, Bitmap.Config.ARGB_8888)
+        var rawBitmap: Bitmap? = null
         try {
-            var ok = if (baseDecor.isShown) copyBaseWindowPixels(act, rawBitmap) && !isBlankBuffer(rawBitmap) else false
+            val bmp = Bitmap.createBitmap(srcW, srcH, Bitmap.Config.ARGB_8888)
+            rawBitmap = bmp
+            var ok = if (baseDecor.isShown) copyBaseWindowPixels(act, bmp) && !isBlankBuffer(bmp) else false
             if (!ok && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                HardwareOffscreenRenderer.renderWindows(windows, baseLoc, srcW, srcH, outW, outH)?.let { bmp ->
-                    return@withContext compressAndWrap(bmp, srcW, srcH, act.packageName, jpegQuality)
+                HardwareOffscreenRenderer.renderWindows(windows, baseLoc, srcW, srcH, outW, outH)?.let { hwBmp ->
+                    return@withContext compressAndWrap(hwBmp, srcW, srcH, act.packageName, jpegQuality)
                 }
             }
             if (!ok) {
-                val c = Canvas(rawBitmap).apply { drawColor(Color.rgb(242, 247, 255)) }
+                val c = Canvas(bmp).apply { drawColor(Color.rgb(242, 247, 255)) }
                 ok = runCatching { baseDecor.draw(c); true }.getOrDefault(false)
             }
             if (!ok) return@withContext null
-            val finalBmp = if (outW != srcW || outH != srcH) Bitmap.createScaledBitmap(rawBitmap, outW, outH, true) else rawBitmap
-            val keepRaw = finalBmp === rawBitmap
+            val finalBmp = if (outW != srcW || outH != srcH) Bitmap.createScaledBitmap(bmp, outW, outH, true) else bmp
+            val keepRaw = finalBmp === bmp
             return@withContext compressAndWrap(finalBmp, srcW, srcH, act.packageName, jpegQuality, recycleInput = !keepRaw)
+        } catch (_: Throwable) {
+            return@withContext null
         } finally {
-            rawBitmap.recycle()
+            runCatching { rawBitmap?.recycle() }
         }
     }
 

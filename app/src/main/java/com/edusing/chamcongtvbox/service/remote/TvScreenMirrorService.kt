@@ -152,24 +152,39 @@ class TvScreenMirrorService : Service() {
                 val rowStride = plane.rowStride
                 val rowPadding = (rowStride - pixelStride * img.width).coerceAtLeast(0)
                 val paddedW = img.width + rowPadding / pixelStride
-                val temp = Bitmap.createBitmap(paddedW, img.height, Bitmap.Config.ARGB_8888)
-                plane.buffer.rewind()
-                temp.copyPixelsFromBuffer(plane.buffer)
-                val clean = if (paddedW != img.width) {
-                    Bitmap.createBitmap(temp, 0, 0, img.width, img.height).also { temp.recycle() }
-                } else temp
-                latestBitmap?.recycle()
-                latestBitmap = clean
+                var temp: Bitmap? = null
+                try {
+                    val allocated = Bitmap.createBitmap(paddedW, img.height, Bitmap.Config.ARGB_8888)
+                    temp = allocated
+                    plane.buffer.rewind()
+                    allocated.copyPixelsFromBuffer(plane.buffer)
+                    val clean = if (paddedW != img.width) {
+                        Bitmap.createBitmap(allocated, 0, 0, img.width, img.height).also {
+                            runCatching { allocated.recycle() }
+                            temp = null
+                        }
+                    } else {
+                        temp = null
+                        allocated
+                    }
+                    latestBitmap?.let { old -> runCatching { old.recycle() } }
+                    latestBitmap = clean
+                } catch (_: Throwable) {
+                    runCatching { temp?.recycle() }
+                }
             }
         }
         val snap = latestBitmap ?: return null
         val (outW, outH) = ScreenCoordMath.computeScaledSize(snap.width, snap.height, maxWidth)
-        val scaled = if (outW != snap.width || outH != snap.height) {
-            Bitmap.createScaledBitmap(snap, outW, outH, true)
-        } else snap
+        var scaled: Bitmap? = null
         return try {
+            val target = if (outW != snap.width || outH != snap.height) {
+                Bitmap.createScaledBitmap(snap, outW, outH, true).also { scaled = it }
+            } else {
+                snap
+            }
             val out = ByteArrayOutputStream(56_000)
-            scaled.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(40, 92), out)
+            target.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(40, 92), out)
             CapturedScreenFrame(
                 jpegBytes = out.toByteArray(),
                 source = ScreenCaptureSource.MEDIA_PROJECTION,
@@ -181,8 +196,13 @@ class TvScreenMirrorService : Service() {
                 capturedAtMs = System.currentTimeMillis(),
                 frameSeq = seqCounter.incrementAndGet(),
             )
+        } catch (_: Throwable) {
+            null
         } finally {
-            if (scaled !== snap) scaled.recycle()
+            val s = scaled
+            if (s != null && s !== snap) {
+                runCatching { s.recycle() }
+            }
         }
     }
 

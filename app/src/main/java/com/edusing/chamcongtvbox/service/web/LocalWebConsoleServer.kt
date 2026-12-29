@@ -73,7 +73,9 @@ internal class LocalWebConsoleServer(
             while (isActive && !socket.isClosed) {
                 val client = try {
                     socket.accept()
-                } catch (_: Exception) {
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
                     if (!isActive || socket.isClosed) break
                     continue
                 }

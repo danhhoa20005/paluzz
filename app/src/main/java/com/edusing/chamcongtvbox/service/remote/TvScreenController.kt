@@ -204,9 +204,11 @@ class TvScreenController(private val appContext: Context) {
     private fun renderStandbyGuideFrame(maxWidth: Int, quality: Int): CapturedScreenFrame {
         val w = maxWidth.coerceIn(640, 1280)
         val h = (w * 9) / 16
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        try {
-            val c = Canvas(bmp)
+        var bmp: Bitmap? = null
+        return try {
+            val allocated = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            bmp = allocated
+            val c = Canvas(allocated)
             c.drawColor(Color.rgb(11, 21, 38))
             val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = h * 0.052f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
             val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(186, 206, 235); textSize = h * 0.034f; textAlign = Paint.Align.CENTER }
@@ -214,10 +216,12 @@ class TvScreenController(private val appContext: Context) {
             c.drawText("Bấm \"Về App Chấm Công\" để hiển thị & điều khiển ngay (không cần thêm quyền)", w / 2f, h * 0.52f, subP)
             c.drawText("Hoặc bật \"Trợ năng toàn hệ thống\" để xem & chọn cả Cài đặt Android TV Box", w / 2f, h * 0.60f, subP)
             val out = ByteArrayOutputStream(24_000)
-            bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
-            return CapturedScreenFrame(out.toByteArray(), ScreenCaptureSource.PLACEHOLDER, w, h, w, h, "", System.currentTimeMillis(), placeholderSeq.incrementAndGet())
+            allocated.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            CapturedScreenFrame(out.toByteArray(), ScreenCaptureSource.PLACEHOLDER, w, h, w, h, "", System.currentTimeMillis(), placeholderSeq.incrementAndGet())
+        } catch (_: Throwable) {
+            CapturedScreenFrame(ByteArray(0), ScreenCaptureSource.PLACEHOLDER, w, h, w, h, "", System.currentTimeMillis(), placeholderSeq.incrementAndGet())
         } finally {
-            bmp.recycle()
+            runCatching { bmp?.recycle() }
         }
     }
 }

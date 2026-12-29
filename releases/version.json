@@ -1,7 +1,7 @@
 {
-  "versionCode": 30509,
-  "versionName": "3.5.9",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.9/ChamCong_DiemDanh_v3.5.9.apk",
-  "sha256": "ff02aeaebc0d7e1008f0dc5b753aa415fd7ba22b472d1cf97f1d93415864ba90",
-  "notes": "PM Chấm công v3.5.9: Bổ sung cơ chế tự động dò lại máy chấm công khi bị ngắt kết nối với chu kỳ thích ứng tăng dần từ 1 phút lên tới 30 phút (1p -> 2p -> 3p -> 5p -> 10p -> 15p -> 20p -> 30p) tùy theo tần suất ngắt kết nối trong 30 phút gần nhất; dò LAN tìm IP DHCP mới không làm ngắt các máy chấm công khác đang chạy ổn định và duy trì 24/7 không bỏ cuộc."
+  "versionCode": 30600,
+  "versionName": "3.6.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.6.0/ChamCong_DiemDanh_v3.6.0.apk",
+  "sha256": "2d8e636311c2c5cd0d288ba0dcb28f72f05f611ffbd84a6251fe34160df67b02",
+  "notes": "PM Chấm công v3.6.0: Gia cố toàn diện chống tràn bộ nhớ (OutOfMemoryError) khi chụp/chiếu màn hình trực tiếp trên TV Box RAM thấp (1-2GB), bọc an toàn tiến trình Web Console :8080, đạt 100% kiểm định lintRelease và tự động dò lại máy chấm công thích ứng 1-30 phút."
 }
