@@ -48,23 +48,36 @@ class AppUpdateCoordinator(
     init {
         scope.launch {
             configRepository.configFlow.collect { cfg ->
+                val lockedV2 = isCurrentV2Locked()
                 _state.update {
                     it.copy(
                         repoSlug = cfg.safeUpdateRepoSlug,
-                        autoUpdateEnabled = cfg.autoUpdateEnabled,
+                        autoUpdateEnabled = if (lockedV2) false else cfg.autoUpdateEnabled,
                         installMode = updateRepository.detectInstallMode(),
+                        availableRelease = if (lockedV2) null else it.availableRelease,
+                        statusMessage = if (lockedV2) v2LockedMessage() else it.statusMessage,
                     )
                 }
             }
         }
     }
 
+    private fun isCurrentV2Locked(): Boolean = AppVersionComparator.isLegacyV2UpdateLocked(
+        versionName = updateRepository.currentVersionName(),
+        versionCode = updateRepository.currentVersionCode(),
+    )
+
+    private fun v2LockedMessage(): String =
+        "Phiên bản dòng v2.x (v${updateRepository.currentVersionName()}) đã tắt cập nhật bản mới."
+
     fun startBackgroundLoop() {
+        if (isCurrentV2Locked()) return
         if (bgJob?.isActive == true) return
         bgJob = scope.launch {
             if (initialDelayMs > 0L) delay(initialDelayMs)
             while (isActive) {
                 try {
+                    if (isCurrentV2Locked()) break
                     val cfg = configRepository.getConfig()
                     if (cfg.autoUpdateEnabled && isInternetOnline()) {
                         checkAndPrepareUpdate(triggerSilentInstall = true, isManual = false)
@@ -81,6 +94,7 @@ class AppUpdateCoordinator(
 
     /** Tự kiểm tra ngầm khi mở lại app hoặc khi có mạng trở lại (chống gọi lặp trong 10 phút). */
     fun triggerBackgroundCheckIfDue(force: Boolean = false) {
+        if (isCurrentV2Locked()) return
         val cfg = configRepository.getConfig()
         if (!cfg.autoUpdateEnabled) return
         if (waitingPermissionResume && _state.value.isDownloadedReady) {
@@ -114,6 +128,22 @@ class AppUpdateCoordinator(
         forceInstall: Boolean = false,
         refreshLatestFirst: Boolean = false,
     ): Pair<Boolean, String> = opMutex.withLock {
+        if (isCurrentV2Locked()) {
+            val msg = v2LockedMessage()
+            _state.update {
+                it.copy(
+                    isChecking = false,
+                    isDownloading = false,
+                    isInstalling = false,
+                    availableRelease = null,
+                    downloadedApkPath = null,
+                    autoUpdateEnabled = false,
+                    errorMessage = null,
+                    statusMessage = msg,
+                )
+            }
+            return@withLock false to msg
+        }
         val cfg = configRepository.getConfig()
         val mode = updateRepository.detectInstallMode()
         var release = _state.value.availableRelease
@@ -168,6 +198,21 @@ class AppUpdateCoordinator(
     }
 
     internal suspend fun checkAndPrepareUpdate(triggerSilentInstall: Boolean, isManual: Boolean) = opMutex.withLock {
+        if (isCurrentV2Locked()) {
+            _state.update {
+                it.copy(
+                    isChecking = false,
+                    isDownloading = false,
+                    isInstalling = false,
+                    availableRelease = null,
+                    downloadedApkPath = null,
+                    autoUpdateEnabled = false,
+                    errorMessage = null,
+                    statusMessage = v2LockedMessage(),
+                )
+            }
+            return@withLock
+        }
         lastCheckAtMs = clockMillis()
         val cfg = configRepository.getConfig()
         val mode = updateRepository.detectInstallMode()
@@ -230,12 +275,17 @@ class AppUpdateCoordinator(
 
     private fun buildInitialState(): UpdateStateSnapshot {
         val cfg = configRepository.getConfig()
+        val lockedV2 = AppVersionComparator.isLegacyV2UpdateLocked(
+            versionName = updateRepository.currentVersionName(),
+            versionCode = updateRepository.currentVersionCode(),
+        )
         return UpdateStateSnapshot(
             currentVersionCode = updateRepository.currentVersionCode(),
             currentVersionName = updateRepository.currentVersionName(),
             repoSlug = cfg.safeUpdateRepoSlug,
-            autoUpdateEnabled = cfg.autoUpdateEnabled,
+            autoUpdateEnabled = if (lockedV2) false else cfg.autoUpdateEnabled,
             installMode = updateRepository.detectInstallMode(),
+            statusMessage = if (lockedV2) "Phiên bản dòng v2.x (v${updateRepository.currentVersionName()}) đã tắt cập nhật bản mới." else "",
         )
     }
 

@@ -55,13 +55,13 @@ class AutoUpdateAndEnhancementsTest {
         var now = 1_000_000L
         var fetchCalls = 0
         var downloadCalls = 0
-        val rel = UpdateReleaseInfo(17, "2.4.0", "https://example.com/v2.4.0.apk")
+        val rel = UpdateReleaseInfo(30400, "3.4.0", "https://example.com/v3.4.0.apk")
         val repo = object : AppUpdateRepository {
-            override fun currentVersionCode() = 16
-            override fun currentVersionName() = "2.3.0"
+            override fun currentVersionCode() = 30300
+            override fun currentVersionName() = "3.3.0"
             override fun detectInstallMode() = UpdateInstallMode.PROMPT_USER
             override suspend fun fetchLatestRelease(repoSlug: String): Result<UpdateReleaseInfo?> { fetchCalls++; return Result.success(rel) }
-            override suspend fun downloadAndVerifyApk(release: UpdateReleaseInfo): Result<String> { downloadCalls++; return Result.success("/tmp/v2.4.0.apk") }
+            override suspend fun downloadAndVerifyApk(release: UpdateReleaseInfo): Result<String> { downloadCalls++; return Result.success("/tmp/v3.4.0.apk") }
             override suspend fun installApk(apkPath: String, allowInteractiveFallback: Boolean) = ApkInstallOutcome(true, "OK")
         }
         val coord = AppUpdateCoordinator(FakeCfgRepo(), repo, isInternetOnline = { true }, clockMillis = { now })

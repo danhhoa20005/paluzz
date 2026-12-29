@@ -1,7 +1,7 @@
 {
-  "versionCode": 30600,
-  "versionName": "3.6.0",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.6.0/ChamCong_DiemDanh_v3.6.0.apk",
-  "sha256": "2d8e636311c2c5cd0d288ba0dcb28f72f05f611ffbd84a6251fe34160df67b02",
-  "notes": "PM Chấm công v3.6.0: Gia cố toàn diện chống tràn bộ nhớ (OutOfMemoryError) khi chụp/chiếu màn hình trực tiếp trên TV Box RAM thấp (1-2GB), bọc an toàn tiến trình Web Console :8080, đạt 100% kiểm định lintRelease và tự động dò lại máy chấm công thích ứng 1-30 phút."
+  "versionCode": 13,
+  "versionName": "2.0.0",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v2.0.0/ChamCong_DiemDanh_v2.0.0.apk",
+  "sha256": "",
+  "notes": "Dòng phiên bản v2.x (từ v2.0 đến dưới v3.0) đã tắt cập nhật lên bản v3.x mới để giữ nguyên vận hành ổn định. Các máy dòng v3.x sử dụng kênh cập nhật riêng releases/version-v3.json."
 }

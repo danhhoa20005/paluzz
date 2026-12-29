@@ -181,8 +181,8 @@ class PaluzzCentralClientTest {
                 override suspend fun getStudents(apiDomain: String, bearerToken: String) = Result.success(emptyList<Member>())
             }
             val updRepo = object : AppUpdateRepository {
-                override fun currentVersionCode(): Int = 29
-                override fun currentVersionName(): String = "2.14.0"
+                override fun currentVersionCode(): Int = 30601
+                override fun currentVersionName(): String = "3.6.1"
                 override fun detectInstallMode(): UpdateInstallMode = UpdateInstallMode.PROMPT_USER
                 override suspend fun fetchLatestRelease(repoSlug: String) = Result.success<UpdateReleaseInfo?>(null)
                 override suspend fun downloadAndVerifyApk(release: UpdateReleaseInfo) = Result.failure<String>(UnsupportedOperationException())
@@ -266,7 +266,7 @@ class PaluzzCentralClientTest {
                 },
                 dashboardHtmlProvider = { "<!doctype html><html><head><title>Paluzz Console</title></head><body>OK</body></html>" },
                 lanIpProvider = { "192.168.1.88" },
-                appVersionProvider = { "2.14.0" },
+                appVersionProvider = { "3.6.1" },
                 deviceModelProvider = { "Android TV Box X96" },
                 enableUdpLanBeaconDiscovery = false,
                 allowLoopbackForTest = true,

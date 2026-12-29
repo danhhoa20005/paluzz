@@ -1295,7 +1295,17 @@ internal class PaluzzCentralClient(
             } else {
                 curCfg.safeUpdateRepoSlug
             }
-            val nextAutoUpd = if (desired.has("autoInstallUpdate")) desired.optBoolean("autoInstallUpdate", curCfg.autoUpdateEnabled) else curCfg.autoUpdateEnabled
+            val v2LockedHere = com.edusing.chamcongtvbox.domain.model.AppVersionComparator.isLegacyV2UpdateLocked(
+                com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME,
+                com.edusing.chamcongtvbox.BuildConfig.VERSION_CODE,
+            )
+            val nextAutoUpd = if (v2LockedHere) {
+                false
+            } else if (desired.has("autoInstallUpdate")) {
+                desired.optBoolean("autoInstallUpdate", curCfg.autoUpdateEnabled)
+            } else {
+                curCfg.autoUpdateEnabled
+            }
             val nextAutoBoot = when {
                 desired.has("autoStartOnBoot") -> desired.optBoolean("autoStartOnBoot", curCfg.autoStartOnBoot)
                 desired.has("kioskWatchdogEnabled") -> desired.optBoolean("kioskWatchdogEnabled", curCfg.autoStartOnBoot)
@@ -1433,24 +1443,40 @@ internal class PaluzzCentralClient(
         val (ok, message) = try {
             when (cmdType) {
                 "update_check" -> {
-                    val repoOverride = payload.optString("repoOverride", "").trim().ifEmpty { payload.optString("githubRepo", "").trim() }
-                    if (repoOverride.isNotEmpty() && !repoOverride.contains("cardreader", ignoreCase = true)) {
-                        val cur = configRepository.getConfig()
-                        val sanitized = AppConfig.sanitizeRepoSlug(repoOverride)
-                        if (sanitized != cur.updateRepoSlug) configRepository.saveConfig(cur.copy(updateRepoSlug = sanitized))
+                    if (com.edusing.chamcongtvbox.domain.model.AppVersionComparator.isLegacyV2UpdateLocked(
+                            com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME,
+                            com.edusing.chamcongtvbox.BuildConfig.VERSION_CODE,
+                        )
+                    ) {
+                        false to "Phiên bản v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME} (dòng 2.x) đã tắt cập nhật bản mới."
+                    } else {
+                        val repoOverride = payload.optString("repoOverride", "").trim().ifEmpty { payload.optString("githubRepo", "").trim() }
+                        if (repoOverride.isNotEmpty() && !repoOverride.contains("cardreader", ignoreCase = true)) {
+                            val cur = configRepository.getConfig()
+                            val sanitized = AppConfig.sanitizeRepoSlug(repoOverride)
+                            if (sanitized != cur.updateRepoSlug) configRepository.saveConfig(cur.copy(updateRepoSlug = sanitized))
+                        }
+                        val autoInstall = payload.optBoolean("autoInstall", configRepository.getConfig().autoUpdateEnabled)
+                        val s = appUpdateCoordinator.checkNow(autoInstallIfAvailable = autoInstall)
+                        (s.errorMessage == null) to (s.errorMessage ?: s.statusMessage.ifBlank { "Đã kiểm tra cập nhật OTA." })
                     }
-                    val autoInstall = payload.optBoolean("autoInstall", configRepository.getConfig().autoUpdateEnabled)
-                    val s = appUpdateCoordinator.checkNow(autoInstallIfAvailable = autoInstall)
-                    (s.errorMessage == null) to (s.errorMessage ?: s.statusMessage.ifBlank { "Đã kiểm tra cập nhật OTA." })
                 }
 
                 "update_install" -> {
-                    val forceInstall = payload.optBoolean("forceInstall", false)
-                    appUpdateCoordinator.downloadAndInstallNow(
-                        allowInteractiveFallback = true,
-                        forceInstall = forceInstall,
-                        refreshLatestFirst = true,
-                    )
+                    if (com.edusing.chamcongtvbox.domain.model.AppVersionComparator.isLegacyV2UpdateLocked(
+                            com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME,
+                            com.edusing.chamcongtvbox.BuildConfig.VERSION_CODE,
+                        )
+                    ) {
+                        false to "Phiên bản v${com.edusing.chamcongtvbox.BuildConfig.VERSION_NAME} (dòng 2.x) đã tắt cập nhật bản mới."
+                    } else {
+                        val forceInstall = payload.optBoolean("forceInstall", false)
+                        appUpdateCoordinator.downloadAndInstallNow(
+                            allowInteractiveFallback = true,
+                            forceInstall = forceInstall,
+                            refreshLatestFirst = true,
+                        )
+                    }
                 }
 
                 "chamcong", "paluzz", "action", "key", "touch", "tap", "text", "ping", "refresh_info", "restart_app", "reset_app", "reboot_device", "set_system_home", "open_accessibility", "open_battery_settings", "open_app_info", "open_next_permission", "enter_kiosk", "exit_kiosk", "unlock_system_permissions", "reset_peripherals", "factory_reset_app" -> {

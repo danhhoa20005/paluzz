@@ -26,9 +26,9 @@ class GitHubUpdateClient(
 ) {
     suspend fun fetchLatestRelease(repoSlug: String): Result<UpdateReleaseInfo?> = withContext(Dispatchers.IO) {
         val cleanSlug = AppConfig.sanitizeRepoSlug(repoSlug)
-        // 1. Đọc releases/version.json trên nhánh main (không giới hạn 60 req/giờ của GitHub API)
-        val rawManifest = fetchRawVersionJson(cleanSlug)
-        // 2. Đối chiếu song song với GitHub Releases API (hỗ trợ cả khi người dùng kéo thả APK trực tiếp lên Releases mà chưa sửa version.json)
+        // 1. Đọc kênh riêng releases/version-v3.json cho dòng v3.x+ (tách biệt hoàn toàn với releases/version.json đã khóa ở v2.0.0 cho máy cũ dòng 2.x)
+        val rawManifest = fetchRawVersionJson(cleanSlug, V3_MANIFEST_PATH)
+        // 2. Đối chiếu song song với GitHub Releases API (hỗ trợ cả khi kéo thả APK trực tiếp lên Releases)
         val apiResult = runCatching { fetchGitHubReleasesApi(cleanSlug) }
         val apiRelease = apiResult.getOrNull()
 
@@ -101,8 +101,8 @@ class GitHubUpdateClient(
         }
     }
 
-    private fun fetchRawVersionJson(slug: String): UpdateReleaseInfo? = runCatching {
-        val url = "https://raw.githubusercontent.com/$slug/main/releases/version.json?t=${System.currentTimeMillis() / 60_000L}"
+    private fun fetchRawVersionJson(slug: String, manifestRelPath: String = V3_MANIFEST_PATH): UpdateReleaseInfo? = runCatching {
+        val url = "https://raw.githubusercontent.com/$slug/main/$manifestRelPath?t=${System.currentTimeMillis() / 60_000L}"
         val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching null
@@ -157,6 +157,7 @@ class GitHubUpdateClient(
 
     companion object {
         private const val USER_AGENT = "ChamCongTVBox-Updater/1.0"
+        private const val V3_MANIFEST_PATH = "releases/version-v3.json"
         private const val MAX_APK_BYTES = 60L * 1024 * 1024
     }
 }

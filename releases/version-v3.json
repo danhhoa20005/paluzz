@@ -1,0 +1,7 @@
+{
+  "versionCode": 30601,
+  "versionName": "3.6.1",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.6.1/ChamCong_DiemDanh_v3.6.1.apk",
+  "sha256": "d29aa693d163c3e7bc7343a33b9bc34ecf200f49f81180a930ed357c50b88320",
+  "notes": "PM Chấm công v3.6.1: Tách kênh OTA riêng (releases/version-v3.json) cho dòng v3.x và khóa hoàn toàn cơ chế cập nhật bản mới đối với các máy cũ dòng v2.x (từ v2.0 đến dưới v3.0); các máy v3.x vẫn cập nhật bình thường."
+}

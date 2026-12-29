@@ -58,12 +58,27 @@ data class UpdateStateSnapshot(
  */
 object AppVersionComparator {
 
+    /**
+     * Khóa cập nhật bản mới đối với toàn bộ dòng phiên bản 2.x (từ 2.0 đến dưới 3.0):
+     * giữ ổn định tuyệt đối cho các máy đời 2.x, trong khi các máy 3.x vẫn cập nhật bình thường.
+     */
+    fun isLegacyV2UpdateLocked(versionName: String, versionCode: Int = 0): Boolean {
+        val parts = extractNumericParts(versionName)
+        if (parts.isNotEmpty()) {
+            return parts[0] == 2
+        }
+        return versionCode in 20_000..29_999
+    }
+
     fun isNewer(
         remoteVersionCode: Int,
         remoteVersionName: String,
         currentVersionCode: Int,
         currentVersionName: String,
     ): Boolean {
+        if (isLegacyV2UpdateLocked(currentVersionName, currentVersionCode)) {
+            return false
+        }
         if (remoteVersionCode > 0 && currentVersionCode > 0) {
             if (remoteVersionCode != currentVersionCode) return remoteVersionCode > currentVersionCode
         }
