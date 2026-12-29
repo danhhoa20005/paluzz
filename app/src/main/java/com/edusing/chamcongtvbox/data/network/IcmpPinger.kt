@@ -3,48 +3,71 @@ package com.edusing.chamcongtvbox.data.network
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
+import java.io.File
 import java.io.FileDescriptor
 import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Bộ gửi Ping ICMP tối ưu cho Android (không cần quyền root, không gõ cổng TCP 5005 gây treo máy chấm):
- * 1. Ưu tiên socket ICMP không đặc quyền của nhân Linux (`SOCK_DGRAM + IPPROTO_ICMP`) — quét 254 IP chỉ ~1–2 giây.
- * 2. Tự dự phòng sang `/system/bin/ping` có kiểm tra chặt nội dung phản hồi (tránh lỗi exit 0 giả trên ColorOS).
- * 3. Khi chạy trên JVM thuần (Unit Test) tự fallback sang `InetAddress.isReachable`.
+ * Bộ gửi Ping ICMP chuẩn v2.11.0 tối ưu cho Android (không cần quyền root, TUYỆT ĐỐI KHÔNG gõ socket TCP thô vào cổng 5005 gây treo máy chấm 2 phút):
+ * 1. Ưu tiên socket ICMP không đặc quyền của nhân Linux (`SOCK_DGRAM + IPPROTO_ICMP`) — quét 254 IP chỉ ~1–2 giây, 0 tiến trình con.
+ * 2. Dự phòng sang `/system/bin/ping` có `Semaphore(16)` giới hạn tiến trình con an toàn + kiểm tra chặt nội dung phản hồi.
+ * 3. Dự phòng đọc bảng `/proc/net/arp` của nhân Linux + `InetAddress.isReachable` + kích ARP bằng cổng an toàn (7/80, CẤM TUYỆT ĐỐI cổng 5005).
  */
 object IcmpPinger {
 
+    /** Danh sách cổng CẤM TUYỆT ĐỐI mở TCP thô khi dò sống (cổng 5005 của FK sẽ treo chip mạng MCU nếu đóng không gửi handshake `55 AA`). */
+    internal val FORBIDDEN_RAW_TCP_PORTS: Set<Int> = setOf(5005)
+
+    /** Cổng TCP vô hại chỉ dùng để đánh thức phân giải ARP của kernel ở bước dự phòng cuối (tuyệt đối không chứa 5005). */
+    internal val SAFE_ARP_WAKE_TCP_PORTS: IntArray = intArrayOf(7, 80)
+
     private val sequenceGen = AtomicInteger(1)
+    private val systemPingSemaphore = Semaphore(16)
 
     @Volatile
     private var nativeIcmpAvailable: Boolean? = null
 
     /**
-     * Kiểm tra 1 địa chỉ IP có đang sống trong mạng LAN mà TUYỆT ĐỐI KHÔNG fork 254 tiến trình `/system/bin/ping` gây đơ TV Box:
-     * 1. Ưu tiên Native ICMP DGRAM socket của nhân Linux (~0.1ms, 0 tiến trình con).
-     * 2. Nếu ROM chặn ICMP socket (`EACCES`), dùng TCP SYN/RST nhanh (~180ms): cả kết nối mở lẫn `Connection refused` (TCP RST)
-     *    đều chứng minh thiết bị đang sống tức thì trong 2ms mà không tốn tài nguyên hệ thống.
+     * Kiểm tra 1 địa chỉ IP có đang sống trong mạng LAN theo đúng chuỗi an toàn của bản `v2.11.0`:
+     * `tryNativeIcmpPing` -> `trySystemPing` (`Semaphore(16)`, `450ms`) -> `/proc/net/arp` + `InetAddress.isReachable`.
      */
-    fun ping(ip: String, timeoutMs: Int = 260): Boolean {
+    fun ping(ip: String, timeoutMs: Int = 450): Boolean {
+        val safeTimeout = timeoutMs.coerceAtLeast(150)
         if (nativeIcmpAvailable != false) {
-            val nativeRes = tryNativeIcmpPing(ip, timeoutMs.coerceIn(140, 320))
+            val nativeRes = tryNativeIcmpPing(ip, safeTimeout)
             if (nativeRes != null) {
                 nativeIcmpAvailable = true
-                return nativeRes
+                if (nativeRes) return true
+                return isIpPresentInArpTable(ip)
             }
             nativeIcmpAvailable = false
         }
-        return tryFastTcpLivenessProbe(ip, timeoutMs.coerceIn(120, 220))
+
+        val shellRes = trySystemPing(ip, safeTimeout)
+        if (shellRes != null) {
+            if (shellRes) return true
+            if (isIpPresentInArpTable(ip)) return true
+        }
+
+        if (isIpPresentInArpTable(ip)) return true
+        if (runCatching { InetAddress.getByName(ip).isReachable(safeTimeout.coerceAtMost(450)) }.getOrDefault(false)) {
+            return true
+        }
+        return trySafeArpWakeProbe(ip, safeTimeout.coerceIn(120, 220))
     }
 
-    /** Dò sống siêu nhẹ bằng TCP SYN/RST (0 fork tiến trình): mở được cổng hoặc nhận TCP RST đều là host đang online. */
-    private fun tryFastTcpLivenessProbe(ip: String, timeoutMs: Int): Boolean {
-        for (port in intArrayOf(5005, 80)) {
+    /**
+     * Dự phòng cuối để kích nhân Linux phân giải ARP rồi đọc `/proc/net/arp`.
+     * CHỈ gõ cổng không phải 5005 (7 hoặc 80) — tuyệt đối không bao giờ chạm cổng 5005 bằng socket thô!
+     */
+    internal fun trySafeArpWakeProbe(ip: String, timeoutMs: Int): Boolean {
+        for (port in SAFE_ARP_WAKE_TCP_PORTS) {
+            check(port !in FORBIDDEN_RAW_TCP_PORTS) { "Cấm tuyệt đối mở TCP thô vào cổng $port!" }
             try {
                 Socket().use { sock ->
                     sock.connect(InetSocketAddress(ip, port), timeoutMs)
@@ -56,11 +79,29 @@ object IcmpPinger {
                     return true
                 }
             } catch (_: Exception) {
-                // Hết thời gian chờ ARP/SYN ở cổng đầu tiên -> host không phản hồi trên LAN, dừng ngay không thử cổng thứ 2
+                if (isIpPresentInArpTable(ip)) return true
                 return false
             }
         }
-        return false
+        return isIpPresentInArpTable(ip)
+    }
+
+    /** Kiểm tra IP đã có MAC hợp lệ (khác `00:00:00:00:00:00` và Flags khác `0x0`) trong `/proc/net/arp` hay chưa. */
+    internal fun isIpPresentInArpTable(ip: String, arpFile: File = File("/proc/net/arp")): Boolean {
+        if (ip.isBlank() || ip == "127.0.0.1") return false
+        return runCatching {
+            if (!arpFile.exists() || !arpFile.canRead()) return false
+            arpFile.useLines { lines ->
+                lines.drop(1).any { line ->
+                    val cols = line.trim().split(Regex("\\s+"))
+                    cols.size >= 4 &&
+                        cols[0] == ip &&
+                        !cols[2].equals("0x0", ignoreCase = true) &&
+                        cols[3] != "00:00:00:00:00:00" &&
+                        cols[3].length == 17
+                }
+            }
+        }.getOrDefault(false)
     }
 
     /** Cho biết thiết bị có hỗ trợ socket ICMP trực tiếp (cho phép tăng đồng thời quét LAN). */
@@ -73,6 +114,7 @@ object IcmpPinger {
     fun isGatewayReachable(gatewayIp: String, timeoutMs: Int = 350): Boolean {
         if (ping(gatewayIp, timeoutMs)) return true
         for (port in intArrayOf(80, 53, 443)) {
+            check(port !in FORBIDDEN_RAW_TCP_PORTS)
             val open = runCatching {
                 Socket().use { sock ->
                     sock.connect(InetSocketAddress(gatewayIp, port), timeoutMs.coerceAtLeast(200))
@@ -119,14 +161,20 @@ object IcmpPinger {
         }
     }
 
-    /** Gọi `/system/bin/ping` có giới hạn thời gian và kiểm tra chặt chuỗi phản hồi thật. */
+    /** Gọi `/system/bin/ping` có `Semaphore(16)` giới hạn tiến trình con an toàn, timeout chuẩn `450ms` và kiểm tra chặt chuỗi phản hồi thật. */
     private fun trySystemPing(ip: String, timeoutMs: Int): Boolean? {
+        val pingBin = File("/system/bin/ping")
+        if (!pingBin.exists()) return null
         val waitSec = ((timeoutMs + 999) / 1000).coerceIn(1, 2)
+        systemPingSemaphore.acquire()
         return try {
-            val proc = ProcessBuilder("/system/bin/ping", "-c", "1", "-W", waitSec.toString(), ip)
+            val proc = ProcessBuilder(pingBin.absolutePath, "-c", "1", "-W", waitSec.toString(), ip)
                 .redirectErrorStream(true)
                 .start()
-            val finished = com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.waitForProcessCompat(proc, (waitSec * 1000L) + 500L)
+            val finished = com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.waitForProcessCompat(
+                proc,
+                timeoutMs.coerceAtLeast(450).toLong() + 450L,
+            )
             if (!finished) {
                 com.edusing.chamcongtvbox.data.local.AndroidApkInstaller.destroyProcessCompat(proc)
                 return false
@@ -137,6 +185,8 @@ object IcmpPinger {
             isSuccessfulPingOutput(exitCode, output)
         } catch (_: Exception) {
             null
+        } finally {
+            systemPingSemaphore.release()
         }
     }
 

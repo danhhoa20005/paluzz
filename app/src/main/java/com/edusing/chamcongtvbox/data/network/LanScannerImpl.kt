@@ -100,8 +100,8 @@ class LanScannerImpl(
         val cleanPrefix = normalizePrefix(prefix) ?: return@withContext emptyList()
         val total = 254
         val scanned = AtomicInteger(0)
-        // Giới hạn tối đa 24 luồng để tuyệt đối không bao giờ làm nghẽn pool 64 luồng của Dispatchers.IO
-        val concurrency = if (IcmpPinger.supportsFastNativeIcmp()) 24 else 20
+        // Native ICMP socket không tốn fork/exec nên chạy 48 luồng; fallback /system/bin/ping giới hạn 16 luồng chuẩn v2.11.0
+        val concurrency = if (IcmpPinger.supportsFastNativeIcmp()) 48 else 16
         val semaphore = Semaphore(concurrency)
 
         coroutineScope {
@@ -111,7 +111,7 @@ class LanScannerImpl(
                     val ip = "$cleanPrefix.$host"
                     val alive = semaphore.withPermit {
                         ensureActive()
-                        if (ip == localIp) false else pinger(ip, 240)
+                        if (ip == localIp) false else pinger(ip, 450)
                     }
                     val done = scanned.incrementAndGet()
                     if (done % 16 == 0 || done == total) onProgress(done, total)

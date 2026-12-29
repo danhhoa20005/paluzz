@@ -66,15 +66,19 @@ class AutoLoginAndReconnectTest {
     }
 
     @Test
-    fun `DiscoverDevicesUseCase auto-connects new Hikvision SADP terminals once without retrying 401`() = runBlocking {
+    fun `DiscoverDevicesUseCase disables background Hikvision SADP while HikvisionSadpDiscoveryHelper keeps 1-shot 401 guard`() = runBlocking {
         val attemptsByIp = mutableMapOf<String, Int>()
+        var sadpCalls = 0
         val sadpList = listOf(
             HikvisionSadpDevice("192.168.1.8", 80, "DS-K1T320MX", "SN-MATCH-1", isAccessTerminal = true, activated = true),
             HikvisionSadpDevice("192.168.1.22", 80, "DS-K1T341", "SN-WRONG-2", isAccessTerminal = true, activated = true),
             HikvisionSadpDevice("192.168.1.99", 80, "DS-2CD1023", "SN-CAM-3", isAccessTerminal = false, activated = true),
         )
         val fakeGw = object : StubGateway() {
-            override suspend fun discoverHikvisionSadp(timeoutMs: Int) = sadpList
+            override suspend fun discoverHikvisionSadp(timeoutMs: Int): List<HikvisionSadpDevice> {
+                sadpCalls++
+                return sadpList
+            }
             override suspend fun connect(device: DeviceConfig, timeoutMs: Int): FkResult<FkConnectionInfo> {
                 attemptsByIp[device.ip] = (attemptsByIp[device.ip] ?: 0) + 1
                 return if (device.ip == "192.168.1.8" && device.accessPassword == "SavedPass123") {
@@ -84,26 +88,33 @@ class AutoLoginAndReconnectTest {
                 }
             }
         }
+        // 1. Luồng dò LAN v3.5.6 tắt hoàn toàn quét ngầm Hikvision để 100% phục vụ FK cổng 5005
         val useCase = DiscoverDevicesUseCase(EmptyLanRepo(), fakeGw)
         val report = useCase(
             knownDevices = emptyList(), port = 5005, machineNo = 1, password = 0, license = 5912, useUdp = false,
             hikUsername = "admin", hikPassword = "SavedPass123",
         )
+        assertEquals(0, sadpCalls)
+        assertTrue(report.autoDiscoveredHikDevices.isEmpty())
+        assertTrue(report.unpairedHikDevices.isEmpty())
 
-        assertEquals(1, report.autoDiscoveredHikDevices.size)
-        assertEquals("192.168.1.8", report.autoDiscoveredHikDevices[0].ip)
-        assertEquals("DS-K1T320MX", report.autoDiscoveredHikDevices[0].name)
-        assertEquals("SavedPass123", report.autoDiscoveredHikDevices[0].accessPassword)
-        // Máy sai mật khẩu chỉ thử đúng 1 lần duy nhất (tuyệt đối không brute-force khoá 30p) và camera bị bỏ qua (0 lần)
+        // 2. Bản thân helper độc lập vẫn giữ khoá an toàn chỉ thử 1 lần duy nhất cho lỗi 401
+        val autoOut = mutableListOf<DeviceConfig>()
+        val unpairedOut = mutableListOf<HikvisionSadpDevice>()
+        com.edusing.chamcongtvbox.domain.usecase.HikvisionSadpDiscoveryHelper.discoverAndMatch(
+            deviceGateway = fakeGw, knownDevices = emptyList(), localSubnets = emptyList(),
+            missingHikDevices = mutableListOf(), checkedIps = LinkedHashSet(), foundIps = LinkedHashSet(),
+            relocatedOut = mutableListOf(), autoDiscoveredOut = autoOut, unpairedOut = unpairedOut,
+            hikUsername = "admin", hikPassword = "SavedPass123", onProgress = {},
+        )
+        assertEquals(1, autoOut.size)
         assertEquals(1, attemptsByIp["192.168.1.22"])
         assertEquals(null, attemptsByIp["192.168.1.99"])
-        // Máy sai mật khẩu được báo vào unpairedHikDevices để người dùng nhập MK riêng nếu muốn
-        assertEquals(1, report.unpairedHikDevices.size)
-        assertEquals("192.168.1.22", report.unpairedHikDevices[0].ip)
+        assertEquals(1, unpairedOut.size)
     }
 
     @Test
-    fun `3-layer discovery still finds Hikvision via TCP 80 ISAPI when both SADP multicast and ICMP ping fail`() = runBlocking {
+    fun `FK-only LAN discovery skips Hikvision TCP 80 sweeps and discovers FK 5005 terminals directly when ICMP ping fails`() = runBlocking {
         val lanRepo = object : LanDiscoveryRepository {
             override suspend fun detectActiveSubnets(preferredIps: Set<String>) = listOf(SubnetInfo("192.168.1.50", "192.168.1", "255.255.255.0", "192.168.1.1", "wlan0"))
             override suspend fun detectActiveSubnet() = detectActiveSubnets().first()
@@ -112,25 +123,36 @@ class AutoLoginAndReconnectTest {
             override suspend fun scanLanHosts(configuredIps: Set<String>, port: Int, customPrefix: String?, onProgress: (Int, Int) -> Unit) = emptyList<LanHostInfo>()
             override suspend fun suggestFreeIp(port: Int, excludeIps: Set<String>): IpSuggestion? = null
         }
+        var hikSweepCalls = 0
         val fakeGw = object : StubGateway() {
-            override suspend fun discoverHikvisionSadp(timeoutMs: Int) = emptyList<HikvisionSadpDevice>() // Router chặn multicast
-            override suspend fun sweepHikvisionSubnet(prefix: String, excludeIps: Set<String>, localIp: String?) = listOf(
-                HikvisionSadpDevice("192.168.1.8", 80, "Hikvision ISAPI", "", isAccessTerminal = true, activated = true),
-                HikvisionSadpDevice("192.168.1.22", 80, "Hikvision ISAPI", "", isAccessTerminal = true, activated = true),
-            )
+            override suspend fun discoverHikvisionSadp(timeoutMs: Int): List<HikvisionSadpDevice> {
+                hikSweepCalls++
+                return emptyList()
+            }
+            override suspend fun sweepHikvisionSubnet(prefix: String, excludeIps: Set<String>, localIp: String?): List<HikvisionSadpDevice> {
+                hikSweepCalls++
+                return listOf(HikvisionSadpDevice("192.168.1.8", 80, "Hikvision ISAPI", "", isAccessTerminal = true, activated = true))
+            }
+            override suspend fun connect(machineNo: Int, ip: String, port: Int, timeoutMs: Int, netPassword: Int, license: Int, useUdp: Boolean): FkResult<FkConnectionInfo> {
+                return if (port == 5005 && (ip == "192.168.1.201" || ip == "192.168.1.202")) {
+                    FkResult.ok(FkConnectionInfo(1, ip, port, machineNo, FkFirmwareProfile.CIF13, "FKViaDev-TCP", 1024))
+                } else FkResult.fail(FkErrorCode.ERR_COMM)
+            }
         }
-        // 1. Dò LAN trên Trạm trực khi chưa lưu MK -> báo cả 2 máy vào unpairedHikDevices
         val discoverUc = DiscoverDevicesUseCase(lanRepo, fakeGw)
         val report = discoverUc(emptyList(), 5005, 1, 0, 5912, false, hikUsername = "admin", hikPassword = "")
-        assertEquals(2, report.unpairedHikDevices.size)
-        assertEquals("192.168.1.8", report.unpairedHikDevices[0].ip)
+        assertEquals(0, hikSweepCalls)
+        assertTrue(report.unpairedHikDevices.isEmpty())
+        assertEquals(listOf("192.168.1.201", "192.168.1.202"), report.foundIps)
+        assertTrue(report.directHandshakeUsed)
 
-        // 2. ScanLanDevicesUseCase (màn Thêm & Nhận máy) -> hiện ngay qua onQuickResults dù Ping & SADP đều 0
         var quickCount = 0
         val scanUc = ScanLanDevicesUseCase(lanRepo, fakeGw)
         val hosts = scanUc(configuredIps = emptySet(), onQuickResults = { quickCount = it.size })
+        assertEquals(0, hikSweepCalls)
         assertEquals(2, quickCount)
-        assertEquals(2, hosts.count { it.isHikvisionTerminal })
+        assertEquals(0, hosts.count { it.isHikvisionTerminal })
+        assertEquals(2, hosts.count { it.isFkTerminal })
     }
 
     @Test

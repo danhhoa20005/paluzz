@@ -65,11 +65,10 @@ class HikvisionSadpTest {
     }
 
     @Test
-    fun scanLanDevices_mergesAllSadpHikvisionModelsWithFkTerminals() = runTest {
+    fun scanLanDevices_disablesSadpHikvisionAndDiscoversOnlyFk5005Terminals() = runTest {
         val sadpList = listOf(
             HikvisionSadpDevice("192.168.1.8", 80, "DS-K1T320MX", "SN1", "", "V3.9.50", dhcpEnabled = true, isAccessTerminal = true),
             HikvisionSadpDevice("192.168.1.22", 8081, "DS-K1T320MFWX", "SN2", "", "V3.5.20", dhcpEnabled = false, isAccessTerminal = true),
-            HikvisionSadpDevice("192.168.1.99", 80, "DS-2CD2143G2", "CAM", "", "V5.7", isAccessTerminal = false),
         )
         val fakeGw = FakeSadpGateway(sadpList, fkIps = setOf("192.168.1.201"))
         val fakeLan = FakeLanRepo(listOf(LanHostInfo("192.168.1.201", 5005), LanHostInfo("192.168.1.50", 5005)))
@@ -78,30 +77,46 @@ class HikvisionSadpTest {
         val result = useCase(configuredIps = setOf("192.168.1.8"))
         val hikResults = result.filter { it.isHikvisionTerminal }
         val fkResults = result.filter { it.isFkTerminal }
-        assertEquals(2, hikResults.size) // Camera DS-2CD tự bị lọc ra, giữ đủ cả 320MX và 320MFWX!
-        assertEquals("DS-K1T320MX", hikResults.first { it.ip == "192.168.1.8" }.modelHint)
-        assertEquals(8081, hikResults.first { it.ip == "192.168.1.22" }.port)
+        assertTrue("ScanLanDevicesUseCase phải tắt hoàn toàn quét SADP Hikvision", hikResults.isEmpty())
         assertEquals(1, fkResults.size)
         assertEquals("192.168.1.201", fkResults.first().ip)
+        assertEquals(5005, fkResults.first().port)
     }
 
     @Test
-    fun discoverDevices_relocatesDhcpHikvisionViaSadpWithZeroPasswordAttempts() = runTest {
+    fun discoverDevices_skipsHikvisionInFkOnlyMode_whileSadpHelperRelocatesBySerialNumber() = runTest {
         val fakeGw = FakeSadpGateway(
             sadpDevices = listOf(
                 HikvisionSadpDevice("192.168.1.33", 80, "DS-K1T343MWX", "SN-MOVE-99", "", "V3.8", dhcpEnabled = true, isAccessTerminal = true),
             ),
             fkIps = emptySet(),
         )
-        val useCase = DiscoverDevicesUseCase(FakeLanRepo(emptyList()), fakeGw)
         val savedOld = DeviceConfig(
             ip = "192.168.1.8", port = 80, protocol = DeviceProtocol.HIKVISION_ISAPI,
             username = "admin", accessPassword = "pw", serialNumber = "SN-MOVE-99",
         )
-        val report = useCase(listOf(savedOld), 5005, 1, 0, 5912, false)
-        assertEquals(1, report.relocatedDevices.size)
-        assertEquals("192.168.1.33", report.relocatedDevices.first().ip)
-        assertEquals(1, fakeGw.connectAttempts) // Chỉ thử IP cũ 1 lần; định vị IP mới 100% qua SADP không thử mật khẩu!
+        val report = DiscoverDevicesUseCase(FakeLanRepo(emptyList()), fakeGw)(listOf(savedOld), 5005, 1, 0, 5912, false)
+        assertTrue(report.relocatedDevices.isEmpty())
+        assertEquals(0, fakeGw.connectAttempts)
+
+        val relocatedOut = mutableListOf<DeviceConfig>()
+        com.edusing.chamcongtvbox.domain.usecase.HikvisionSadpDiscoveryHelper.discoverAndMatch(
+            deviceGateway = fakeGw,
+            knownDevices = listOf(savedOld),
+            localSubnets = emptyList(),
+            missingHikDevices = mutableListOf(savedOld),
+            checkedIps = LinkedHashSet(),
+            foundIps = LinkedHashSet(),
+            relocatedOut = relocatedOut,
+            autoDiscoveredOut = mutableListOf(),
+            unpairedOut = mutableListOf(),
+            hikUsername = "admin",
+            hikPassword = "pw",
+            onProgress = {},
+        )
+        assertEquals(1, relocatedOut.size)
+        assertEquals("192.168.1.33", relocatedOut.first().ip)
+        assertEquals(0, fakeGw.connectAttempts)
     }
 
     private class FakeSadpGateway(

@@ -75,6 +75,69 @@ class DiscoverDevicesUseCaseTest {
         assertFalse(report.directHandshakeUsed)
     }
 
+    @Test
+    fun goldenV211_retriesSavedDevices3Times_fallsBackToUdp1400ms_andNeverRunsHikvisionScans() = runTest {
+        assertEquals(3, DiscoverDevicesUseCase.SAVED_DEVICE_VERIFY_TRIES)
+        assertEquals(2_000, DiscoverDevicesUseCase.SAVED_DEVICE_VERIFY_TIMEOUT_MS)
+        assertEquals(24, DiscoverDevicesUseCase.DIRECT_FALLBACK_CONCURRENCY)
+        assertEquals(1_400, DiscoverDevicesUseCase.DIRECT_FALLBACK_TIMEOUT_MS)
+
+        val repo = FakeLanRepo(
+            localSubnets = listOf(SubnetInfo("192.168.1.28", "192.168.1", "255.255.255.0", "192.168.1.1", "eth0")),
+            pingByPrefix = emptyMap(),
+        )
+        var savedAttempts = 0
+        var hikProbes = 0
+        val observedTimeouts = mutableListOf<Int>()
+        val gateway = object : FakeGateway(emptySet()) {
+            override suspend fun discoverHikvisionSadp(timeoutMs: Int): List<com.edusing.chamcongtvbox.domain.model.HikvisionSadpDevice> {
+                hikProbes++
+                return emptyList()
+            }
+            override suspend fun sweepHikvisionSubnet(prefix: String, excludeIps: Set<String>, localIp: String?): List<com.edusing.chamcongtvbox.domain.model.HikvisionSadpDevice> {
+                hikProbes++
+                return emptyList()
+            }
+            override suspend fun probeHikvisionHost(ip: String, port: Int): String? {
+                hikProbes++
+                return null
+            }
+            override suspend fun connect(
+                machineNo: Int, ip: String, port: Int, timeoutMs: Int, netPassword: Int, license: Int, useUdp: Boolean,
+            ): FkResult<FkConnectionInfo> {
+                synchronized(observedTimeouts) { observedTimeouts.add(timeoutMs) }
+                if (ip == "192.168.1.201") {
+                    savedAttempts++
+                    return if (savedAttempts >= 3) {
+                        FkResult.ok(FkConnectionInfo(1, ip, port, machineNo, FkFirmwareProfile.CIF11_1, "FKViaDev-TCP", 1024))
+                    } else FkResult.fail(FkErrorCode.ERR_COMM)
+                }
+                if (ip == "192.168.1.215" && useUdp) {
+                    return FkResult.ok(FkConnectionInfo(2, ip, port, machineNo, FkFirmwareProfile.CIF11_1, "FKViaDev-UDP", 1024))
+                }
+                return FkResult.fail(FkErrorCode.ERR_COMM)
+            }
+        }
+
+        val saved = listOf(DeviceConfig(ip = "192.168.1.201", port = 5005))
+        val report = DiscoverDevicesUseCase(repo, gateway)(saved, 5005, 1, 0, 5912, useUdp = false)
+        assertEquals(3, savedAttempts)
+        assertTrue("192.168.1.201" in report.foundIps)
+        assertTrue("Máy FK chặn Ping + từ chối TCP phải được tìm thấy qua fallback UDP 1400ms", "192.168.1.215" in report.foundIps)
+        assertTrue(report.directHandshakeUsed)
+        assertEquals("Tuyệt đối không được chạy bất kỳ bước quét ngầm Hikvision nào", 0, hikProbes)
+        assertTrue(2_000 in observedTimeouts)
+        assertTrue(1_400 in observedTimeouts)
+
+        val scanHosts = com.edusing.chamcongtvbox.domain.usecase.ScanLanDevicesUseCase(repo, gateway)(
+            configuredIps = emptySet(),
+            port = 5005,
+            useUdp = false,
+        )
+        assertTrue(scanHosts.any { it.ip == "192.168.1.215" && it.isFkTerminal })
+        assertEquals(0, hikProbes)
+    }
+
     private class FakeLanRepo(
         private val localSubnets: List<SubnetInfo>,
         private val extraPrefixes: List<String> = emptyList(),
@@ -104,7 +167,7 @@ class DiscoverDevicesUseCaseTest {
         override suspend fun suggestFreeIp(port: Int, excludeIps: Set<String>): IpSuggestion? = null
     }
 
-    private class FakeGateway(private val terminalIps: Set<String>) : FkDeviceGateway {
+    private open class FakeGateway(private val terminalIps: Set<String>) : FkDeviceGateway {
         private var handleSeq = 1
         override suspend fun connect(
             machineNo: Int,

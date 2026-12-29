@@ -123,7 +123,7 @@ internal class WebConsoleFullFeatureHelper(
         val ip = rawIp.substringAfter("://", rawIp).substringBefore('/').substringBefore('#').substringBefore('?').substringBefore(':').trim()
         if (ip.isBlank()) return jsonBad("Vui lòng nhập địa chỉ IP máy chấm công")
         val cfg = configRepository.getConfig()
-        val proto = DeviceProtocol.fromCode(j.optString("protocol", "HIKVISION"))
+        val proto = DeviceProtocol.fromCode(j.optString("protocol", "FK"))
         val portNum = j.optInt("port", if (proto == DeviceProtocol.HIKVISION_ISAPI) DeviceConfig.DEFAULT_HIK_PORT else cfg.defaultPort).coerceIn(1, 65535)
         val useHttps = j.optBoolean("useHttps", false) || portNum == DeviceConfig.DEFAULT_HIK_HTTPS_PORT || rawIp.startsWith("https://", true)
         val verifyFirst = j.optBoolean("verifyFirst", true)

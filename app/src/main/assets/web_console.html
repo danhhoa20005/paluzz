@@ -456,7 +456,7 @@
       <div class="id-guard-grid">
         <div class="id-guard-cell">
           <span>1. Máy quét LAN</span>
-          <b>Dò hoặc thêm IP máy Khuôn mặt Hikvision &amp; Vân tay FKAttend.</b>
+          <b>Dò hoặc thêm IP máy chấm công mạng LAN (cổng 5005).</b>
         </div>
         <div class="id-guard-cell">
           <span>2. Đồng bộ nhân sự</span>
@@ -498,17 +498,17 @@
       <div class="row sp">
         <div>
           <h3>Máy chấm công</h3>
-          <div class="sub">Máy khuôn mặt &amp; Máy vân tay trong mạng LAN</div>
+          <div class="sub">Máy chấm công mạng LAN (cổng 5005)</div>
         </div>
         <div class="row">
-          <button type="button" onclick="scanHikSadp()">Dò Khuôn mặt</button>
-          <button class="soft" type="button" onclick="toggleFullLanBox()">Dò cả LAN</button>
+          <button type="button" class="hide" hidden onclick="scanHikSadp()">Dò Khuôn mặt</button>
+          <button class="soft" type="button" onclick="toggleFullLanBox()">Dò máy LAN</button>
           <button class="ghost" type="button" onclick="postAction('/api/devices/connect-all')">Nối lại</button>
           <button class="ghost" type="button" onclick="toggleManualAdd()">+ Thêm</button>
         </div>
       </div>
 
-      <div id="sadpBox" class="drawer hide"></div>
+      <div id="sadpBox" class="drawer hide" hidden></div>
 
       <div id="fullLanBox" class="drawer hide">
         <div class="row">
@@ -528,21 +528,20 @@
         </div>
         <div id="freeIpBanner" class="sub hide" style="margin-bottom:8px;color:var(--pri-tx)"></div>
         <div class="row">
-          <select id="addProto" onchange="onProtoChange()" style="width:205px">
-            <option value="HIKVISION">Máy khuôn mặt (Hikvision)</option>
-            <option value="FK">Máy vân tay (FK 5005)</option>
+          <select id="addProto" class="hide" hidden onchange="onProtoChange()" style="width:205px">
+            <option value="FK" selected>Máy chấm công (FK 5005)</option>
           </select>
-          <input id="addIp" placeholder="Địa chỉ IP (VD: 192.168.1.8)" style="flex:2;min-width:165px" />
-          <input id="addPort" type="number" value="80" placeholder="Cổng" style="width:88px" />
-          <input id="addName" placeholder="Tên gọi (VD: Cổng chính)" style="flex:1;min-width:140px" />
+          <input id="addIp" placeholder="Địa chỉ IP máy chấm công (VD: 192.168.1.201)" style="flex:2;min-width:180px" />
+          <input id="addPort" type="number" value="5005" placeholder="Cổng 5005" style="width:96px" />
+          <input id="addName" placeholder="Tên gọi (tuỳ chọn — VD: Cổng chính)" style="flex:1;min-width:150px" />
         </div>
-        <div id="hikCredRow" class="row" style="margin-top:8px">
+        <div id="hikCredRow" class="row hide" hidden style="margin-top:8px">
           <input id="addHikUser" value="admin" placeholder="Tài khoản (admin)" style="width:145px" />
-          <input id="addHikPass" type="password" placeholder="Mật khẩu máy Hikvision (nhập 1 lần tự nhớ)" style="flex:1;min-width:180px" />
+          <input id="addHikPass" type="password" placeholder="Mật khẩu máy" style="flex:1;min-width:180px" />
           <button class="ghost" type="button" onclick="togglePwVis('addHikPass',this)">Hiện</button>
-          <label class="row sub"><input id="addUseHttps" type="checkbox" onchange="if(this.checked)document.getElementById('addPort').value='443';else if(document.getElementById('addPort').value==='443')document.getElementById('addPort').value='80';" /> HTTPS (443)</label>
+          <label class="row sub"><input id="addUseHttps" type="checkbox" /> HTTPS (443)</label>
         </div>
-        <div id="fkCredRow" class="row hide" style="margin-top:8px">
+        <div id="fkCredRow" class="row" style="margin-top:8px">
           <label class="field" style="width:110px"><span>Số máy (1)</span><input id="addFkMach" type="number" value="1" min="1" max="255" /></label>
           <label class="field" style="width:120px"><span>Mật khẩu FK (0)</span><input id="addFkPass" type="number" value="0" min="0" /></label>
           <label class="row sub" style="margin-top:18px"><input id="addFkUdp" type="checkbox" /> Chế độ UDP</label>
@@ -555,8 +554,8 @@
 
       <div id="devList" class="list-box" style="margin-top:12px"></div>
 
-      <!-- Khối điều khiển chuyên sâu máy Khuôn mặt: mặc định thu gọn để giữ giao diện siêu sạch -->
-      <div id="hikCard" class="divider hide">
+      <!-- Khối điều khiển Hikvision đã ẩn hoàn toàn -->
+      <div id="hikCard" class="divider hide" hidden>
         <details id="hikAdvFold">
           <summary>Công cụ nâng cao máy Khuôn mặt (Mở cửa, Đồng bộ bù, Camera, Webhook, Khởi động lại máy)</summary>
           <div style="margin-top:12px">
@@ -709,12 +708,12 @@
         <div class="row sp">
           <div class="sub" id="userCountLine">Chọn máy online rồi bấm Đọc từ máy để kiểm tra, nạp ảnh mặt hoặc xoá</div>
           <div class="row">
-            <button class="ghost" type="button" id="btnToggleQuickEnroll" onclick="document.getElementById('quickEnrollBox').classList.toggle('hide')">Tạo mới &amp; Nạp mặt</button>
+            <button class="ghost hide" hidden type="button" id="btnToggleQuickEnroll" onclick="document.getElementById('quickEnrollBox').classList.toggle('hide')">Tạo mới &amp; Nạp mặt</button>
             <button class="err hide" type="button" id="btnBulkDelUsers" onclick="bulkDeleteSelectedUsers()">Xoá đã chọn (0)</button>
           </div>
         </div>
 
-        <div id="quickEnrollBox" class="drawer hide">
+        <div id="quickEnrollBox" class="drawer hide" hidden>
           <b style="font-size:13px;color:var(--pri-tx);display:block;margin-bottom:8px">Tạo nhanh người dùng + ảnh khuôn mặt trên máy Hikvision đang chọn</b>
           <div class="row">
             <input id="qeNo" placeholder="Mã nhân sự / thẻ *" style="width:145px" />
@@ -729,7 +728,7 @@
           <select id="userDevSel" style="flex:1;min-width:185px"></select>
           <button type="button" onclick="loadDeviceUsers()">Đọc từ máy</button>
           <input id="userSearch" placeholder="Tìm mã hoặc họ tên..." oninput="renderUsers()" style="flex:1;min-width:155px" />
-          <label class="row sub"><input id="onlyNoFace" type="checkbox" onchange="renderUsers()" /> Thiếu ảnh mặt</label>
+          <label class="row sub hide" hidden><input id="onlyNoFace" type="checkbox" onchange="renderUsers()" /> Thiếu ảnh mặt</label>
           <button class="ghost" type="button" onclick="toggleSelectAllVisibleUsers()">Chọn tất cả</button>
         </div>
         <input id="faceUploadInput" type="file" accept="image/*" capture="user" class="hide" onchange="onFaceFilePicked(event)" />
@@ -1445,78 +1444,60 @@ async function scanHikSadp(){
 
 async function runFullLanScan(){
   const resBox=document.getElementById('fullLanResult'), prefix=document.getElementById('lanScanPrefix').value.trim();
-  resBox.innerHTML='<div class="sub">Đang dò toàn mạng LAN (Hikvision + FK cổng 5005)...</div>';
+  resBox.innerHTML='<div class="sub">Đang dò máy chấm công trong mạng LAN (cổng 5005)...</div>';
   try{
     const r=await api('/api/lan/scan','POST',{prefix});
     if(!r.ok){resBox.innerHTML='<div class="sub" style="color:var(--danger)">'+esc(r.error||'Quét thất bại')+'</div>';return;}
     const terms=r.terminals||[], others=r.otherHosts||[];
     let html=`<div class="sub" style="font-weight:600;color:var(--pri-tx);margin-bottom:6px">Dải ${esc(r.subnetPrefix||'hiện tại')}.x — ${terms.length} máy chấm công:</div>`;
     html += terms.length ? terms.map(d=>
-      `<div class="item-row"><div><b>${esc(d.model)}</b> <span class="pill">${esc(d.protocol)}</span> <span class="sub num">${esc(d.ip)}:${d.port}</span></div>
-      <div class="row">${d.alreadyAdded?'<span class="pill soft">Đã lưu</span>':`<button type="button" onclick="quickAcceptHost('${esc(d.ip)}',${d.port},'${esc(d.protocol)}','${esc(d.model)}')">Nhận máy</button><button class="ghost" type="button" onclick="fillManualHost('${esc(d.ip)}',${d.port},'${esc(d.protocol)}','${esc(d.model)}')">Sửa thông số</button>`}</div></div>`
+      `<div class="item-row"><div><b>${esc(d.model)}</b> <span class="pill">FK ${esc(d.port||5005)}</span> <span class="sub num">${esc(d.ip)}:${d.port||5005}</span></div>
+      <div class="row">${d.alreadyAdded?'<span class="pill soft">Đã lưu</span>':`<button type="button" onclick="quickAcceptHost('${esc(d.ip)}',${d.port||5005},'FK','${esc(d.model)}')">Nhận máy</button><button class="ghost" type="button" onclick="fillManualHost('${esc(d.ip)}',${d.port||5005},'FK','${esc(d.model)}')">Sửa thông số</button>`}</div></div>`
     ).join('') : '<div class="sub">Chưa thấy máy chấm công mới trong dải này.</div>';
     if(others.length){
       html += `<details style="margin-top:8px"><summary>Xem thêm ${others.length} địa chỉ IP đang online khác</summary>` +
-        others.map(o=>`<div class="item-row"><span class="sub num"><b>${esc(o.ip)}</b> • ${esc(o.note||'Thiết bị mạng')}</span><button class="ghost" type="button" onclick="fillManualHost('${esc(o.ip)}',80,'HIKVISION','')">Chọn IP</button></div>`).join('') + `</details>`;
+        others.map(o=>`<div class="item-row"><span class="sub num"><b>${esc(o.ip)}</b> • ${esc(o.note||'Thiết bị mạng')}</span><button class="ghost" type="button" onclick="fillManualHost('${esc(o.ip)}',5005,'FK','')">Chọn IP</button></div>`).join('') + `</details>`;
     }
     resBox.innerHTML=html;
   }catch(e){resBox.innerHTML='<div class="sub" style="color:var(--danger)">'+esc(e.message)+'</div>';}
 }
 
 async function quickAcceptHost(ip, port, protocol, model){
-  if(protocol==='HIKVISION' && !(lastStatus && lastStatus.hasSavedHikAuth)){
-    fillManualHost(ip, port, protocol, model);
-    toast('Nhập mật khẩu máy Hikvision rồi bấm Kết nối & Lưu');
-    return;
-  }
-  const username=(lastStatus && lastStatus.savedHikUser) || 'admin';
   toast('Đang kết nối '+(model||ip)+'...');
-  const r=await postAction('/api/devices/save',{protocol,ip,port:port||(protocol==='HIKVISION'?80:5005),name:model,username,accessPassword:'',useHttps:(port===443),verifyFirst:true});
+  const r=await postAction('/api/devices/save',{protocol:'FK',ip,port:port||5005,name:model||'',verifyFirst:true});
   if(r && r.ok) document.getElementById('sadpBox').classList.add('hide');
 }
 
 function fillManualHost(ip, port, protocol, model){
   document.getElementById('manualAddBox').classList.remove('hide');
-  document.getElementById('addProto').value = protocol==='FK' ? 'FK' : 'HIKVISION';
+  document.getElementById('addProto').value = 'FK';
   onProtoChange();
   document.getElementById('addIp').value=ip;
-  document.getElementById('addPort').value=String(port||(protocol==='FK'?5005:80));
-  document.getElementById('addUseHttps').checked = (port===443);
+  document.getElementById('addPort').value=String((port && port!==80 && port!==443)?port:5005);
   if(model) document.getElementById('addName').value=model;
-  if(protocol!=='FK') document.getElementById('addHikPass').focus();
 }
 
 function onProtoChange(){
-  const isHik = document.getElementById('addProto').value === 'HIKVISION';
-  document.getElementById('addPort').value = isHik ? (document.getElementById('addUseHttps').checked?'443':'80') : '5005';
-  document.getElementById('hikCredRow').classList.toggle('hide', !isHik);
-  document.getElementById('fkCredRow').classList.toggle('hide', isHik);
+  document.getElementById('addPort').value = '5005';
+  document.getElementById('hikCredRow').classList.add('hide');
+  document.getElementById('fkCredRow').classList.remove('hide');
 }
 
 async function addDevice(verifyFirst){
-  const protocol=document.getElementById('addProto').value;
+  const protocol='FK';
   const rawIp=document.getElementById('addIp').value.trim(), name=document.getElementById('addName').value.trim();
   const ip=rawIp.replace(/^https?:\/\//i,'').split(/[\/#?:]/)[0].trim();
-  const port=parseInt(document.getElementById('addPort').value||(protocol==='HIKVISION'?'80':'5005'),10);
+  const port=parseInt(document.getElementById('addPort').value||'5005',10)||5005;
   if(!ip){toast('Vui lòng nhập địa chỉ IP máy chấm công');return;}
   const payload={
     protocol, ip, port, name, verifyFirst:!!verifyFirst,
-    useHttps: document.getElementById('addUseHttps').checked || port===443 || /^https:\/\//i.test(rawIp),
+    useHttps: false,
     machineNo: parseInt(document.getElementById('addFkMach').value||'1',10),
     commPassword: parseInt(document.getElementById('addFkPass').value||'0',10),
     useUdp: document.getElementById('addFkUdp').checked
   };
-  if(protocol==='HIKVISION'){
-    payload.username=(document.getElementById('addHikUser').value||(lastStatus&&lastStatus.savedHikUser)||'admin').trim();
-    payload.accessPassword=document.getElementById('addHikPass').value;
-    if(verifyFirst && !payload.accessPassword && !(lastStatus&&lastStatus.hasSavedHikAuth)){
-      toast('Nhập mật khẩu máy Hikvision (chỉ cần nhập 1 lần)');
-      document.getElementById('addHikPass').focus();
-      return;
-    }
-  }
   const r=await postAction('/api/devices/save', payload);
-  if(r && r.ok){document.getElementById('addIp').value='';document.getElementById('addName').value='';document.getElementById('addHikPass').value='';}
+  if(r && r.ok){document.getElementById('addIp').value='';document.getElementById('addName').value='';}
 }
 
 /* === SỬA MÁY CHẤM CÔNG === */
@@ -2675,27 +2656,20 @@ function applyStatusSnapshot(s){
     }
 
     document.getElementById('devList').innerHTML = devs.length ? devs.map((d, idx) =>
-      `<div class="item-row"><div><span class="id-pill" style="margin-right:6px">${esc(sidRaw ? (sidRaw+'-'+(idx+1)) : ('#'+(idx+1)))}</span><b>${esc(d.name)}</b> <span class="pill soft" style="margin-left:4px">${d.protocol==='HIKVISION'?'Khuôn mặt':'Vân tay'}</span>${showTech ? ` <span class="sub num">${esc(d.ip)}:${d.port}</span>` : ''}
+      `<div class="item-row"><div><span class="id-pill" style="margin-right:6px">${esc(sidRaw ? (sidRaw+'-'+(idx+1)) : ('#'+(idx+1)))}</span><b>${esc(d.name)}</b> <span class="pill soft" style="margin-left:4px">FK ${esc(d.port||5005)}</span>${showTech ? ` <span class="sub num">${esc(d.ip)}:${d.port}</span>` : ''}
       <span class="pill ${d.connected?'':'soft'}" style="margin-left:6px">${esc(d.statusText)}</span></div>
-      <div class="row">${d.protocol==='HIKVISION'&&d.connected?`<button class="soft" type="button" onclick="postAction('/api/hikvision/door',{key:'${esc(d.key)}',cmd:'open'})">Mở cửa</button>`:''}
+      <div class="row">
       <button class="ghost" type="button" onclick="openEditDeviceModal('${esc(d.key)}')">Sửa</button>
       <button class="ghost" type="button" onclick="postAction('/api/devices/reconnect',{key:'${esc(d.key)}'})">Nối lại</button>
       <button class="err" type="button" onclick="removeTerminalDevice('${esc(d.key)}','${esc(d.name)}')">Xoá</button></div></div>`
-    ).join('') : '<div class="sub" style="padding:10px 2px">Chưa có máy — bấm "Dò Khuôn mặt", "Dò cả LAN" hoặc "+ Thêm".</div>';
+    ).join('') : '<div class="sub" style="padding:10px 2px">Chưa có máy chấm công — bấm "Dò máy LAN" hoặc "+ Thêm".</div>';
 
     const devsWithCode = devs.map((d, idx) => ({
       ...d,
       subCode: sidRaw ? (sidRaw + '-' + (idx + 1)) : ('#' + (idx + 1))
     }));
-    const hikDevs=devsWithCode.filter(d=>d.protocol==='HIKVISION');
-    document.getElementById('hikCard').classList.toggle('hide', hikDevs.length===0);
-    document.getElementById('btnToggleQuickEnroll').classList.toggle('hide', hikDevs.length===0);
-    if(hikDevs.length){
-      const hSel=document.getElementById('hikDevSel'), hPrev=hSel.value;
-      hSel.innerHTML=hikDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.subCode)} · ${esc(d.name)} (${esc(d.ip)})</option>`).join('');
-      if(hikDevs.some(d=>d.key===hPrev)) hSel.value=hPrev;
-      if(hikHealthLoadedKey!==hSel.value) loadHikHealth();
-    }
+    document.getElementById('hikCard').classList.add('hide');
+    document.getElementById('btnToggleQuickEnroll').classList.add('hide');
     const sel=document.getElementById('userDevSel'), prev=sel.value, onlineDevs=devsWithCode.filter(d=>d.connected);
     sel.innerHTML=onlineDevs.map(d=>`<option value="${esc(d.key)}">${esc(d.subCode)} · ${esc(d.name)} (${esc(d.ip)})</option>`).join('')||'<option value="">Chưa có máy online</option>';
     if(onlineDevs.some(d=>d.key===prev)) sel.value=prev;

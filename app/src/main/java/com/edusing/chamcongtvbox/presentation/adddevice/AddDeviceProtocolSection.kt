@@ -39,63 +39,16 @@ import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
 
-/** Hai thẻ lớn chọn nhanh dòng máy chấm công (Hikvision / FK) — rõ ràng, chạm 1 lần. */
+/** Bộ chọn giao thức đã ẩn Hikvision theo chuẩn vận hành máy chấm công FK cổng 5005. */
 @Composable
 internal fun ProtocolPickerCards(
-    selected: DeviceProtocol,
-    onSelect: (DeviceProtocol) -> Unit,
+    @Suppress("UNUSED_PARAMETER") selected: DeviceProtocol,
+    @Suppress("UNUSED_PARAMETER") onSelect: (DeviceProtocol) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
-        ProtocolOptionCard(
-            title = "Hikvision",
-            subtitle = "Mặt / Thẻ • Cổng 80",
-            selected = selected == DeviceProtocol.HIKVISION_ISAPI,
-            onClick = { onSelect(DeviceProtocol.HIKVISION_ISAPI) },
-            modifier = Modifier.weight(1f),
-        )
-        ProtocolOptionCard(
-            title = "Máy FK",
-            subtitle = "Chuẩn LAN • Cổng 5005",
-            selected = selected == DeviceProtocol.FK,
-            onClick = { onSelect(DeviceProtocol.FK) },
-            modifier = Modifier.weight(1f),
-        )
-    }
+    // Ẩn hoàn toàn bộ chọn giao thức Hikvision — mặc định 100% FK cổng 5005.
 }
 
-@Composable
-private fun ProtocolOptionCard(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        modifier = modifier
-            .defaultMinSize(minHeight = 56.dp)
-            .clip(TammiRadii.inputShape)
-            .background(if (selected) AppColors.PrimarySoft else AppColors.SurfaceSubtle)
-            .border(if (selected) 1.6.dp else 1.dp, if (selected) AppColors.PrimaryText else AppColors.Border, TammiRadii.inputShape)
-            .onFocusChanged { focused = it.isFocused }
-            .tvFocusRing(focused, 16)
-            .semantics { role = Role.Tab; this.selected = selected }
-            .clickable(onClick = onClick)
-            .padding(horizontal = TammiSpacing.md, vertical = TammiSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(TammiSpacing.xs),
-    ) {
-        Text(
-            text = title,
-            fontWeight = FontWeight.Black,
-            fontSize = 14.5.sp,
-            color = if (selected) AppColors.PrimaryText else AppColors.Text,
-        )
-        Text(subtitle, fontSize = 12.sp, color = AppColors.TextSecondary)
-    }
-}
-
-/** Khu vực tuỳ chọn kỹ thuật nâng cao (mặc định thu gọn để giữ biểu mẫu siêu đơn giản cho người dùng phổ thông). */
+/** Khu vực tuỳ chọn kỹ thuật nâng cao của máy chấm công FK cổng 5005. */
 @Composable
 internal fun AddDeviceAdvancedSection(
     state: AddDeviceUiState,
@@ -112,56 +65,27 @@ internal fun AddDeviceAdvancedSection(
             .padding(TammiSpacing.md),
         verticalArrangement = Arrangement.spacedBy(TammiSpacing.md),
     ) {
-        if (state.protocol == DeviceProtocol.HIKVISION_ISAPI) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.md)) {
-                OutlinedTextField(
-                    value = state.hikUsername,
-                    onValueChange = viewModel::onHikUsernameChange,
-                    label = { Text("Tài khoản (admin)") },
-                    singleLine = true,
-                    shape = TammiRadii.inputShape,
-                    colors = fieldColors,
-                    modifier = Modifier.weight(1.2f),
-                )
-                OutlinedTextField(
-                    value = state.port,
-                    onValueChange = viewModel::onPortChange,
-                    label = { Text("Cổng") },
-                    singleLine = true,
-                    shape = TammiRadii.inputShape,
-                    colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(0.8f),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                Text("Kênh:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AppColors.Text)
-                LiquidGlassChip("HTTP (80)", selected = !state.useHttps, onClick = { viewModel.onUseHttpsChange(false) })
-                LiquidGlassChip("HTTPS (443)", selected = state.useHttps, onClick = { viewModel.onUseHttpsChange(true) })
-            }
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                OutlinedTextField(
-                    value = state.port, onValueChange = viewModel::onPortChange, label = { Text("Cổng") },
-                    singleLine = true, shape = TammiRadii.inputShape, colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = state.machineNo, onValueChange = viewModel::onMachineNoChange, label = { Text("Số máy") },
-                    singleLine = true, shape = TammiRadii.inputShape, colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.9f),
-                )
-                OutlinedTextField(
-                    value = state.commPassword, onValueChange = viewModel::onCommPasswordChange, label = { Text("MK (0)") },
-                    singleLine = true, shape = TammiRadii.inputShape, colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.9f),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
-                Text("Truyền:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AppColors.Text)
-                LiquidGlassChip("TCP (Chuẩn)", selected = !state.useUdp, onClick = { viewModel.onUseUdpChange(false) })
-                LiquidGlassChip("UDP", selected = state.useUdp, onClick = { viewModel.onUseUdpChange(true) })
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
+            OutlinedTextField(
+                value = state.port, onValueChange = viewModel::onPortChange, label = { Text("Cổng") },
+                singleLine = true, shape = TammiRadii.inputShape, colors = fieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = state.machineNo, onValueChange = viewModel::onMachineNoChange, label = { Text("Số máy") },
+                singleLine = true, shape = TammiRadii.inputShape, colors = fieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.9f),
+            )
+            OutlinedTextField(
+                value = state.commPassword, onValueChange = viewModel::onCommPasswordChange, label = { Text("MK (0)") },
+                singleLine = true, shape = TammiRadii.inputShape, colors = fieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.9f),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TammiSpacing.sm)) {
+            Text("Truyền:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AppColors.Text)
+            LiquidGlassChip("TCP (Chuẩn)", selected = !state.useUdp, onClick = { viewModel.onUseUdpChange(false) })
+            LiquidGlassChip("UDP", selected = state.useUdp, onClick = { viewModel.onUseUdpChange(true) })
         }
 
         state.ipSuggestion?.let { sug ->

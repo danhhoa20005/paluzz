@@ -1,7 +1,7 @@
 {
-  "versionCode": 30505,
-  "versionName": "3.5.5",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.5/ChamCong_DiemDanh_v3.5.5.apk",
-  "sha256": "89aabfa9d8a0fc1403c41d457e1083fa6466f1e94e7cf1582e8eaca5e16fa705",
-  "notes": "PM Chấm công v3.5.5 (Tối ưu Android 15 TV Box HL2.0 Z3): Gỡ bỏ yêu cầu Tối ưu hóa Pin không tồn tại trên Android TV Box (khóa an toàn khởi động lại chỉ cần 2 điều kiện thực tế: Trợ năng + Màn hình chính, hỗ trợ nhận diện App cùng hệ thống CMIS trên cùng Box) và đồng bộ giao diện Web Tổng CMIS v6.0.9."
+  "versionCode": 30506,
+  "versionName": "3.5.6",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.6/ChamCong_DiemDanh_v3.5.6.apk",
+  "sha256": "c1c5e642d2665a7e1c039f4569ea9094c8a0f72ef9f4210af8da76adf89c19f6",
+  "notes": "PM Chấm công v3.5.6: Khôi phục thuật toán quét LAN & bắt tay máy chấm công FK cổng 5005 chuẩn xác 100% của v2.11.0 / v1.6.0 (xóa bỏ gõ TCP thô cổng 5005 trong IcmpPinger chống treo MCU ECONNREFUSED, chờ 600ms sau disconnectAll, thử 3 lần x 2000ms cho máy đã lưu, dò trực tiếp 1400ms x 24 luồng kèm fallback UDP, gỡ trần cắt ngang 10s lên 45s) và ẩn hoàn toàn Hikvision trên mọi giao diện."
 }

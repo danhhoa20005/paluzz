@@ -44,7 +44,7 @@ import com.edusing.chamcongtvbox.presentation.theme.AppColors
 import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 
-/** Biểu mẫu nhập IP thủ công siêu gọn (chỉ 2–3 ô chính; mọi thông số kỹ thuật ẩn trong Tuỳ chọn nâng cao). */
+/** Biểu mẫu nhập IP máy chấm công FK siêu gọn (mặc định sẵn cổng 5005, ẩn hoàn toàn Hikvision). */
 @Composable
 internal fun AddDeviceFormPane(
     state: AddDeviceUiState,
@@ -52,7 +52,6 @@ internal fun AddDeviceFormPane(
     modifier: Modifier = Modifier,
 ) {
     val fieldColors = tammiFieldColors()
-    var showPassword by remember { mutableStateOf(false) }
 
     TammiGlassPanel(modifier = modifier, padding = PaddingValues(TammiSpacing.lg)) {
         Column(
@@ -61,51 +60,23 @@ internal fun AddDeviceFormPane(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(AppColors.OrbCobalt))
-                Text("Nhập IP thủ công", fontWeight = FontWeight.Black, fontSize = 15.5.sp, color = AppColors.Text)
+                Text("Nhập IP máy chấm công (Cổng ${state.port})", fontWeight = FontWeight.Black, fontSize = 15.5.sp, color = AppColors.Text)
             }
 
             if (!state.errorMessage.isNullOrBlank()) TammiErrorStateCard(message = state.errorMessage.orEmpty())
             if (!state.infoMessage.isNullOrBlank()) TammiOfflineBanner(message = state.infoMessage.orEmpty())
 
-            ProtocolPickerCards(selected = state.protocol, onSelect = viewModel::onProtocolChange)
-
             OutlinedTextField(
                 value = state.ip,
                 onValueChange = viewModel::onIpChange,
-                label = { Text("Địa chỉ IP hoặc dán link web *") },
-                placeholder = { Text("192.168.1.8") },
+                label = { Text("Địa chỉ IP máy chấm công *") },
+                placeholder = { Text("192.168.1.201") },
                 singleLine = true,
                 shape = TammiRadii.inputShape,
                 colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
-
-            if (state.protocol == DeviceProtocol.HIKVISION_ISAPI) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = state.hikPassword,
-                        onValueChange = viewModel::onHikPasswordChange,
-                        label = { Text("Mật khẩu thiết bị Hikvision *") },
-                        singleLine = true,
-                        shape = TammiRadii.inputShape,
-                        colors = fieldColors,
-                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        modifier = Modifier.weight(1f),
-                    )
-                    TammiOutlinedButton(
-                        text = if (showPassword) "Ẩn" else "Hiện",
-                        compact = true,
-                        onClick = { showPassword = !showPassword },
-                    )
-                }
-                if (state.hasSavedHikPassword && state.hikPassword.isNotBlank()) {
-                    Text(
-                        text = "Đã tự điền tài khoản Hikvision lưu sẵn (${state.hikUsername})",
-                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.GreenText,
-                    )
-                }
-            }
 
             OutlinedTextField(
                 value = state.name,

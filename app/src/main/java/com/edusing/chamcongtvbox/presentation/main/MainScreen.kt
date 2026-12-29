@@ -93,15 +93,12 @@ fun MainScreen(
                             modifier = Modifier.weight(0.95f).fillMaxHeight().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(ui.cardSpacing),
                         ) {
-                            UnpairedHikvisionCard(state.unpairedHikvisionDevices, state.isPairingHikvision, state.pairHikvisionError, viewModel::pairDiscoveredHikvision)
                             DevicesPane(
                                 devices = state.devices, isRunning = false, isBusy = state.isBusy, isDiscovering = state.isDiscovering,
                                 showQuickToolbar = true, isTv = ui.isTvDevice,
                                 onDiscover = viewModel::onDiscoverDevicesClicked, onAddDevice = onOpenAddDevice,
                                 onReconnectAll = viewModel::onConnectAllClicked, onRename = viewModel::requestRenameDevice,
                                 onReconnect = { viewModel.onReconnectDevice(it.key) }, onDelete = viewModel::requestDeleteDevice,
-                                onOpenDoor = viewModel::onOpenHikvisionDoor, onBackfillToday = viewModel::onBackfillHikvisionToday,
-                                onOpenHikControl = onOpenHikControl,
                             )
                         }
                     }
@@ -153,7 +150,6 @@ fun MainScreen(
                     onStep2Sync = onOpenPushMembers,
                     onStep3Start = viewModel::onStartOrStopClicked,
                 )
-                UnpairedHikvisionCard(state.unpairedHikvisionDevices, state.isPairingHikvision, state.pairHikvisionError, viewModel::pairDiscoveredHikvision)
                 DevicesPane(
                     devices = state.devices,
                     isRunning = false,
@@ -166,9 +162,6 @@ fun MainScreen(
                     onRename = viewModel::requestRenameDevice,
                     onReconnect = { viewModel.onReconnectDevice(it.key) },
                     onDelete = viewModel::requestDeleteDevice,
-                    onOpenDoor = viewModel::onOpenHikvisionDoor,
-                    onBackfillToday = viewModel::onBackfillHikvisionToday,
-                    onOpenHikControl = onOpenHikControl,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 LiveActivityPane(

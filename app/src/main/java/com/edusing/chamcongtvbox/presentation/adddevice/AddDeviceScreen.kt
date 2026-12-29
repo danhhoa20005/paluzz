@@ -114,18 +114,4 @@ fun AddDeviceScreen(
             }
         }
     }
-
-    state.quickAcceptHost?.let { target ->
-        QuickAcceptDeviceDialog(
-            host = target,
-            username = state.quickAcceptUsername,
-            password = state.quickAcceptPassword,
-            error = state.quickAcceptError,
-            isSaving = state.isSaving,
-            onUsernameChange = viewModel::onQuickAcceptUsernameChange,
-            onPasswordChange = viewModel::onQuickAcceptPasswordChange,
-            onConfirm = viewModel::confirmQuickAcceptDialog,
-            onDismiss = viewModel::dismissQuickAcceptDialog,
-        )
-    }
 }

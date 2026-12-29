@@ -131,7 +131,7 @@ internal fun DevicesPane(
                     subtitle = if (isDiscovering) {
                         "Đợi vài giây hoặc bấm + Thêm để nhập IP máy."
                     } else {
-                        "Tự dò máy Khuôn mặt & Vân tay trong mạng LAN."
+                        "Tự dò máy chấm công cổng 5005 trong mạng LAN."
                     },
                     actionLabel = if (isDiscovering) "Dừng dò" else "Dò máy",
                     onAction = if (isDiscovering) onDiscover else (onAddDevice ?: onDiscover),
@@ -140,14 +140,10 @@ internal fun DevicesPane(
         } else {
             val boxShortId by com.edusing.chamcongtvbox.data.local.HardwareBoxIdentity.assignedShortIdFlow.collectAsState()
             devices.forEachIndexed { idx, item ->
-                val isHikOnline = item.config.isHikvision && item.isConnected
                 val subCode = if (boxShortId.isNotBlank()) "$boxShortId-${idx + 1}" else "#${idx + 1}"
                 TerminalCard(
                     item = item, subCode = subCode, showTechDetails = showTechDetails, isRunning = isRunning, isBusy = isBusy, isTv = isTv,
                     onRename = { onRename(item.config) }, onReconnect = { onReconnect(item.config) }, onDelete = { onDelete(item.config) },
-                    onOpenDoor = if (isHikOnline && onOpenDoor != null) ({ onOpenDoor(item.config) }) else null,
-                    onBackfillToday = if (isHikOnline && onBackfillToday != null) ({ onBackfillToday(item.config) }) else null,
-                    onOpenHikControl = if (isHikOnline && onOpenHikControl != null) ({ onOpenHikControl(item.config) }) else null,
                 )
             }
         }
@@ -209,8 +205,8 @@ private fun TerminalCard(
                     }
                     Text(item.config.displayName, fontSize = if (isTv) 16.sp else 15.sp, fontWeight = FontWeight.Bold, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                val hwKind = if (item.config.isHikvision) "Khuôn mặt" else "Vân tay"
-                val subText = if (showTechDetails) "$hwKind • ${item.config.ip}:${item.config.port}" else hwKind
+                val hwKind = "Máy chấm công"
+                val subText = if (showTechDetails) "$hwKind • ${item.config.ip}:${item.config.port}" else "${item.config.ip}:${item.config.port}"
                 Text(subText, fontFamily = FontFamily.Monospace, fontSize = if (isTv) 13.sp else 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(TammiSpacing.sm))
@@ -258,7 +254,7 @@ internal fun TvLiveStatusPane(state: MainUiState, modifier: Modifier = Modifier)
             state.devices.forEachIndexed { idx, dev ->
                 if (idx > 0) HorizontalDivider(color = AppColors.Border.copy(alpha = 0.42f))
                 val dot = if (dev.isConnected) AppColors.GreenBright else AppColors.Red
-                val hwKind = if (dev.config.isHikvision) "Khuôn mặt" else "Vân tay"
+                val hwKind = "${dev.config.ip}:${dev.config.port}"
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = TammiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dot))
                     Spacer(Modifier.width(TammiSpacing.md))

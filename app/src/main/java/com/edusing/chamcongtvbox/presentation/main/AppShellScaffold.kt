@@ -106,7 +106,7 @@ fun AppShellScaffold(
 
     val tabBody: @Composable () -> Unit = {
         when (selectedTab) {
-            0 -> MainScreen(mainVm, onOpenAddDevice, { selectedTab = 1 }, { selectedTab = 2 }, { isKioskMode = true }, onLoggedOut, onOpenHikControl = { hikControlTarget = it })
+            0 -> MainScreen(mainVm, onOpenAddDevice, { selectedTab = 1 }, { selectedTab = 2 }, { isKioskMode = true }, onLoggedOut, onOpenHikControl = null)
             1 -> GuardedDeviceTab(mainState.isRunning, mainState.connectedCount, "Đẩy danh sách ${memberTabLabel.lowercase()}", { selectedTab = 0 }) {
                 val pushVm: PushMembersViewModel = viewModel(key = "shell_push_${mainState.activeMode.code}", factory = factory)
                 LaunchedEffect(mainState.connectedCount, mainState.activeMode) { pushVm.refreshTargetsAndLoad() }
@@ -194,9 +194,9 @@ fun AppShellScaffold(
         )
     }
 
-    hikControlTarget?.let { target ->
-        val others = mainState.devices.filter { it.isConnected && it.config.isHikvision && it.config.key != target.key }.map { it.config }
-        HikvisionControlDialog(device = target, otherOnlineHikDevices = others, container = container, onDismiss = { hikControlTarget = null })
+    // HikvisionControlDialog đã ẩn hoàn toàn trên giao diện TV Box
+    if (hikControlTarget != null) {
+        hikControlTarget = null
     }
 }
 

@@ -33,7 +33,7 @@ class AddDeviceViewModel(
     private val configRepository: ConfigRepository,
     private val scanLanDevicesUseCase: ScanLanDevicesUseCase,
     private val suggestFreeIpUseCase: SuggestFreeIpUseCase,
-    private val attendanceEngine: AttendanceEngine,
+    private val attendanceEngine: AttendanceEngine? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(buildInitialState())
@@ -52,17 +52,15 @@ class AddDeviceViewModel(
 
     private fun buildInitialState(): AddDeviceUiState {
         val cfg = configRepository.getConfig()
-        val hasHik = cfg.resolvedHikPassword.isNotBlank() || cfg.devices.any { it.isHikvision }
-        val defaultProto = if (hasHik || cfg.devices.isEmpty()) DeviceProtocol.HIKVISION_ISAPI else DeviceProtocol.FK
         return AddDeviceUiState(
-            protocol = defaultProto,
-            port = if (defaultProto == DeviceProtocol.HIKVISION_ISAPI) DeviceConfig.DEFAULT_HIK_PORT.toString() else cfg.defaultPort.toString(),
+            protocol = DeviceProtocol.FK,
+            port = cfg.defaultPort.toString(),
             machineNo = cfg.defaultMachineNo.toString(),
             commPassword = cfg.defaultPassword.toString(),
             useUdp = cfg.udpMode,
             hikUsername = cfg.resolvedHikUsername,
             hikPassword = cfg.resolvedHikPassword,
-            hasSavedHikPassword = cfg.resolvedHikPassword.isNotBlank(),
+            hasSavedHikPassword = false,
         )
     }
 
@@ -98,21 +96,37 @@ class AddDeviceViewModel(
     fun toggleAdvanced() = _uiState.update { it.copy(showAdvanced = !it.showAdvanced) }
     fun toggleOtherHosts() = _uiState.update { it.copy(showOtherHosts = !it.showOtherHosts) }
 
-    fun onProtocolChange(protocol: DeviceProtocol) {
-        val defaultPort = if (protocol == DeviceProtocol.HIKVISION_ISAPI) {
-            if (_uiState.value.useHttps) DeviceConfig.DEFAULT_HIK_HTTPS_PORT else DeviceConfig.DEFAULT_HIK_PORT
-        } else configRepository.getConfig().defaultPort
-        _uiState.update { it.copy(protocol = protocol, port = defaultPort.toString(), errorMessage = null, infoMessage = null) }
+    fun onProtocolChange(@Suppress("UNUSED_PARAMETER") protocol: DeviceProtocol) {
+        val defaultPort = configRepository.getConfig().defaultPort
+        _uiState.update { it.copy(protocol = DeviceProtocol.FK, port = defaultPort.toString(), errorMessage = null, infoMessage = null) }
     }
 
     fun onNameChange(value: String) = _uiState.update { it.copy(name = value, errorMessage = null) }
     fun onIpChange(value: String) {
         val parsed = AddDeviceFormValidator.parsePastedUrl(value)
         if (parsed != null) {
+            val hasExplicitPort = value.substringAfter("://", value).substringBefore('/').contains(':')
             _uiState.update {
-                it.copy(protocol = DeviceProtocol.HIKVISION_ISAPI, ip = parsed.host, port = parsed.port, useHttps = parsed.useHttps, errorMessage = null)
+                it.copy(
+                    protocol = DeviceProtocol.FK,
+                    ip = parsed.host,
+                    port = if (hasExplicitPort && parsed.port !in setOf("80", "443")) parsed.port else it.port,
+                    useHttps = false,
+                    errorMessage = null,
+                )
             }
-        } else _uiState.update { it.copy(ip = value.trim(), errorMessage = null) }
+        } else {
+            val raw = value.trim()
+            if (raw.count { it == ':' } == 1 && !raw.contains('/')) {
+                val h = raw.substringBefore(':').trim()
+                val p = raw.substringAfter(':').filter(Char::isDigit)
+                _uiState.update {
+                    it.copy(protocol = DeviceProtocol.FK, ip = h, port = p.ifBlank { it.port }, errorMessage = null)
+                }
+            } else {
+                _uiState.update { it.copy(protocol = DeviceProtocol.FK, ip = raw, errorMessage = null) }
+            }
+        }
     }
     fun onPortChange(value: String) = _uiState.update { it.copy(port = value.filter(Char::isDigit), errorMessage = null) }
     fun onMachineNoChange(value: String) = _uiState.update { it.copy(machineNo = value.filter(Char::isDigit), errorMessage = null) }
@@ -125,37 +139,36 @@ class AddDeviceViewModel(
     }
     fun onScanPrefixChange(value: String) = _uiState.update { it.copy(scanPrefix = value.trim(), errorMessage = null) }
 
-    /** Đưa thiết bị tìm thấy sang biểu mẫu nhập tay để đổi tên/cổng trước khi lưu. */
+    /** Đưa thiết bị tìm thấy sang biểu mẫu nhập tay để đổi tên/cổng trước khi lưu (cố định chuẩn FK cổng 5005). */
     fun selectDiscoveredHost(host: LanHostInfo) {
-        val nextProto = if (host.isHikvisionTerminal) DeviceProtocol.HIKVISION_ISAPI else if (host.isFkTerminal) DeviceProtocol.FK else _uiState.value.protocol
-        val nextPort = if (host.isDetectedTerminal) host.port else _uiState.value.port.toIntOrNull() ?: nextProto.defaultPort
+        val defaultFkPort = configRepository.getConfig().defaultPort
+        val nextPort = host.port.takeIf { it in 1..65535 && it != DeviceConfig.DEFAULT_HIK_PORT && it != DeviceConfig.DEFAULT_HIK_HTTPS_PORT } ?: defaultFkPort
         _uiState.update {
             it.copy(
-                protocol = nextProto,
+                protocol = DeviceProtocol.FK,
                 name = host.modelHint.ifBlank { it.name },
                 ip = host.ip,
                 port = nextPort.toString(),
-                useHttps = nextPort == DeviceConfig.DEFAULT_HIK_HTTPS_PORT,
+                useHttps = false,
                 errorMessage = null,
                 infoMessage = if (host.alreadyConfigured) "IP ${host.ip} đã có trong danh sách." else "Đã điền ${host.ip}:$nextPort — bấm Kết nối & Nhận máy.",
             )
         }
     }
 
-    /** Nhận máy 1 chạm ngay trên thẻ tìm thấy: FK hoặc Hikvision đã nhớ mật khẩu sẽ nối thẳng; Hikvision mới mở hộp nhập MK gọn. */
+    /** Nhận máy FK 1 chạm ngay trên thẻ tìm thấy. */
     fun onQuickAcceptClicked(host: LanHostInfo) {
         val s = _uiState.value
         if (s.isSaving || s.savingHostIp != null || host.alreadyConfigured) return
         val cfg = configRepository.getConfig()
-        val savedPass = s.hikPassword.ifBlank { cfg.resolvedHikPassword }
-        if (host.isHikvisionTerminal && savedPass.isBlank()) {
-            _uiState.update {
-                it.copy(quickAcceptHost = host, quickAcceptUsername = cfg.resolvedHikUsername, quickAcceptPassword = "", quickAcceptError = null)
-            }
-            return
-        }
-        val device = AddDeviceFormValidator.buildFromHost(host, cfg, cfg.resolvedHikUsername, savedPass)
-        connectAndAcceptHost(host, device, fromDialog = false)
+        val fkHost = host.copy(
+            port = host.port.takeIf { it in 1..65535 && it != DeviceConfig.DEFAULT_HIK_PORT && it != DeviceConfig.DEFAULT_HIK_HTTPS_PORT } ?: cfg.defaultPort,
+            isHikvisionTerminal = false,
+            isFkTerminal = true,
+            detectedProtocol = DeviceProtocol.FK,
+        )
+        val device = AddDeviceFormValidator.buildFromHost(fkHost, cfg, "", "")
+        connectAndAcceptHost(fkHost, device, fromDialog = false)
     }
 
     fun onQuickAcceptUsernameChange(v: String) = _uiState.update { it.copy(quickAcceptUsername = v.trim(), quickAcceptError = null) }
@@ -179,7 +192,11 @@ class AddDeviceViewModel(
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingHostIp = host.ip, isSaving = true, errorMessage = null, quickAcceptError = null) }
             try {
-                val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
+                val eng = attendanceEngine ?: run {
+                    _uiState.update { it.copy(savingHostIp = null, isSaving = false) }
+                    return@launch
+                }
+                val (ok, msg) = eng.verifyAndConnectDevice(device)
                 if (!ok) {
                     _uiState.update {
                         if (host.isHikvisionTerminal) {
@@ -235,7 +252,7 @@ class AddDeviceViewModel(
             if (overridePrefix != null) _uiState.update { it.copy(scanPrefix = overridePrefix.trim()) }
             _uiState.update { it.copy(isScanning = true, scanCompleted = 0, scanTotal = 254, errorMessage = null) }
             try {
-                val hosts = withTimeoutOrNull(10_000L) {
+                val hosts = withTimeoutOrNull(MAX_ADD_DEVICE_SCAN_TIMEOUT_MS) {
                     scanLanDevicesUseCase(
                         configuredIps = configuredIps, port = cfg.defaultPort, customPrefix = targetPrefix,
                         machineNo = cfg.defaultMachineNo, password = cfg.defaultPassword, license = cfg.defaultLicense,
@@ -295,8 +312,12 @@ class AddDeviceViewModel(
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, infoMessage = "Đang kết nối tới ${device.ip}:${device.port}...") }
             try {
+                val eng = attendanceEngine ?: run {
+                    _uiState.update { it.copy(isSaving = false, infoMessage = null) }
+                    return@launch
+                }
                 if (verifyFirst) {
-                    val (ok, msg) = attendanceEngine.verifyAndConnectDevice(device)
+                    val (ok, msg) = eng.verifyAndConnectDevice(device)
                     if (!ok) {
                         _uiState.update { it.copy(isSaving = false, errorMessage = "Chưa nối được ($msg). Kiểm tra IP, mật khẩu hoặc bấm \"Lưu luôn\".", infoMessage = null) }
                         return@launch
@@ -305,7 +326,7 @@ class AddDeviceViewModel(
                     _savedEvent.tryEmit(Unit)
                     return@launch
                 }
-                val added = attendanceEngine.addAndConnectDevice(device)
+                val added = eng.addAndConnectDevice(device)
                 _uiState.update { it.copy(isSaving = false, errorMessage = if (!added) "Máy ${device.ip}:${device.port} đã tồn tại." else null) }
                 if (added) _savedEvent.tryEmit(Unit)
             } finally {
@@ -315,4 +336,8 @@ class AddDeviceViewModel(
     }
 
     override fun onCleared() { scanJob?.cancel(); saveJob?.cancel(); super.onCleared() }
+
+    companion object {
+        internal const val MAX_ADD_DEVICE_SCAN_TIMEOUT_MS = 45_000L
+    }
 }

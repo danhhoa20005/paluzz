@@ -49,65 +49,14 @@ import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
  */
 @Composable
 internal fun UnpairedHikvisionCard(
-    devices: List<HikvisionSadpDevice>,
-    isPairing: Boolean,
-    pairError: String?,
-    onPairAll: (username: String, password: String) -> Unit,
-    modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") devices: List<HikvisionSadpDevice>,
+    @Suppress("UNUSED_PARAMETER") isPairing: Boolean,
+    @Suppress("UNUSED_PARAMETER") pairError: String?,
+    @Suppress("UNUSED_PARAMETER") onPairAll: (username: String, password: String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") modifier: Modifier = Modifier,
 ) {
-    if (devices.isEmpty()) return
-    var showDialog by remember { mutableStateOf(false) }
-
-    TammiGlassPanel(
-        modifier = modifier.fillMaxWidth(),
-        padding = PaddingValues(TammiSpacing.md),
-        borderColor = AppColors.Primary.copy(alpha = 0.45f),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(AppColors.Primary))
-                Text(
-                    text = "Tự dò thấy ${devices.size} máy Hikvision trong mạng!",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 14.5.sp,
-                    color = AppColors.PrimaryText,
-                )
-            }
-            devices.forEach { d ->
-                Text(
-                    text = "• ${d.model} — ${d.ip}:${d.httpPort}",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.Text,
-                )
-            }
-            Text(
-                text = "Máy Hikvision cần mật khẩu thiết bị 1 lần đầu tiên (sau đó tự nối vĩnh viễn).",
-                fontSize = 12.sp,
-                color = AppColors.TextSecondary,
-            )
-            if (!pairError.isNullOrBlank()) TammiErrorStateCard(message = pairError)
-            TvActionButton(
-                text = if (isPairing) "Đang kết nối..." else "Nhập mật khẩu 1 lần & Nhận tất cả",
-                containerColor = AppColors.Primary,
-                enabled = !isPairing,
-                compact = true,
-                onClick = { showDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-
-    if (showDialog) {
-        PairHikvisionModal(
-            devices = devices,
-            isPairing = isPairing,
-            error = pairError,
-            onConfirm = { u, p -> onPairAll(u, p) },
-            onDismiss = { if (!isPairing) showDialog = false },
-        )
-    }
+    // Ẩn hoàn toàn thẻ ghép máy Hikvision trên UI TV Box
+    return
 }
 
 @Composable

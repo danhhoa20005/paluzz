@@ -58,4 +58,60 @@ class AddDeviceFlowTest {
         assertEquals(DeviceProtocol.FK, fkDev.protocol)
         assertEquals(5005, fkDev.port)
     }
+
+    @Test
+    fun `AddDeviceUiState and AddDeviceViewModel always default to DeviceProtocol FK port 5005`() {
+        val defaultUi = AddDeviceUiState()
+        assertEquals(DeviceProtocol.FK, defaultUi.protocol)
+        assertEquals("5005", defaultUi.port)
+
+        assertTrue(com.edusing.chamcongtvbox.presentation.adddevice.AddDeviceViewModel.MAX_ADD_DEVICE_SCAN_TIMEOUT_MS >= 35_000L)
+        assertEquals(600L, com.edusing.chamcongtvbox.service.DeviceDiscoveryCoordinator.POST_DISCONNECT_SETTLE_MS)
+        assertTrue(com.edusing.chamcongtvbox.service.DeviceDiscoveryCoordinator.MAX_DISCOVERY_DURATION_MS >= 35_000L)
+
+        val emptyConfigRepo = object : com.edusing.chamcongtvbox.domain.repository.ConfigRepository {
+            private val flow = kotlinx.coroutines.flow.MutableStateFlow(
+                AppConfig(apiDomain = "https://paluzz.com", devices = emptyList(), defaultHikPassword = "EvenWithSavedHikPassMustDefaultToFk")
+            )
+            override val configFlow = flow
+            override fun getConfig() = flow.value
+            override fun getBranding() = com.edusing.chamcongtvbox.domain.model.BrandingConfig.forMode(flow.value.mode)
+            override suspend fun switchMode(targetMode: com.edusing.chamcongtvbox.domain.model.AppMode) = flow.value
+            override suspend fun saveConfig(config: AppConfig) { flow.value = config }
+            override suspend fun updateDevices(devices: List<com.edusing.chamcongtvbox.domain.model.DeviceConfig>) { flow.value = flow.value.copy(devices = devices) }
+            override suspend fun upsertSavedAccount(account: com.edusing.chamcongtvbox.domain.model.SavedAccount) = Unit
+            override suspend fun removeSavedAccount(username: String) = Unit
+            override suspend fun setAutoStartRunning(running: Boolean) = Unit
+            override suspend fun clearActiveCredentials() = Unit
+        }
+        val noopLanRepo = object : com.edusing.chamcongtvbox.domain.repository.LanDiscoveryRepository {
+            override suspend fun detectActiveSubnets(preferredIps: Set<String>) = emptyList<com.edusing.chamcongtvbox.domain.model.SubnetInfo>()
+            override suspend fun detectActiveSubnet(): com.edusing.chamcongtvbox.domain.model.SubnetInfo? = null
+            override suspend fun detectRoutableExtraPrefixes(localSubnets: List<com.edusing.chamcongtvbox.domain.model.SubnetInfo>, knownIps: Set<String>) = emptyList<String>()
+            override suspend fun scanSubnetByPing(prefix: String, localIp: String?, configuredIps: Set<String>, port: Int, onProgress: (Int, Int) -> Unit) = emptyList<LanHostInfo>()
+            override suspend fun scanLanHosts(configuredIps: Set<String>, port: Int, customPrefix: String?, onProgress: (Int, Int) -> Unit) = emptyList<LanHostInfo>()
+            override suspend fun suggestFreeIp(port: Int, excludeIps: Set<String>): com.edusing.chamcongtvbox.domain.model.IpSuggestion? = null
+        }
+        val vm = com.edusing.chamcongtvbox.presentation.adddevice.AddDeviceViewModel(
+            configRepository = emptyConfigRepo,
+            scanLanDevicesUseCase = com.edusing.chamcongtvbox.domain.usecase.ScanLanDevicesUseCase(noopLanRepo, null),
+            suggestFreeIpUseCase = com.edusing.chamcongtvbox.domain.usecase.SuggestFreeIpUseCase(noopLanRepo),
+            attendanceEngine = null,
+        )
+        try {
+            assertEquals(DeviceProtocol.FK, vm.uiState.value.protocol)
+            assertEquals("5005", vm.uiState.value.port)
+
+            vm.onProtocolChange(DeviceProtocol.HIKVISION_ISAPI)
+            assertEquals(DeviceProtocol.FK, vm.uiState.value.protocol)
+            assertEquals("5005", vm.uiState.value.port)
+
+            vm.onIpChange("http://192.168.1.201/login")
+            assertEquals(DeviceProtocol.FK, vm.uiState.value.protocol)
+            assertEquals("192.168.1.201", vm.uiState.value.ip)
+            assertEquals("5005", vm.uiState.value.port)
+        } finally {
+            vm.cancelAllAndPrepareExit()
+        }
+    }
 }

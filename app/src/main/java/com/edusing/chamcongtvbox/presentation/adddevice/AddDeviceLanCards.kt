@@ -45,18 +45,17 @@ import com.edusing.chamcongtvbox.presentation.theme.TammiRadii
 import com.edusing.chamcongtvbox.presentation.theme.TammiSpacing
 import com.edusing.chamcongtvbox.presentation.theme.tvFocusRing
 
-/** Thẻ lớn cho từng máy chấm công tìm thấy (Hikvision / FK) với nút **Nhận máy ngay** 1 chạm. */
+/** Thẻ lớn cho từng máy chấm công FK tìm thấy với nút **Nhận máy ngay** 1 chạm. */
 @Composable
 internal fun DetectedTerminalCard(
     host: LanHostInfo,
     isConnecting: Boolean,
     busyAny: Boolean,
-    hasSavedHikPassword: Boolean,
+    @Suppress("UNUSED_PARAMETER") hasSavedHikPassword: Boolean,
     onQuickAccept: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    val isHik = host.isHikvisionTerminal
-    val title = if (isHik) host.modelHint.ifBlank { "Hikvision ISAPI" } else "Máy chấm công FK"
+    val title = host.modelHint.ifBlank { "Máy chấm công FK" }
     val borderColor = if (host.alreadyConfigured) AppColors.Border else AppColors.Primary.copy(alpha = 0.42f)
     val bg = if (host.alreadyConfigured) AppColors.SurfaceSubtle else AppColors.PrimarySoft
 
@@ -70,18 +69,14 @@ internal fun DetectedTerminalCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(11.dp).clip(CircleShape).background(if (isHik) AppColors.OrbTeal else AppColors.OrbCobalt))
+            Box(modifier = Modifier.size(11.dp).clip(CircleShape).background(AppColors.OrbCobalt))
             Spacer(Modifier.width(9.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Black, fontSize = 15.sp, color = AppColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${host.ip}:${host.port}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = AppColors.TextSecondary)
             }
             TammiStatusPill(
-                label = when {
-                    host.alreadyConfigured -> "Đã nhận"
-                    isHik -> "Hikvision"
-                    else -> "FK 5005"
-                },
+                label = if (host.alreadyConfigured) "Đã nhận" else "FK ${host.port}",
                 tone = if (host.alreadyConfigured) TammiBadgeTone.SUCCESS else TammiBadgeTone.PRIMARY,
             )
         }
@@ -94,10 +89,9 @@ internal fun DetectedTerminalCard(
                     Text("Đang kết nối & nhận máy...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.PrimaryText)
                 }
             } else {
-                val btnLabel = if (isHik && !hasSavedHikPassword) "Nhận máy (nhập MK)" else "Nhận máy ngay"
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvActionButton(
-                        text = btnLabel,
+                        text = "Nhận máy ngay",
                         containerColor = AppColors.Primary,
                         enabled = !busyAny,
                         compact = true,

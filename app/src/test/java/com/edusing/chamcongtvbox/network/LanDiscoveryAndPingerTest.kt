@@ -97,4 +97,56 @@ class LanDiscoveryAndPingerTest {
         assertEquals(listOf("192.168.1.1", "192.168.1.201"), hosts.map { it.ip })
         assertTrue(hosts.last().alreadyConfigured)
     }
+
+    @Test
+    fun icmpPinger_neverOpensRawTcpSocketToPort5005() {
+        assertTrue(5005 in IcmpPinger.FORBIDDEN_RAW_TCP_PORTS)
+        assertFalse(5005 in IcmpPinger.SAFE_ARP_WAKE_TCP_PORTS.toSet())
+
+        val rawHitsOn5005 = java.util.concurrent.atomic.AtomicInteger(0)
+        val serverOn5005 = runCatching { java.net.ServerSocket(5005, 8, java.net.InetAddress.getByName("127.0.0.1")) }.getOrNull()
+        val acceptor = serverOn5005?.let { srv ->
+            Thread {
+                while (!srv.isClosed) {
+                    val sock = runCatching { srv.accept() }.getOrNull() ?: break
+                    rawHitsOn5005.incrementAndGet()
+                    runCatching { sock.close() }
+                }
+            }.apply {
+                isDaemon = true
+                start()
+            }
+        }
+        try {
+            IcmpPinger.trySafeArpWakeProbe("127.0.0.1", 120)
+            IcmpPinger.ping("127.0.0.1", 200)
+            IcmpPinger.isGatewayReachable("127.0.0.1", 200)
+            Thread.sleep(60)
+            assertEquals("IcmpPinger tuyệt đối không được gõ TCP thô vào cổng 5005!", 0, rawHitsOn5005.get())
+        } finally {
+            runCatching { serverOn5005?.close() }
+            acceptor?.join(200)
+        }
+    }
+
+    @Test
+    fun arpTableParser_acceptsResolvedMacAndRejectsIncompleteEntries() {
+        val tmp = java.io.File.createTempFile("arp_test_", ".txt")
+        try {
+            tmp.writeText(
+                """
+                IP address       HW type     Flags       HW address            Mask     Device
+                192.168.1.201    0x1         0x2         00:18:0a:11:22:33     *        eth0
+                192.168.1.202    0x1         0x0         00:18:0a:11:22:44     *        eth0
+                192.168.1.203    0x1         0x2         00:00:00:00:00:00     *        eth0
+                """.trimIndent()
+            )
+            assertTrue(IcmpPinger.isIpPresentInArpTable("192.168.1.201", tmp))
+            assertFalse(IcmpPinger.isIpPresentInArpTable("192.168.1.202", tmp))
+            assertFalse(IcmpPinger.isIpPresentInArpTable("192.168.1.203", tmp))
+            assertFalse(IcmpPinger.isIpPresentInArpTable("192.168.1.250", tmp))
+        } finally {
+            tmp.delete()
+        }
+    }
 }

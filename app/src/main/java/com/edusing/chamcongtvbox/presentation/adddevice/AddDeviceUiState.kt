@@ -6,12 +6,12 @@ import com.edusing.chamcongtvbox.domain.model.IpSuggestion
 import com.edusing.chamcongtvbox.domain.model.LanHostInfo
 import com.edusing.chamcongtvbox.domain.model.SubnetInfo
 
-/** Trạng thái UI màn hình Thêm & Nhận máy chấm công (hỗ trợ quét tức thì 1 chạm cho Hikvision & FK). */
+/** Trạng thái UI màn hình Thêm & Nhận máy chấm công (mặc định chuẩn FK cổng 5005). */
 data class AddDeviceUiState(
-    val protocol: DeviceProtocol = DeviceProtocol.HIKVISION_ISAPI,
+    val protocol: DeviceProtocol = DeviceProtocol.FK,
     val name: String = "",
     val ip: String = "",
-    val port: String = DeviceConfig.DEFAULT_HIK_PORT.toString(),
+    val port: String = DeviceConfig.DEFAULT_PORT.toString(),
     val machineNo: String = DeviceConfig.DEFAULT_MACHINE_NO.toString(),
     val commPassword: String = DeviceConfig.DEFAULT_PASSWORD.toString(),
     val useUdp: Boolean = false,

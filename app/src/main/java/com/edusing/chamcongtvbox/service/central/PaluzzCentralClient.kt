@@ -1818,7 +1818,7 @@ internal class PaluzzCentralClient(
         if (ip.isBlank()) return false to "Vui lòng nhập địa chỉ IP máy chấm công."
 
         val cfg = configRepository.getConfig()
-        val proto = DeviceProtocol.fromCode(inner.optString("protocol", if (inner.optInt("port", 5005) in listOf(80, 443)) "HIKVISION" else "FK"))
+        val proto = DeviceProtocol.fromCode(inner.optString("protocol", "FK"))
         val defaultPort = if (proto == DeviceProtocol.HIKVISION_ISAPI) DeviceConfig.DEFAULT_HIK_PORT else cfg.defaultPort
         val portNum = inner.optInt("port", defaultPort).coerceIn(1, 65535)
         val useHttps = inner.optBoolean("useHttps", false) || portNum == DeviceConfig.DEFAULT_HIK_HTTPS_PORT || rawIp.startsWith("https://", true)

@@ -105,11 +105,12 @@ internal class DeviceDiscoveryCoordinator(
         if (autoResumeIfConfigured) suppressAutoDiscoverUntilManual.set(false)
         val myGen = discoveryGeneration.incrementAndGet()
         val cfg = configRepository.getConfig()
-        stateStore.update { it.copy(isDiscovering = true, isBusy = true, statusHint = "Đang dò nhanh máy chấm công trong LAN...") }
-        stateStore.appendSystemEvent("Mạng LAN", "-", "Bắt đầu quét nhanh máy chấm công trong mạng nội bộ...", EventSeverity.INFO)
+        stateStore.update { it.copy(isDiscovering = true, isBusy = true, statusHint = "Đang dò máy chấm công trong LAN...") }
+        stateStore.appendSystemEvent("Mạng LAN", "-", "Bắt đầu quét máy chấm công trong mạng nội bộ...", EventSeverity.INFO)
         try {
             connManager.disconnectAll()
-            delay(250L)
+            // Chờ đủ 600ms theo chuẩn v2.11.0 để MCU máy chấm công giải phóng hoàn toàn khe socket TCP đơn lẻ
+            delay(POST_DISCONNECT_SETTLE_MS)
             if (myGen != discoveryGeneration.get()) return
             val report = withTimeoutOrNull(MAX_DISCOVERY_DURATION_MS) {
                 discoverDevicesUseCase(
@@ -119,8 +120,6 @@ internal class DeviceDiscoveryCoordinator(
                     password = cfg.defaultPassword,
                     license = cfg.defaultLicense,
                     useUdp = cfg.udpMode,
-                    hikUsername = cfg.resolvedHikUsername,
-                    hikPassword = cfg.resolvedHikPassword,
                     onProgress = { prog ->
                         if (myGen == discoveryGeneration.get()) {
                             stateStore.update { it.copy(statusHint = prog.stageText) }
@@ -133,49 +132,27 @@ internal class DeviceDiscoveryCoordinator(
                 stateStore.appendSystemEvent(
                     "Mạng LAN",
                     "-",
-                    "Đã kết thúc lượt quét nhanh (chưa thấy máy phản hồi trong mạng LAN — kiểm tra nguồn/dây mạng máy chấm công hoặc bấm + Thêm nhập IP).",
+                    "Đã hết thời gian quét mạng LAN (chưa thấy máy phản hồi — kiểm tra nguồn/dây mạng máy chấm công hoặc bấm + Thêm nhập IP).",
                     EventSeverity.WARNING,
                 )
                 return
             }
             val existing = configRepository.getConfig().devices
-            val relocatedBySerial = report.relocatedDevices.associateBy { it.serialNumber }
-            val updatedExisting = existing.map { dev ->
-                val moved = dev.serialNumber.takeIf { it.isNotBlank() }?.let { relocatedBySerial[it] }
-                if (moved != null && moved.ip != dev.ip) {
-                    stateStore.appendSystemEvent(dev.displayName, "-", "Tự tìm lại Hikvision sau khi đổi IP DHCP: ${dev.ip} → ${moved.ip}", EventSeverity.SUCCESS)
-                    dev.copy(ip = moved.ip, port = moved.port)
-                } else dev
-            }
-            val existingIps = updatedExisting.map { it.ip }.toMutableSet()
-            val existingSerials = updatedExisting.mapNotNull { it.serialNumber.takeIf { sn -> sn.isNotBlank() }?.uppercase() }.toSet()
-            val newlyAddedHik = report.autoDiscoveredHikDevices.filter { h ->
-                h.ip !in existingIps && (h.serialNumber.isBlank() || h.serialNumber.uppercase() !in existingSerials)
-            }
-            newlyAddedHik.forEach { h ->
-                existingIps.add(h.ip)
-                stateStore.appendSystemEvent(h.displayName, "-", "Tự động nối máy Hikvision mới ${h.ip}:${h.port} bằng tài khoản đã lưu", EventSeverity.SUCCESS)
-            }
+            val existingIps = existing.map { it.ip }.toMutableSet()
             val newlyAddedFk = report.foundIps.filterNot { it in existingIps }.map { ip ->
                 DeviceConfig(ip, cfg.defaultPort, cfg.defaultMachineNo, "", cfg.defaultPassword, cfg.defaultLicense, cfg.udpMode)
             }
-            val newlyAdded = newlyAddedHik + newlyAddedFk
-            if (newlyAdded.isNotEmpty() || relocatedBySerial.isNotEmpty()) {
-                // Đưa máy mới tìm thấy lên đầu danh sách để kết nối tức thì, đồng thời lưu IP mới của máy Hikvision vừa định vị lại
-                val mergedDevices = newlyAdded + updatedExisting
+            if (newlyAddedFk.isNotEmpty()) {
+                val mergedDevices = newlyAddedFk + existing
                 configRepository.updateDevices(mergedDevices)
                 stateStore.syncConfiguredDevices(mergedDevices)
             }
-            val finalIps = configRepository.getConfig().devices.map { it.ip }.toSet()
-            val unpaired = report.unpairedHikDevices.filterNot { it.ip in finalIps }
-            stateStore.update { it.copy(unpairedHikvisionDevices = unpaired) }
+            stateStore.update { it.copy(unpairedHikvisionDevices = emptyList()) }
 
             val scanned = report.scannedPrefixes.joinToString(", ") { "$it.x" }.ifBlank { "chưa có mạng LAN/Wi-Fi" }
             val (msg, sev) = when {
                 report.foundIps.isNotEmpty() ->
-                    "Dò xong ($scanned): tìm thấy ${report.foundIps.size} máy chấm công (${newlyAdded.size} máy mới)." to EventSeverity.SUCCESS
-                unpaired.isNotEmpty() ->
-                    "Tìm thấy ${unpaired.size} máy Hikvision (${unpaired.joinToString { it.ip }}) — nhập mật khẩu thiết bị 1 lần trên Trạm trực để tự nối!" to EventSeverity.SUCCESS
+                    "Dò xong ($scanned): tìm thấy ${report.foundIps.size} máy chấm công (${newlyAddedFk.size} máy mới)." to EventSeverity.SUCCESS
                 else ->
                     "Chưa thấy máy chấm công ở [$scanned]. Bạn có thể bấm + Thêm để nhập IP hoặc kiểm tra nguồn máy rồi bấm Dò LAN." to EventSeverity.WARNING
             }
@@ -205,7 +182,8 @@ internal class DeviceDiscoveryCoordinator(
     companion object {
         private const val MAX_DHCP_WAIT_MS = 4_000L
         private const val DHCP_POLL_STEP_MS = 400L
-        private const val MAX_DISCOVERY_DURATION_MS = 10_000L
+        internal const val POST_DISCONNECT_SETTLE_MS = 600L
+        internal const val MAX_DISCOVERY_DURATION_MS = 45_000L
         const val DEFAULT_DHCP_SETTLE_MS = 900L
     }
 }

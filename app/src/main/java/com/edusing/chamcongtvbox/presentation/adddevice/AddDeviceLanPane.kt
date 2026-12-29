@@ -66,7 +66,7 @@ internal fun AddDeviceLanPane(
                             fontWeight = FontWeight.Black, fontSize = 15.5.sp, color = AppColors.Text,
                         )
                         Text(
-                            text = state.subnetInfo?.let { "Mạng ${it.prefix}.x • Tự quét Hikvision & FK" } ?: "Kết nối Wi-Fi/LAN cùng máy chấm công",
+                            text = state.subnetInfo?.let { "Mạng ${it.prefix}.x • Tự dò cổng 5005" } ?: "Kết nối Wi-Fi/LAN cùng máy chấm công",
                             fontSize = 12.sp, color = AppColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -86,8 +86,8 @@ internal fun AddDeviceLanPane(
                 val pct = if (state.scanTotal > 0) state.scanCompleted.toFloat() / state.scanTotal else 0f
                 LinearProgressIndicator(progress = { pct.coerceIn(0f, 1f) }, color = AppColors.PrimaryText, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
                 Text(
-                    text = if (terminals.isEmpty()) "Đang quét nhanh SADP & LAN (${state.scanCompleted}/${state.scanTotal})..."
-                    else "Đã thấy ${terminals.size} máy — đang dò thêm máy FK (${state.scanCompleted}/${state.scanTotal})...",
+                    text = if (terminals.isEmpty()) "Đang dò máy chấm công trong LAN (${state.scanCompleted}/${state.scanTotal})..."
+                    else "Đã thấy ${terminals.size} máy — đang dò thêm (${state.scanCompleted}/${state.scanTotal})...",
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.PrimaryText,
                 )
             }
