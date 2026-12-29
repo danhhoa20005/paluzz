@@ -95,6 +95,15 @@ class AttendanceEngine(
     private val autoPushScheduler: AutoPushScheduler = AutoPushScheduler(
         scope, configRepository, attendanceRepository, autoPushMembersUseCase, clearDeviceLogsUseCase, stateStore, deviceIoMutex,
         getConnectedHandles = connManager::getConnectedHandles, getPendingCheckInCount = { pollAttendanceUseCase.pendingCount },
+        drainUnreadLogsBeforeMaintenance = { handles ->
+            val cfg = configRepository.getConfig()
+            val domain = configRepository.getBranding().normalizeApiDomain(cfg.apiDomain)
+            for (h in handles) {
+                val out = pollAttendanceUseCase(h.handle, h.device, domain, cfg.accountId, cfg.dedupSeconds, isInternetOnline = stateStore.current.isInternetOnline)
+                stateStore.appendPolledEvents(out.events)
+            }
+            stateStore.update { it.copy(pendingCheckInCount = pollAttendanceUseCase.pendingCount) }
+        },
     )
 
     private val internetWatchdog: InternetWatchdog = InternetWatchdog(
@@ -102,7 +111,7 @@ class AttendanceEngine(
         onLanDropped = { handleLanDropped() },
         onInternetReady = { fromOutage ->
             attendanceRepository.resetNetworkConnections(); loopRunner.resetOfflineBackoff()
-            loopRunner.refreshCredentialsSilentlyAsync(); loopRunner.flushPendingQueueNow()
+            loopRunner.refreshCredentialsSilentlyAsync(); loopRunner.flushPendingQueueNow(forceTryNetwork = true)
             autoDiscoverConnectAndReady(fromInternetRecovery = fromOutage)
             autoPushScheduler.wakeNow()
         },
@@ -112,6 +121,7 @@ class AttendanceEngine(
 
     init {
         stateStore.syncConfiguredDevices(configRepository.getConfig().devices)
+        stateStore.update { it.copy(pendingCheckInCount = pollAttendanceUseCase.pendingCount) }
         scope.launch { configRepository.configFlow.collect { stateStore.syncConfiguredDevices(it.devices) } }
     }
     fun startBackgroundMonitors() { loopRunner.ensureBackgroundMonitorsStarted(); internetWatchdog.ensureStarted(); autoPushScheduler.ensureStarted() }
@@ -259,17 +269,18 @@ class AttendanceEngine(
         startMutex.withLock {
             if (state.value.isRunning) return@withLock true
             val cfg = configRepository.getConfig(); if (!cfg.isLoggedIn) return@withLock false
-            stateStore.update { it.copy(isBusy = true, statusHint = "Đang kiểm tra kết nối & dọn bộ đệm...") }
+            stateStore.update { it.copy(isBusy = true, statusHint = "Đang kiểm tra kết nối & đồng bộ dữ liệu máy chấm công...") }
             try {
                 if (state.value.connectedCount == 0) connManager.connectAll { loopRunner.triggerHeartbeatAsync() }
                 if (state.value.connectedCount == 0) {
                     appendLog("Hệ thống", "-", "Chưa kết nối được máy chấm công. Ứng dụng sẽ tự dò & nối lại nền.", EventSeverity.WARNING)
                     return@withLock false
                 }
-                connManager.clearLogsOrReconnectAll(cfg.devices); if (state.value.connectedCount == 0) return@withLock false
+                // Bảo toàn 100% các lượt chấm công lưu trong máy chấm công lúc Box mất mạng (KHÔNG gọi clearLogsOrReconnectAll xoá mất dữ liệu!)
+                connManager.verifyHandlesAliveOrReconnectAll(cfg.devices); if (state.value.connectedCount == 0) return@withLock false
                 pollAttendanceUseCase.clearDedupCache(); configRepository.setAutoStartRunning(true)
-                stateStore.update { it.copy(isRunning = true) }
-                appendLog("Hệ thống", "-", "BẮT ĐẦU CHẤM CÔNG — sẵn sàng chờ quét 24/7 (mỗi ${cfg.pollIntervalMs / 1000}s)", EventSeverity.SUCCESS)
+                stateStore.update { it.copy(isRunning = true, pendingCheckInCount = pollAttendanceUseCase.pendingCount) }
+                appendLog("Hệ thống", "-", "BẮT ĐẦU CHẤM CÔNG — sẵn sàng quét & đồng bộ bù 24/7 (mỗi ${cfg.pollIntervalMs / 1000}s)", EventSeverity.SUCCESS)
                 loopRunner.startPollLoop(); loopRunner.triggerHeartbeatAsync(); autoPushScheduler.wakeNow()
                 true
             } catch (ce: CancellationException) { throw ce } catch (t: Throwable) {
@@ -281,7 +292,18 @@ class AttendanceEngine(
     }
 
     suspend fun stopAttendance() { stopAttendanceInternal(persistFlag = true); loopRunner.triggerHeartbeatAsync() }
-    suspend fun flushPendingNow() { loopRunner.flushPendingQueueNow(); loopRunner.triggerHeartbeatAsync() }
+    suspend fun flushPendingNow(forceTryNetwork: Boolean = true) {
+        loopRunner.flushPendingQueueNow(forceTryNetwork = forceTryNetwork)
+        loopRunner.triggerHeartbeatAsync()
+    }
+    /** Kết nối lại mọi máy chấm công LAN để kéo log lưu trong máy chấm công về Box rồi đẩy bù toàn bộ lên Server. */
+    suspend fun pullDeviceLogsAndFlushPendingNow() {
+        connectAllDevices(autoResumeIfConfigured = true)
+        loopRunner.wakePollNow()
+        delay(650L)
+        loopRunner.flushPendingQueueNow(forceTryNetwork = true)
+        loopRunner.triggerHeartbeatAsync()
+    }
     suspend fun disconnectAllAndStop() { autoPushScheduler.stop(); internetWatchdog.stop(); stopAttendanceInternal(persistFlag = false); connManager.disconnectAll() }
     fun onSystemNetworkLost() = internetWatchdog.notifySystemNetworkLost()
     fun onNetworkRestored() { attendanceRepository.resetNetworkConnections(); internetWatchdog.notifySystemNetworkAvailable() }

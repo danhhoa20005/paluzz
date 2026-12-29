@@ -5,6 +5,7 @@ import com.edusing.chamcongtvbox.domain.model.DeviceConfig
 import com.edusing.chamcongtvbox.domain.model.EventSeverity
 import com.edusing.chamcongtvbox.domain.repository.AttendanceRepository
 import com.edusing.chamcongtvbox.domain.repository.ConfigRepository
+import com.edusing.chamcongtvbox.domain.repository.InternetStatus
 import com.edusing.chamcongtvbox.domain.usecase.ClearDeviceLogsUseCase
 import com.edusing.chamcongtvbox.domain.usecase.CredentialCheckStatus
 import com.edusing.chamcongtvbox.domain.usecase.PollAttendanceUseCase
@@ -53,29 +54,42 @@ internal class AttendanceLoopRunner(
     private var pollJob: Job? = null
     private var autoReconnectJob: Job? = null
     private var heartbeatJob: Job? = null
-    private var idleCleanJob: Job? = null
     private var authMonitorJob: Job? = null
     private var zeroDeviceCycles = 0
     private var autoRediscoverCount = 0
     private var runningOfflineCycles = 0
     private val lastPollHeartbeatMs = AtomicLong(0L); private val offlineBackoffByKey = mutableMapOf<String, Int>()
+    private val serverCooldownUntilMs = AtomicLong(0L)
+    private val lastOfflineFlushTryMs = AtomicLong(0L)
     private val pollWakeChannel = Channel<Unit>(Channel.CONFLATED)
 
     fun resetOfflineBackoff() {
         synchronized(offlineBackoffByKey) { offlineBackoffByKey.clear() }
+        serverCooldownUntilMs.set(0L)
         zeroDeviceCycles = 0
         autoRediscoverCount = 0
     }
     fun wakePollNow() { pollWakeChannel.trySend(Unit) }
 
-    suspend fun flushPendingQueueNow() {
+    suspend fun flushPendingQueueNow(forceTryNetwork: Boolean = false) {
         val cfg = configRepository.getConfig()
         stateStore.update { it.copy(pendingCheckInCount = pollAttendanceUseCase.pendingCount) }
-        if (!cfg.isLoggedIn || pollAttendanceUseCase.pendingCount == 0 || !stateStore.current.isInternetOnline) return
+        if (!cfg.isLoggedIn || pollAttendanceUseCase.pendingCount == 0) return
+        val snap = stateStore.current
+        if (!forceTryNetwork && snap.internetStatus == InternetStatus.OFFLINE) return
+        if (!forceTryNetwork && System.currentTimeMillis() < serverCooldownUntilMs.get()) return
+        lastOfflineFlushTryMs.set(System.currentTimeMillis())
+        val beforeCnt = pollAttendanceUseCase.pendingCount
         val domain = configRepository.getBranding().normalizeApiDomain(cfg.apiDomain)
         val outcome = pollAttendanceUseCase.flushPendingCheckIns(domain, cfg.accountId, cfg.dedupSeconds)
-        stateStore.update { it.copy(pendingCheckInCount = pollAttendanceUseCase.pendingCount) }
+        val afterCnt = pollAttendanceUseCase.pendingCount
+        stateStore.update { it.copy(pendingCheckInCount = afterCnt) }
         stateStore.appendPolledEvents(outcome.events)
+        if (afterCnt < beforeCnt) {
+            serverCooldownUntilMs.set(0L)
+        } else if (afterCnt > 0 && !outcome.authError) {
+            serverCooldownUntilMs.set(System.currentTimeMillis() + SERVER_OUTAGE_COOLDOWN_MS)
+        }
         if (outcome.authError) handleApiAuthError()
     }
 
@@ -84,12 +98,7 @@ internal class AttendanceLoopRunner(
             heartbeatJob = launchPeriodic(false, { configRepository.getConfig().heartbeatIntervalMs.coerceAtLeast(3_000L) }) { sendHeartbeatNow() }
         }
         if (autoReconnectJob?.isActive != true) autoReconnectJob = launchPeriodic(true, { AUTO_RECONNECT_INTERVAL_MS }) { runAutoReconnectTick() }
-        if (idleCleanJob?.isActive != true) {
-            idleCleanJob = launchPeriodic(true, { configRepository.getConfig().idleCleanIntervalMs.coerceAtLeast(30_000L) }) {
-                val snap = stateStore.current
-                if (!snap.isRunning && !snap.isBusy && !snap.isDiscovering && configRepository.getConfig().isLoggedIn) drainLogsWhileStopped()
-            }
-        }
+        // Tuyệt đối KHÔNG chạy idleCleanJob xoá log khi tạm dừng để bảo toàn 100% dữ liệu lưu trong máy chấm công lúc Box mất mạng!
         if (authMonitorJob?.isActive != true) authMonitorJob = launchPeriodic(true, { AUTH_MONITOR_INTERVAL_MS }) { checkCredentialsNow() }
     }
 
@@ -172,9 +181,9 @@ internal class AttendanceLoopRunner(
             }
         }
         // Không tự quét lặp toàn mạng LAN khi chưa thêm máy nào (tránh khoá màn hình & lặp vô tận khi chưa cắm máy quét);
-        // khi đã có máy lưu sẵn nhưng mất kết nối kéo dài (đổi IP DHCP), chỉ dò lại tối đa 2 lần cách nhau ~2 phút rồi dừng chờ.
+        // khi đã có máy lưu sẵn nhưng mất kết nối kéo dài (đổi IP DHCP), vẫn cho phép dò LAN nội bộ kể cả khi đang đứt Internet WAN!
         val snap = stateStore.current
-        if (devices.isNotEmpty() && autoResume && snap.isInternetOnline && snap.hasLanOrWifi &&
+        if (devices.isNotEmpty() && autoResume && snap.hasLanOrWifi &&
             snap.connectedCount == 0 && autoRediscoverCount < MAX_BG_AUTO_REDISCOVER
         ) {
             if (++zeroDeviceCycles >= BG_REDISCOVER_CYCLES) {
@@ -192,14 +201,27 @@ internal class AttendanceLoopRunner(
         if (!cfg.isLoggedIn) return
         val domain = configRepository.getBranding().normalizeApiDomain(cfg.apiDomain)
 
-        if (pollAttendanceUseCase.pendingCount > 0 && stateStore.current.isInternetOnline) flushPendingQueueNow()
+        if (pollAttendanceUseCase.pendingCount > 0) {
+            val nowTry = System.currentTimeMillis()
+            val shouldProbeRecovery = stateStore.current.hasLanOrWifi && (nowTry - lastOfflineFlushTryMs.get()) >= OFFLINE_FLUSH_RETRY_INTERVAL_MS
+            if (stateStore.current.internetStatus != InternetStatus.OFFLINE || shouldProbeRecovery) {
+                flushPendingQueueNow(forceTryNetwork = shouldProbeRecovery)
+            }
+        }
 
         for (device in cfg.devices) {
             if (!stateStore.current.isRunning) break
             val handle = getHandle(device.key)
             if (handle == null) { tryReconnectOfflineWithBackoff(device); continue }
             synchronized(offlineBackoffByKey) { offlineBackoffByKey.remove(device.key) }
-            val outcome = deviceIoMutex.withLock { pollAttendanceUseCase(handle, device, domain, cfg.accountId, cfg.dedupSeconds) }
+            val canPushLiveNow = (stateStore.current.internetStatus != InternetStatus.OFFLINE) &&
+                (System.currentTimeMillis() >= serverCooldownUntilMs.get())
+            val outcome = deviceIoMutex.withLock {
+                pollAttendanceUseCase(handle, device, domain, cfg.accountId, cfg.dedupSeconds, isInternetOnline = canPushLiveNow)
+            }
+            if (outcome.hadNetworkFailure) {
+                serverCooldownUntilMs.set(System.currentTimeMillis() + SERVER_OUTAGE_COOLDOWN_MS)
+            }
             stateStore.update { it.copy(pendingCheckInCount = pollAttendanceUseCase.pendingCount) }
             if (outcome.deviceAuthLocked) {
                 onDeviceAuthLocked(device, outcome.error ?: "Sai mật khẩu Hikvision (401)"); sendHeartbeatNow(); continue
@@ -215,11 +237,15 @@ internal class AttendanceLoopRunner(
             val nowMs = attendanceRepository.lastKnownServerTimeMillis() ?: System.currentTimeMillis()
             stateStore.updateDevice(device.key) { it.copy(lastPollAtMs = nowMs) }
             stateStore.update { it.copy(lastPollTimeText = ServerTimeParser.formatVietnamTime(nowMs)) }
-            if (outcome.authError && !handleApiAuthError()) return
+            if (outcome.authError && handleApiAuthError()) {
+                flushPendingQueueNow(forceTryNetwork = true)
+            } else if (outcome.authError) {
+                return
+            }
         }
 
         val snap = stateStore.current
-        if (snap.isRunning && snap.connectedCount == 0 && snap.isInternetOnline && snap.hasLanOrWifi) {
+        if (snap.isRunning && snap.connectedCount == 0 && snap.hasLanOrWifi) {
             if (++runningOfflineCycles >= 2) { runningOfflineCycles = 0; onAutoDiscoverNeeded() }
         } else {
             runningOfflineCycles = 0
@@ -238,18 +264,6 @@ internal class AttendanceLoopRunner(
         }
     }
 
-    private suspend fun drainLogsWhileStopped() {
-        for (device in configRepository.getConfig().devices) {
-            val snap = stateStore.current
-            if (snap.isRunning || snap.isDiscovering || snap.isBusy) return
-            val handle = getHandle(device.key) ?: continue
-            if (clearDeviceLogsUseCase(handle).isCommError) {
-                stateStore.appendSystemEvent(device.displayName, "-", "Mất tín hiệu (-3), đang tự nối lại...", EventSeverity.WARNING)
-                reconnectAfterCommError(device); sendHeartbeatNow()
-            }
-        }
-    }
-
     private suspend inline fun runSafe(block: () -> Unit) {
         try { block() } catch (ce: CancellationException) { throw ce } catch (t: Throwable) {
             stateStore.appendSystemEvent("Hệ thống", "-", "Lỗi vòng nền: ${t.message ?: t.javaClass.simpleName}", EventSeverity.ERROR)
@@ -260,5 +274,7 @@ internal class AttendanceLoopRunner(
         private const val POLL_FREEZE_THRESHOLD_MS = 180_000L; private const val OFFLINE_BACKOFF_CYCLES = 4
         private const val BG_REDISCOVER_CYCLES = 15 // ~2 phút mới dò lại DHCP 1 lần
         private const val MAX_BG_AUTO_REDISCOVER = 2
+        private const val SERVER_OUTAGE_COOLDOWN_MS = 15_000L
+        private const val OFFLINE_FLUSH_RETRY_INTERVAL_MS = 15_000L
     }
 }

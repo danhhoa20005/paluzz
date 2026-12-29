@@ -11,6 +11,8 @@ import com.edusing.chamcongtvbox.domain.protocol.FkErrorCode
 import com.edusing.chamcongtvbox.domain.protocol.FkResult
 import com.edusing.chamcongtvbox.domain.protocol.FkUserCredential
 import com.edusing.chamcongtvbox.domain.repository.AttendanceRepository
+import com.edusing.chamcongtvbox.domain.repository.PendingCheckInStorage
+import com.edusing.chamcongtvbox.domain.repository.StoredPendingCheckIn
 import com.edusing.chamcongtvbox.domain.usecase.PollAttendanceUseCase
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -126,6 +128,117 @@ class PollAttendanceUseCaseTest {
         val outcome = useCase(1, testDevice, "https://api.paluzz.com", "11366", 60)
         assertEquals(1, outcome.events.size)
         assertEquals(listOf("submitCheckInOut", "getUserName"), callOrder)
+    }
+
+    @Test
+    fun serverOfflineOrSlow_storesLocallyInZeroWait_andFlushesWithOriginalTimestampOnRecovery() = runTest {
+        var serverOnline = false
+        val submitted = mutableListOf<Pair<String, String>>()
+        val storage = object : PendingCheckInStorage {
+            var saved: List<StoredPendingCheckIn> = emptyList()
+            override fun loadAll(): List<StoredPendingCheckIn> = saved
+            override fun saveAll(items: List<StoredPendingCheckIn>) { saved = items }
+        }
+        val fakeGateway = FakeGateway(
+            logsToReturn = {
+                listOf(
+                    AttendanceLog(1001, 3, 0, 2026, 12, 29, 7, 30, 15),
+                    AttendanceLog(1002, 3, 0, 2026, 12, 29, 7, 31, 40),
+                )
+            }
+        )
+        val fakeRepo = object : AttendanceRepository {
+            override suspend fun submitCheckInOut(apiDomain: String, accountId: String, studentCardId: String, device: DeviceConfig) =
+                submitCheckInOut(apiDomain, accountId, studentCardId, device, "", 0L)
+
+            override suspend fun submitCheckInOut(
+                apiDomain: String,
+                accountId: String,
+                studentCardId: String,
+                device: DeviceConfig,
+                recordedTimeText: String,
+                recordedEpochMs: Long,
+            ): ServerCheckInResult {
+                submitted.add(studentCardId to recordedTimeText)
+                return if (serverOnline) {
+                    ServerCheckInResult(true, "08:00:00 29/12/2026", 1_798_506_000_000L, "OK")
+                } else {
+                    ServerCheckInResult(false, "", 0L, "Server unreachable", isRetryableNetworkError = true)
+                }
+            }
+            override suspend fun sendHeartbeat(apiDomain: String, accountId: String, primaryMachineNo: Int, running: Boolean, devices: List<DeviceHeartbeatItem>) = Unit
+            override fun lastKnownServerTimeMillis(): Long? = null
+        }
+
+        val useCase = PollAttendanceUseCase(fakeGateway, fakeRepo, clockMillis = { 1_798_504_300_000L }, pendingStorage = storage)
+
+        // Khi isInternetOnline = false -> 0 cuộc gọi HTTP, lưu thẳng 100% xuống Local Flash
+        val offlinePoll = useCase(1, testDevice, "https://api.paluzz.com", "11366", 30, isInternetOnline = false)
+        assertEquals(0, submitted.size)
+        assertEquals(2, useCase.pendingCount)
+        assertEquals(2, storage.saved.size)
+        assertEquals("07:30:15 29/12/2026", storage.saved[0].deviceTimeText)
+        assertEquals(2, offlinePoll.events.size)
+
+        // Khi có mạng / Server sống lại -> tự đẩy bù đủ 2 lượt kèm đúng thời gian chấm công gốc
+        serverOnline = true
+        val flushOut = useCase.flushPendingCheckIns("https://api.paluzz.com", "11366", 30)
+        assertFalse(flushOut.authError)
+        assertEquals(0, useCase.pendingCount)
+        assertTrue(storage.saved.isEmpty())
+        assertEquals(
+            listOf(
+                "1001" to "07:30:15 29/12/2026",
+                "1002" to "07:31:40 29/12/2026",
+            ),
+            submitted,
+        )
+    }
+
+    @Test
+    fun boxOfflineBackfillFromFkMachine_preservesBothMorningInAndEveningOutOfSameUser() = runTest {
+        val submitted = mutableListOf<Pair<String, String>>()
+        // Cùng nhân viên 8888 chấm Vào 07:30:00 và Ra 17:05:00 trên máy chấm công lúc TV Box mất mạng,
+        // khi TV Box có mạng lại sẽ đọc cả 2 lượt trong cùng 1 gói!
+        val fakeGateway = FakeGateway(
+            logsToReturn = {
+                listOf(
+                    AttendanceLog(8888, 3, 0, 2026, 12, 29, 7, 30, 0),
+                    AttendanceLog(8888, 3, 0, 2026, 12, 29, 7, 30, 4), // quẹt đúp sau 4s -> phải lọc trùng
+                    AttendanceLog(8888, 3, 1, 2026, 12, 29, 17, 5, 0), // quẹt Ra chiều -> PHẢI GIỮ NGUYÊN!
+                )
+            }
+        )
+        val fakeRepo = object : AttendanceRepository {
+            override suspend fun submitCheckInOut(apiDomain: String, accountId: String, studentCardId: String, device: DeviceConfig) =
+                submitCheckInOut(apiDomain, accountId, studentCardId, device, "", 0L)
+            override suspend fun submitCheckInOut(
+                apiDomain: String,
+                accountId: String,
+                studentCardId: String,
+                device: DeviceConfig,
+                recordedTimeText: String,
+                recordedEpochMs: Long,
+            ): ServerCheckInResult {
+                submitted.add(studentCardId to recordedTimeText)
+                return ServerCheckInResult(true, recordedTimeText, recordedEpochMs, "OK")
+            }
+            override suspend fun sendHeartbeat(apiDomain: String, accountId: String, primaryMachineNo: Int, running: Boolean, devices: List<DeviceHeartbeatItem>) = Unit
+            override fun lastKnownServerTimeMillis(): Long? = null
+        }
+
+        val useCase = PollAttendanceUseCase(fakeGateway, fakeRepo, clockMillis = { 1_798_540_000_000L })
+        val out = useCase(1, testDevice, "https://api.paluzz.com", "11366", dedupSeconds = 30, isInternetOnline = true)
+
+        assertEquals(3, out.recordsRead)
+        assertEquals(
+            "Phải đẩy đủ cả lượt Vào 07:30:00 và lượt Ra 17:05:00, chỉ bỏ qua lượt đúp 07:30:04",
+            listOf(
+                "8888" to "07:30:00 29/12/2026",
+                "8888" to "17:05:00 29/12/2026",
+            ),
+            submitted,
+        )
     }
 
     private class FakeAttendanceRepo(

@@ -21,7 +21,7 @@ class ConnectDeviceUseCase(
         timeoutMs: Int = 5_000,
         maxAttempts: Int = 5,
         retryDelayMs: Long = 1_800L,
-        clearStaleLogsOnConnect: Boolean = true,
+        clearStaleLogsOnConnect: Boolean = false,
     ): FkResult<FkConnectionInfo> {
         var lastResult: FkResult<FkConnectionInfo> = FkResult.fail(FkErrorCode.ERR_COMM)
         for (attempt in 1..maxAttempts.coerceAtLeast(1)) {

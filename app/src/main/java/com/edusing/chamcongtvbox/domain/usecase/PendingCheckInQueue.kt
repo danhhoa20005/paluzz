@@ -48,24 +48,45 @@ internal class PendingCheckInQueue(
         }
     }
 
-    fun enqueue(cardId: String, device: DeviceConfig, userName: String, dedupWindowMs: Long): Boolean {
+    fun enqueue(
+        cardId: String,
+        device: DeviceConfig,
+        userName: String,
+        dedupWindowMs: Long,
+        deviceTimeText: String = "",
+        deviceEpochMs: Long = 0L,
+    ): Boolean {
         val now = clockMillis()
         synchronized(items) {
             val upgraded = upgradePreNtpTimestampsLocked(now)
             val beforePrune = items.size
             pruneExpiredLocked(now)
+            val hasSaneDeviceEpoch = isWallClockSane(deviceEpochMs)
             val dup = items.any { rec ->
                 if (rec.cardId != cardId) return@any false
-                if (isWallClockSane(now) != isWallClockSane(rec.queuedAtMs)) return@any false
-                val delta = now - rec.queuedAtMs
-                delta in 0L until dedupWindowMs
+                if (hasSaneDeviceEpoch && isWallClockSane(rec.deviceEpochMs)) {
+                    kotlin.math.abs(deviceEpochMs - rec.deviceEpochMs) < dedupWindowMs
+                } else {
+                    if (isWallClockSane(now) != isWallClockSane(rec.queuedAtMs)) return@any false
+                    val delta = now - rec.queuedAtMs
+                    delta in 0L until dedupWindowMs
+                }
             }
             if (dup) {
                 if (upgraded || items.size != beforePrune) persistLocked()
                 return false
             }
             if (items.size >= MAX_QUEUE_SIZE) items.removeFirst()
-            items.addLast(StoredPendingCheckIn(cardId, device, userName, now))
+            items.addLast(
+                StoredPendingCheckIn(
+                    cardId = cardId,
+                    device = device,
+                    userName = userName,
+                    queuedAtMs = now,
+                    deviceTimeText = deviceTimeText,
+                    deviceEpochMs = deviceEpochMs,
+                )
+            )
             persistLocked()
             return true
         }
@@ -91,20 +112,28 @@ internal class PendingCheckInQueue(
         var authError = false
 
         for (rec in snapshot) {
-            val res = attendanceRepository.submitCheckInOut(apiDomain, accountId, rec.cardId, rec.device)
+            val res = attendanceRepository.submitCheckInOut(
+                apiDomain = apiDomain,
+                accountId = accountId,
+                studentCardId = rec.cardId,
+                device = rec.device,
+                recordedTimeText = rec.deviceTimeText,
+                recordedEpochMs = rec.deviceEpochMs,
+            )
             if (res.success) {
                 synchronized(items) {
                     items.remove(rec)
                     persistLocked()
                 }
                 onAccepted(rec.cardId)
+                val originNote = if (rec.deviceTimeText.isNotBlank()) " (chấm lúc ${rec.deviceTimeText})" else ""
                 events.add(
                     PolledEventItem(
-                        timeText = res.serverTimeFormatted,
+                        timeText = rec.deviceTimeText.ifBlank { res.serverTimeFormatted },
                         deviceName = rec.device.displayName,
                         cardId = rec.cardId,
                         userName = rec.userName,
-                        message = "Đẩy bù thành công: ${res.message.ifBlank { "Điểm danh OK" }}",
+                        message = "Đẩy bù thành công$originNote: ${res.message.ifBlank { "Điểm danh OK" }}",
                         severity = EventSeverity.SUCCESS,
                     )
                 )
@@ -150,8 +179,8 @@ internal class PendingCheckInQueue(
     }
 
     companion object {
-        private const val MAX_QUEUE_SIZE = 500
-        private const val MAX_AGE_MS = 24 * 60 * 60_000L
+        private const val MAX_QUEUE_SIZE = 5_000
+        private const val MAX_AGE_MS = 7L * 24 * 60 * 60_000L
         // Mốc đồng hồ hợp lệ tối thiểu (2023-01-01 00:00:00 UTC) chống lỗi RTC 1970 khi TV Box mất điện
         internal const val MIN_SANE_WALL_CLOCK_MS = 1_672_531_200_000L
 

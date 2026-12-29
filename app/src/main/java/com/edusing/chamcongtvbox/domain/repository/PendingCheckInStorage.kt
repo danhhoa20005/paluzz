@@ -8,6 +8,8 @@ data class StoredPendingCheckIn(
     val device: DeviceConfig,
     val userName: String,
     val queuedAtMs: Long,
+    val deviceTimeText: String = "",
+    val deviceEpochMs: Long = 0L,
 )
 
 /** Giao diện thuần Kotlin lưu trữ hàng đợi chấm công ngoại tuyến xuống bộ nhớ flash. */

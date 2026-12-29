@@ -19,7 +19,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URI
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLException
 
 /**
  * Client HTTP REST giao tiếp với máy chủ `diemdanhhs.com` / `paluzz.com` / `dontrahs.com`.
@@ -44,6 +46,27 @@ class AttendanceApiClient(
 
     private val brandingConfig: BrandingConfig get() = brandingProvider()
     private val lastServerEpochMs = AtomicLong(0L)
+
+    // Client gửi lượt chấm công phản hồi nhanh (timeout 6.5s thay vì chờ 50-90s):
+    // nếu Server mất mạng / quá tải không nhận kịp thì chuyển ngay sang lưu Local Flash trong vài giây, không làm kẹt vòng đọc máy chấm công!
+    private val fastCheckInPrimaryClient: OkHttpClient by lazy {
+        primaryClient.newBuilder()
+            .connectTimeout(FAST_CHECKIN_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(FAST_CHECKIN_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .writeTimeout(FAST_CHECKIN_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(FAST_CHECKIN_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+    }
+    private val fastCheckInFallbackClient: OkHttpClient by lazy {
+        fallbackClient.newBuilder()
+            .connectTimeout(FAST_CHECKIN_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(FAST_CHECKIN_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .writeTimeout(FAST_CHECKIN_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(FAST_CHECKIN_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+    }
 
     private val tvBoxMachineName: String
         get() = runCatching {
@@ -97,9 +120,20 @@ class AttendanceApiClient(
         }
     }
 
-    suspend fun checkInOut(apiDomain: String, accountId: String, studentCardId: String, device: DeviceConfig): ServerCheckInResult =
+    suspend fun checkInOut(
+        apiDomain: String,
+        accountId: String,
+        studentCardId: String,
+        device: DeviceConfig,
+        recordedTimeText: String = "",
+        recordedEpochMs: Long = 0L,
+    ): ServerCheckInResult =
         withContext(ioDispatcher) {
-            val fallbackTimeMs = lastKnownServerTimeMillis() ?: System.currentTimeMillis()
+            val fallbackTimeMs = if (recordedEpochMs >= PendingCheckInMinClock.MIN_SANE_MS) {
+                recordedEpochMs
+            } else {
+                lastKnownServerTimeMillis() ?: System.currentTimeMillis()
+            }
             val base = brandingConfig.normalizeApiDomain(apiDomain)
             try {
                 val url = "$base/api/check-in-out/$studentCardId/no-auth/$accountId"
@@ -110,8 +144,10 @@ class AttendanceApiClient(
                     put("deviceNo", device.machineNo)
                     put("appMachine", tvBoxMachineName)
                     put("appVersion", appVersion)
+                    if (recordedTimeText.isNotBlank()) put("recordedAt", recordedTimeText)
+                    if (recordedEpochMs > 0L) put("recordedEpochMs", recordedEpochMs)
                 }
-                val (code, respBody) = executeWithRetry(url, body.toString(), bearer = null)
+                val (code, respBody) = executeFastCheckIn(url, body.toString())
                 val headerTimeMs = lastKnownServerTimeMillis() ?: fallbackTimeMs
                 val msg = ApiResponseParser.extractMessage(respBody)
                 if (code >= 400) {
@@ -186,6 +222,19 @@ class AttendanceApiClient(
         }
     }
 
+    /**
+     * Gửi lượt chấm công với ngưỡng cắt nhanh 6.5 giây:
+     * - Chỉ thử fallbackClient khi lỗi bắt tay SSL/TLS (`SSLException`).
+     * - Khi Server mất mạng / timeout / từ chối kết nối, trả lỗi ngay để lưu xuống Local Flash không gây đơ luồng đọc máy chấm công.
+     */
+    private fun executeFastCheckIn(url: String, postJsonBody: String): Pair<Int, String> =
+        try {
+            executeRequest(fastCheckInPrimaryClient, url, postJsonBody, bearer = null)
+        } catch (sslErr: SSLException) {
+            HttpClientFactory.logError("Primary TLS failed on checkInOut, retrying fallback ($url)", sslErr)
+            executeRequest(fastCheckInFallbackClient, url, postJsonBody, bearer = null, forceClose = true)
+        }
+
     /** Thử qua client chính (TLS 1.2); nếu gặp lỗi socket/SSL thì thử lại 1 lần qua client dự phòng sạch. */
     private fun executeWithRetry(url: String, postJsonBody: String?, bearer: String?): Pair<Int, String> =
         try {
@@ -227,5 +276,13 @@ class AttendanceApiClient(
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
+        private const val FAST_CHECKIN_CONNECT_TIMEOUT_MS = 4_500L
+        private const val FAST_CHECKIN_READ_TIMEOUT_MS = 5_500L
+        private const val FAST_CHECKIN_WRITE_TIMEOUT_MS = 5_000L
+        private const val FAST_CHECKIN_CALL_TIMEOUT_MS = 6_500L
+    }
+
+    private object PendingCheckInMinClock {
+        const val MIN_SANE_MS = 1_672_531_200_000L
     }
 }

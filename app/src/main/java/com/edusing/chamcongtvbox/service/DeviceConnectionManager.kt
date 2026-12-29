@@ -98,7 +98,7 @@ internal class DeviceConnectionManager(
         handlesByKey.remove(device.key)?.let { runCatching { deviceGateway.disconnect(it) } }
         val timeout = configRepository.getConfig().connectTimeoutMs.coerceAtMost(3_200)
         val res = runCatching {
-            connectDeviceUseCase(device, timeoutMs = timeout, maxAttempts = maxAttempts, clearStaleLogsOnConnect = true)
+            connectDeviceUseCase(device, timeoutMs = timeout, maxAttempts = maxAttempts, clearStaleLogsOnConnect = false)
         }.getOrElse { err -> FkResult.fail(FkErrorCode.ERR_COMM, err.message) }
         if (res.isSuccess && res.data != null) {
             val info = res.data
@@ -139,7 +139,25 @@ internal class DeviceConnectionManager(
         }
     }
 
-    /** Dọn sạch bộ đệm chấm công của mọi máy đang mở; nếu socket đã chết (`-3`) thì tự nối lại ngay. */
+    /**
+     * Kiểm tra kết nối sống của toàn bộ máy chấm công đang mở mà KHÔNG xóa log chưa đọc trên máy chấm công
+     * (bảo toàn 100% các lượt chấm công đã lưu trong bộ nhớ máy chấm công khi TV Box mất mạng / mất điện!).
+     * Nếu socket cũ đã chết (`-3`) thì tự nối lại ngay.
+     */
+    suspend fun verifyHandlesAliveOrReconnectAll(configured: List<DeviceConfig>) {
+        val byKey = configured.associateBy { it.key }
+        for ((key, handle) in getEntries()) {
+            val dev = byKey[key]
+            val name = dev?.displayName ?: key
+            val res = deviceGateway.enableDevice(handle, enable = true)
+            if (res.isCommError && dev != null) {
+                stateStore.appendSystemEvent(name, "-", "Phiên cũ bị ngắt (-3), đang nối lại để đồng bộ dữ liệu trên máy chấm công...", EventSeverity.WARNING)
+                reconnect(dev, maxAttempts = 2, waitMs = 1_000L)
+            }
+        }
+    }
+
+    /** Dọn sạch bộ đệm chấm công của mọi máy đang mở (chỉ dùng khi bảo trì định kỳ sau khi đã kéo hết log). */
     suspend fun clearLogsOrReconnectAll(configured: List<DeviceConfig>) {
         val byKey = configured.associateBy { it.key }
         for ((key, handle) in getEntries()) {
@@ -248,7 +266,7 @@ internal class DeviceConnectionManager(
         }
         val timeout = configRepository.getConfig().connectTimeoutMs
         val res = runCatching {
-            connectDeviceUseCase(device, timeoutMs = timeout, maxAttempts = maxAttempts, clearStaleLogsOnConnect = true)
+            connectDeviceUseCase(device, timeoutMs = timeout, maxAttempts = maxAttempts, clearStaleLogsOnConnect = false)
         }.getOrElse { err -> FkResult.fail(FkErrorCode.ERR_COMM, err.message) }
         return if (res.isSuccess && res.data != null) {
             val info = res.data

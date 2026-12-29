@@ -1,7 +1,7 @@
 {
-  "versionCode": 30506,
-  "versionName": "3.5.6",
-  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.6/ChamCong_DiemDanh_v3.5.6.apk",
-  "sha256": "c1c5e642d2665a7e1c039f4569ea9094c8a0f72ef9f4210af8da76adf89c19f6",
-  "notes": "PM Chấm công v3.5.6: Khôi phục thuật toán quét LAN & bắt tay máy chấm công FK cổng 5005 chuẩn xác 100% của v2.11.0 / v1.6.0 (xóa bỏ gõ TCP thô cổng 5005 trong IcmpPinger chống treo MCU ECONNREFUSED, chờ 600ms sau disconnectAll, thử 3 lần x 2000ms cho máy đã lưu, dò trực tiếp 1400ms x 24 luồng kèm fallback UDP, gỡ trần cắt ngang 10s lên 45s) và ẩn hoàn toàn Hikvision trên mọi giao diện."
+  "versionCode": 30507,
+  "versionName": "3.5.7",
+  "apkUrl": "https://github.com/danhhoa20005/paluzz/releases/download/v3.5.7/ChamCong_DiemDanh_v3.5.7.apk",
+  "sha256": "09559cd7f83d173c19a7c1604a960c5015a4bb175c79e947ec4444e57d08ecd7",
+  "notes": "PM Chấm công v3.5.7: Bổ sung cơ chế chống mất dữ liệu 2 tầng (1. Khi Server mất mạng hoặc quá tải > 6.5s không đẩy lên kịp: Box vẫn hoạt động nhận chấm công bình thường, ghi tức thì xuống bộ nhớ Local Flash 5.000 lượt / 7 ngày kèm đúng giờ chấm gốc và tự đẩy bù ngay khi có mạng lại; 2. Khi bản thân TV Box mất mạng LAN / mất điện: bảo toàn 100% dữ liệu lưu trong Máy chấm công FK không xóa log khi kết nối lại, tự kéo toàn bộ lượt Vào/Ra trong máy chấm công về Box và đẩy bù lên Server)."
 }

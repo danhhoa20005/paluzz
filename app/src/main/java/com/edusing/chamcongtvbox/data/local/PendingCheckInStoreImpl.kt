@@ -1,6 +1,8 @@
 package com.edusing.chamcongtvbox.data.local
 
 import android.content.Context
+import android.os.Build
+import android.os.UserManager
 import com.edusing.chamcongtvbox.domain.model.DeviceConfig
 import com.edusing.chamcongtvbox.domain.model.DeviceProtocol
 import com.edusing.chamcongtvbox.domain.repository.PendingCheckInStorage
@@ -16,10 +18,26 @@ class PendingCheckInStoreImpl(
     context: Context,
 ) : PendingCheckInStorage {
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appCtx = context.applicationContext
+
+    private fun resolvePrefs() = runCatching {
+        val unlocked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            (appCtx.getSystemService(Context.USER_SERVICE) as? UserManager)?.isUserUnlocked ?: true
+        } else {
+            true
+        }
+        val targetCtx = if (!unlocked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            appCtx.createDeviceProtectedStorageContext()
+        } else {
+            appCtx
+        }
+        targetCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }.getOrElse {
+        appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
 
     override fun loadAll(): List<StoredPendingCheckIn> = runCatching {
-        val raw = prefs.getString(KEY_ITEMS, null).orEmpty()
+        val raw = resolvePrefs().getString(KEY_ITEMS, null).orEmpty()
         if (raw.isBlank()) return emptyList()
         val arr = JSONArray(raw)
         buildList(arr.length()) {
@@ -43,6 +61,8 @@ class PendingCheckInStoreImpl(
                         ),
                         userName = o.optString("userName", ""),
                         queuedAtMs = o.optLong("queuedAtMs", System.currentTimeMillis()),
+                        deviceTimeText = o.optString("deviceTimeText", ""),
+                        deviceEpochMs = o.optLong("deviceEpochMs", 0L),
                     )
                 )
             }
@@ -66,10 +86,12 @@ class PendingCheckInStoreImpl(
                         put("protocol", r.device.protocol.code)
                         put("userName", r.userName)
                         put("queuedAtMs", r.queuedAtMs)
+                        if (r.deviceTimeText.isNotBlank()) put("deviceTimeText", r.deviceTimeText)
+                        if (r.deviceEpochMs > 0L) put("deviceEpochMs", r.deviceEpochMs)
                     }
                 )
             }
-            prefs.edit().putString(KEY_ITEMS, arr.toString()).commit()
+            resolvePrefs().edit().putString(KEY_ITEMS, arr.toString()).commit()
         }
     }
 

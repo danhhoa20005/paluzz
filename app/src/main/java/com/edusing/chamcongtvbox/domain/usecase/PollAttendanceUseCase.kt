@@ -25,6 +25,7 @@ data class PollDeviceOutcome(
     val needsReconnect: Boolean = false,
     val deviceAuthLocked: Boolean = false,
     val authError: Boolean = false,
+    val hadNetworkFailure: Boolean = false,
     val events: List<PolledEventItem> = emptyList(),
     val recordsRead: Int = 0,
     val error: String? = null,
@@ -42,7 +43,12 @@ class PollAttendanceUseCase(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     pendingStorage: PendingCheckInStorage = PendingCheckInStorage.NoOp,
 ) {
-    private val lastAcceptedByCard = mutableMapOf<String, Long>()
+    private data class AcceptedTapStamp(
+        val wallMs: Long,
+        val logEpochMs: Long?,
+    )
+
+    private val lastAcceptedByCard = mutableMapOf<String, AcceptedTapStamp>()
     private val deviceNameCache = ConcurrentHashMap<String, String>()
     private val pendingQueue = PendingCheckInQueue(clockMillis, pendingStorage)
 
@@ -66,7 +72,7 @@ class PollAttendanceUseCase(
     ): FlushPendingOutcome {
         val dedupWindowMs = dedupSeconds.coerceAtLeast(0L) * 1_000L
         return pendingQueue.flush(apiDomain, accountId, attendanceRepository) { cardId ->
-            recordAcceptedTap(cardId, dedupWindowMs)
+            recordAcceptedTap(cardId, null, dedupWindowMs)
         }
     }
 
@@ -76,6 +82,7 @@ class PollAttendanceUseCase(
         apiDomain: String,
         accountId: String,
         dedupSeconds: Long,
+        isInternetOnline: Boolean = true,
     ): PollDeviceOutcome {
         val disableRes = deviceGateway.enableDevice(handle, enable = false)
         if (disableRes.isCommError) {
@@ -108,25 +115,60 @@ class PollAttendanceUseCase(
 
         val events = mutableListOf<PolledEventItem>()
         var authError = false
+        var hadNetworkFailure = false
+        var fastLocalStoreOnly = !isInternetOnline
         val dedupWindowMs = dedupSeconds.coerceAtLeast(0L) * 1_000L
 
         for (log in logs) {
             val cardId = log.cardIdString
             val nowMs = clockMillis()
+            val logEpoch = log.toVietnamEpochMillis()
+            val devTimeText = log.formattedDeviceTime()
 
             val isDuplicate = synchronized(lastAcceptedByCard) {
                 val prev = lastAcceptedByCard[cardId]
-                prev != null && (nowMs - prev) < dedupWindowMs
+                if (prev == null) {
+                    false
+                } else if (logEpoch != null && prev.logEpochMs != null && logEpoch != prev.logEpochMs) {
+                    kotlin.math.abs(logEpoch - prev.logEpochMs) < dedupWindowMs
+                } else {
+                    (nowMs - prev.wallMs) in 0L until dedupWindowMs
+                }
             }
             if (isDuplicate) {
                 val userName = lookupCachedUserName(handle, device.key, log.enrollNumber)
                 events.add(
                     PolledEventItem(
-                        timeText = log.formattedDeviceTime(),
+                        timeText = devTimeText,
                         deviceName = device.displayName,
                         cardId = cardId,
                         userName = userName,
                         message = "Bỏ qua quẹt trùng trong ${dedupSeconds}s",
+                        severity = EventSeverity.WARNING,
+                    )
+                )
+                continue
+            }
+
+            // Khi Server đang mất mạng / không phản hồi kịp: lưu thẳng xuống Local Flash trong 0ms (không treo HTTP),
+            // TV Box vẫn hoạt động nhận chấm công bình thường và tự đẩy bù ngay khi có mạng lại!
+            if (fastLocalStoreOnly) {
+                val userName = lookupCachedUserName(handle, device.key, log.enrollNumber)
+                pendingQueue.enqueue(
+                    cardId = cardId,
+                    device = device,
+                    userName = userName,
+                    dedupWindowMs = dedupWindowMs,
+                    deviceTimeText = devTimeText,
+                    deviceEpochMs = logEpoch ?: 0L,
+                )
+                events.add(
+                    PolledEventItem(
+                        timeText = devTimeText,
+                        deviceName = device.displayName,
+                        cardId = cardId,
+                        userName = userName,
+                        message = "Đã lưu Local trên Box (${pendingQueue.size} lượt chờ đẩy lên khi có mạng)",
                         severity = EventSeverity.WARNING,
                     )
                 )
@@ -140,11 +182,13 @@ class PollAttendanceUseCase(
                 accountId = accountId,
                 studentCardId = cardId,
                 device = device,
+                recordedTimeText = devTimeText,
+                recordedEpochMs = logEpoch ?: 0L,
             )
             val userName = lookupCachedUserName(handle, device.key, log.enrollNumber)
 
             if (serverRes.success) {
-                recordAcceptedTap(cardId, dedupWindowMs)
+                recordAcceptedTap(cardId, logEpoch, dedupWindowMs)
                 events.add(
                     PolledEventItem(
                         timeText = serverRes.serverTimeFormatted,
@@ -156,19 +200,40 @@ class PollAttendanceUseCase(
                     )
                 )
             } else if (serverRes.isRetryableNetworkError) {
-                pendingQueue.enqueue(cardId, device, userName, dedupWindowMs)
+                hadNetworkFailure = true
+                fastLocalStoreOnly = true
+                pendingQueue.enqueue(
+                    cardId = cardId,
+                    device = device,
+                    userName = userName,
+                    dedupWindowMs = dedupWindowMs,
+                    deviceTimeText = devTimeText,
+                    deviceEpochMs = logEpoch ?: 0L,
+                )
                 events.add(
                     PolledEventItem(
-                        timeText = log.formattedDeviceTime(),
+                        timeText = devTimeText,
                         deviceName = device.displayName,
                         cardId = cardId,
                         userName = userName,
-                        message = "Tạm lưu đợi mạng (${pendingQueue.size} lượt chờ đẩy web)",
+                        message = "Server mất mạng/chậm — đã lưu Local (${pendingQueue.size} lượt chờ tự đẩy lên)",
                         severity = EventSeverity.WARNING,
                     )
                 )
             } else {
-                if (serverRes.isAuthError) authError = true
+                if (serverRes.isAuthError) {
+                    authError = true
+                    fastLocalStoreOnly = true
+                    // Khi token hết hạn tạm thời (401/403), lưu an toàn vào Local Flash để tự đăng nhập lại xong đẩy bù 100%, không mất lượt!
+                    pendingQueue.enqueue(
+                        cardId = cardId,
+                        device = device,
+                        userName = userName,
+                        dedupWindowMs = dedupWindowMs,
+                        deviceTimeText = devTimeText,
+                        deviceEpochMs = logEpoch ?: 0L,
+                    )
+                }
                 events.add(
                     PolledEventItem(
                         timeText = serverRes.serverTimeFormatted,
@@ -185,6 +250,7 @@ class PollAttendanceUseCase(
         return PollDeviceOutcome(
             deviceKey = device.key,
             authError = authError,
+            hadNetworkFailure = hadNetworkFailure,
             events = events,
             recordsRead = logs.size,
         )
@@ -199,12 +265,13 @@ class PollAttendanceUseCase(
         return fetched
     }
 
-    private fun recordAcceptedTap(cardId: String, dedupWindowMs: Long) {
+    private fun recordAcceptedTap(cardId: String, logEpochMs: Long?, dedupWindowMs: Long) {
         synchronized(lastAcceptedByCard) {
-            lastAcceptedByCard[cardId] = clockMillis()
+            val now = clockMillis()
+            lastAcceptedByCard[cardId] = AcceptedTapStamp(wallMs = now, logEpochMs = logEpochMs)
             if (lastAcceptedByCard.size > 10_000) {
-                val cutoff = clockMillis() - (dedupWindowMs * 2).coerceAtLeast(300_000L)
-                lastAcceptedByCard.entries.removeAll { it.value < cutoff }
+                val cutoff = now - (dedupWindowMs * 2).coerceAtLeast(300_000L)
+                lastAcceptedByCard.entries.removeAll { it.value.wallMs < cutoff }
             }
         }
     }

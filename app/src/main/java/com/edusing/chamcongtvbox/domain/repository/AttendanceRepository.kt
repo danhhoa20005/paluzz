@@ -12,6 +12,15 @@ interface AttendanceRepository {
         device: DeviceConfig,
     ): ServerCheckInResult
 
+    suspend fun submitCheckInOut(
+        apiDomain: String,
+        accountId: String,
+        studentCardId: String,
+        device: DeviceConfig,
+        recordedTimeText: String,
+        recordedEpochMs: Long,
+    ): ServerCheckInResult = submitCheckInOut(apiDomain, accountId, studentCardId, device)
+
     suspend fun sendHeartbeat(
         apiDomain: String,
         accountId: String,

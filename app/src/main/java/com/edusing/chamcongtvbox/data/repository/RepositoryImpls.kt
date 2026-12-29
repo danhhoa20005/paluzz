@@ -139,6 +139,22 @@ class AttendanceRepositoryImpl(
         device: DeviceConfig,
     ): ServerCheckInResult = apiClient.checkInOut(apiDomain, accountId, studentCardId, device)
 
+    override suspend fun submitCheckInOut(
+        apiDomain: String,
+        accountId: String,
+        studentCardId: String,
+        device: DeviceConfig,
+        recordedTimeText: String,
+        recordedEpochMs: Long,
+    ): ServerCheckInResult = apiClient.checkInOut(
+        apiDomain = apiDomain,
+        accountId = accountId,
+        studentCardId = studentCardId,
+        device = device,
+        recordedTimeText = recordedTimeText,
+        recordedEpochMs = recordedEpochMs,
+    )
+
     override suspend fun sendHeartbeat(
         apiDomain: String,
         accountId: String,

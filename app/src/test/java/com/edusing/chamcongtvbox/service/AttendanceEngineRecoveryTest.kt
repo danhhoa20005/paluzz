@@ -129,6 +129,61 @@ class AttendanceEngineRecoveryTest {
     }
 
     @Test
+    fun boxOfflineLogsSavedInFkMachine_areNotWipedOnConnectOrStart_andArePushedToServer() = runBlocking {
+        val gateway = FakeGateway().apply {
+            pendingLogs.add(AttendanceLog(2001, 3, 0, 2026, 12, 29, 7, 45, 0))
+            pendingLogs.add(AttendanceLog(2002, 3, 0, 2026, 12, 29, 8, 2, 0))
+        }
+        val pushedCards = mutableListOf<String>()
+        val cfgRepo = FakeConfigRepo(
+            AppConfig(
+                apiDomain = "https://api.paluzz.com",
+                accountId = "11366",
+                username = "admin",
+                password = "pw",
+                devices = listOf(testDevice),
+                pollIntervalMs = 3_000L,
+            )
+        )
+        val attRepo = object : AttendanceRepository {
+            override suspend fun submitCheckInOut(apiDomain: String, accountId: String, studentCardId: String, device: DeviceConfig): ServerCheckInResult {
+                pushedCards.add(studentCardId)
+                return ServerCheckInResult(true, "08:05:00 29/12/2026", 1L, "OK")
+            }
+            override suspend fun sendHeartbeat(apiDomain: String, accountId: String, primaryMachineNo: Int, running: Boolean, devices: List<DeviceHeartbeatItem>) = Unit
+            override fun lastKnownServerTimeMillis(): Long? = null
+        }
+        val authRepo = object : AuthRepository {
+            override suspend fun login(apiDomain: String, username: String, password: String) = LoginResult(success = true, accountId = "11366")
+            override suspend fun testServerConnection(apiDomain: String) = "OK"
+        }
+        val clearUc = ClearDeviceLogsUseCase(gateway)
+        val engine = AttendanceEngine(
+            configRepository = cfgRepo,
+            attendanceRepository = attRepo,
+            deviceGateway = gateway,
+            connectDeviceUseCase = ConnectDeviceUseCase(gateway, clearUc),
+            clearDeviceLogsUseCase = clearUc,
+            pollAttendanceUseCase = PollAttendanceUseCase(gateway, attRepo),
+            discoverDevicesUseCase = DiscoverDevicesUseCase(FakeLanRepo(), gateway),
+            sendHeartbeatUseCase = SendHeartbeatUseCase(attRepo),
+            validateCredentialsUseCase = ValidateCredentialsUseCase(authRepo, cfgRepo),
+        )
+        try {
+            engine.connectAllDevices(autoResumeIfConfigured = false)
+            assertTrue(engine.startAttendance())
+            repeat(30) {
+                if (pushedCards.size >= 2) return@repeat
+                delay(50L)
+            }
+            assertEquals("Tuyệt đối không được xóa log lưu trong máy chấm công khi Box kết nối lại", 0, gateway.emptyCalls.get())
+            assertEquals(listOf("2001", "2002"), pushedCards)
+        } finally {
+            engine.disconnectAllAndStop()
+        }
+    }
+
+    @Test
     fun startAttendance_staleHandleGetsCommError_reconnectsAndStartsCleanly() = runBlocking {
         val gateway = FakeGateway()
         val cfgRepo = FakeConfigRepo(
@@ -681,6 +736,7 @@ class AttendanceEngineRecoveryTest {
         val blockedIps = mutableSetOf<String>()
         val pendingLogs = mutableListOf<AttendanceLog>()
         val enableCalls = mutableListOf<Boolean>()
+        val emptyCalls = AtomicInteger(0)
         var failConnectUntilAttempt = 0
         var failLoadWithCommError = false
 
@@ -702,8 +758,10 @@ class AttendanceEngineRecoveryTest {
             pendingLogs.isNotEmpty() -> FkResult.ok(pendingLogs.toList().also { pendingLogs.clear() })
             else -> FkResult.fail(FkErrorCode.ERR_LOG_END)
         }
-        override suspend fun emptyGeneralLogData(handle: Int): FkResult<Unit> =
-            if (handle in deadHandles) FkResult.fail(FkErrorCode.ERR_COMM) else FkResult.ok(Unit)
+        override suspend fun emptyGeneralLogData(handle: Int): FkResult<Unit> {
+            emptyCalls.incrementAndGet()
+            return if (handle in deadHandles) FkResult.fail(FkErrorCode.ERR_COMM) else FkResult.ok(Unit)
+        }
         override suspend fun readAllUserIds(handle: Int) = FkResult.ok<List<FkUserCredential>>(emptyList())
         override suspend fun putCardEnrollData(handle: Int, enrollNumber: Int, cardNumber: Int, privilege: Int) = FkResult.ok(Unit)
         override suspend fun saveEnrollData(handle: Int) = FkResult.ok(Unit)

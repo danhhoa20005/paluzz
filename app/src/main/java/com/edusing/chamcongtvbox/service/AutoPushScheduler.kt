@@ -36,6 +36,7 @@ internal class AutoPushScheduler(
     private val getConnectedHandles: () -> List<ConnectedDeviceHandle>,
     private val getPendingCheckInCount: () -> Int,
     private val checkIntervalMs: Long = DEFAULT_CHECK_INTERVAL_MS,
+    private val drainUnreadLogsBeforeMaintenance: suspend (List<ConnectedDeviceHandle>) -> Unit = {},
 ) {
     private var schedulerJob: Job? = null
     private val wakeChannel = Channel<Unit>(Channel.CONFLATED)
@@ -114,6 +115,9 @@ internal class AutoPushScheduler(
             if (targets.isEmpty() || getPendingCheckInCount() > 0) return@withLock
             var cleared = 0
             deviceIoMutex.withLock {
+                // Kéo hết 100% các lượt chấm công chưa đọc từ máy chấm công trước khi dọn bộ nhớ Flash định kỳ Chủ Nhật 02:00
+                runCatching { drainUnreadLogsBeforeMaintenance(targets) }
+                if (getPendingCheckInCount() > 0) return@withLock
                 for (t in targets) {
                     if (clearDeviceLogsUseCase(t.handle).isSuccess) cleared++
                 }

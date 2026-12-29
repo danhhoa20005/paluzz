@@ -1501,13 +1501,12 @@ internal class PaluzzCentralClient(
                 true to "Đã dừng quét mạng LAN ngay lập tức."
             }
 
-            "push_pending", "sync_offline_now" -> {
+            "push_pending", "sync_offline_now", "pull_and_sync_offline" -> {
                 asyncScope.launch {
-                    runCatching { attendanceEngine.flushPendingNow() }
-                    attendanceEngine.connectAllDevices(autoResumeIfConfigured = true)
+                    runCatching { attendanceEngine.pullDeviceLogsAndFlushPendingNow() }
                     pushImmediateStatusIfConnected()
                 }
-                true to "Đang đẩy bù dữ liệu chấm công lưu tạm & đồng bộ toàn bộ máy chấm công..."
+                true to "Đang kéo dữ liệu lưu trong Máy chấm công về Box & đẩy bù toàn bộ dữ liệu Offline lên Server..."
             }
 
             "reconnect_all", "reload", "hard_reload" -> {
